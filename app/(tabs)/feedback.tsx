@@ -11,7 +11,10 @@ import {
 import { useState } from "react";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ReportingService } from "../../services/reportingService";
+import {
+  MAX_BUG_DETAILS_CHARS,
+  ReportingService,
+} from "../../services/reportingService";
 import {
   LyricsUploadService,
   cleanPillLines,
@@ -236,6 +239,7 @@ export default function FeedbackScreen() {
             className="min-h-[220px] rounded-xl border border-mine-border bg-mine-input p-4 text-base text-mine-white"
             multiline
             textAlignVertical="top"
+            maxLength={MAX_BUG_DETAILS_CHARS}
             value={details}
             onChangeText={setDetails}
             placeholder="Please describe the issue here..."

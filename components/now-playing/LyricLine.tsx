@@ -1,18 +1,32 @@
-import { Text } from "react-native";
+import { Text, View } from "react-native";
 import Animated, {
   useAnimatedStyle,
   withSpring,
 } from "react-native-reanimated";
 import type { LayoutChangeEvent } from "react-native";
+import type { LineKind } from "../../types/lyrics";
+
+export type ResolvedLyricSubLine = {
+  kind: LineKind;
+  text: string;
+};
 
 type LyricLineProps = {
-  lines: string[];
+  lines: ResolvedLyricSubLine[];
   isHighlighted: boolean;
   isDimmed: boolean;
   karaokeMode: boolean;
   accentColor: string;
   onLayout: (event: LayoutChangeEvent) => void;
+  rowRef?: (node: View | null) => void;
 };
+
+const GLOW_PILL_BASE_STYLE = {
+  paddingHorizontal: 16,
+  paddingVertical: 4,
+  marginHorizontal: -16,
+  borderRadius: 16,
+} as const;
 
 export function LyricLine({
   lines,
@@ -21,6 +35,7 @@ export function LyricLine({
   karaokeMode,
   accentColor,
   onLayout,
+  rowRef,
 }: LyricLineProps) {
   // Scale (a transform) instead of fontSize: transforms don't affect layout
   // flow in RN, so the "pop" doesn't shift the cached scroll-target Y
@@ -51,40 +66,47 @@ export function LyricLine({
   );
 
   return (
-    <Animated.View
-      className="px-4 py-1 mb-8 -mx-4 rounded-2xl"
-      style={glowStyle}
+    <View
+      ref={rowRef}
+      collapsable={false}
+      className="mb-8"
       onLayout={onLayout}
     >
-      <Animated.View style={popStyle}>
-        {lines.map((text, idx) =>
-          idx === 0 ? (
-            <Text
-              key={idx}
-              className={`text-[25px] font-outfit-semibold leading-9 pb-1 ${
-                isDimmed ? "text-mine-muted" : "text-mine-white"
-              }`}
-              style={{
-                opacity: isDimmed ? 0.3 : 1.0,
-                ...(isHighlighted ? { color: accentColor } : {}),
-              }}
-            >
-              {text}
-            </Text>
-          ) : (
-            <Text
-              key={idx}
-              className={`mt-1 text-[21px] font-outfit-medium leading-7 pb-1 ${
-                isDimmed ? "text-mine-muted" : "text-mine-white"
-              }`}
-              style={{ opacity: isDimmed ? 0.3 : 1.0 }}
-            >
-              {text}
-            </Text>
-          ),
-        )}
+      <Animated.View style={[GLOW_PILL_BASE_STYLE, glowStyle]}>
+        <Animated.View style={popStyle}>
+          {lines.map(({ kind, text }, idx) =>
+            idx === 0 ? (
+              <Text
+                key={`${kind}-${idx}`}
+                className={`text-[25px] font-outfit-semibold leading-9 pb-1 ${
+                  isDimmed
+                    ? "text-mine-muted"
+                    : kind === "r"
+                      ? "text-mine-muted"
+                      : "text-mine-white"
+                }`}
+                style={{
+                  opacity: isDimmed ? 0.3 : 1.0,
+                  ...(isHighlighted ? { color: accentColor } : {}),
+                }}
+              >
+                {text}
+              </Text>
+            ) : (
+              <Text
+                key={`${kind}-${idx}`}
+                className={`mt-1 text-[21px] font-outfit-medium leading-7 pb-1 ${
+                  isDimmed || kind === "r" ? "text-mine-muted" : "text-mine-white"
+                }`}
+                style={{ opacity: isDimmed ? 0.3 : 1.0 }}
+              >
+                {text}
+              </Text>
+            ),
+          )}
+        </Animated.View>
       </Animated.View>
-    </Animated.View>
+    </View>
   );
 }
 

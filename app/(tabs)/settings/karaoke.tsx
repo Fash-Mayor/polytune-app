@@ -231,7 +231,9 @@ export default function KaraokeAndLyricsLayoutScreen() {
             ) : (
               <Text
                 key={kind}
-                className="mt-1 text-[18px] font-outfit-medium leading-6 pb-0.5 text-mine-white"
+                className={`mt-1 text-[18px] font-outfit-medium leading-6 pb-0.5 ${
+                  kind === "r" ? "text-mine-muted" : "text-mine-white"
+                }`}
               >
                 {sampleText}
               </Text>

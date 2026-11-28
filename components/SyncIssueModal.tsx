@@ -15,6 +15,7 @@ import {
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../hooks/useTheme";
+import { MAX_SYNC_NOTE_CHARS } from "../services/reportingService";
 
 type SyncIssueModalProps = {
   visible: boolean;
@@ -175,6 +176,7 @@ export function SyncIssueModal({
                 className="min-h-[100px] rounded-xl border border-mine-border bg-mine-input p-4 text-base font-sans text-mine-white"
                 multiline
                 textAlignVertical="top"
+                maxLength={MAX_SYNC_NOTE_CHARS}
                 value={note}
                 onChangeText={setNote}
                 placeholder="e.g. lyrics are a couple seconds behind, chorus lines missing, romanised text mixed in with the translation..."

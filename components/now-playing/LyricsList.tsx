@@ -10,7 +10,10 @@ import type { LineKind, LyricLine, LyricsSource } from "../../types/lyrics";
 import { findActiveLineIndex } from "../../utils/lyricSync";
 import { useTheme } from "../../hooks/useTheme";
 import { usePreferences } from "../../hooks/usePreferences";
-import { LyricLine as LyricLineRow } from "./LyricLine";
+import {
+  LyricLine as LyricLineRow,
+  type ResolvedLyricSubLine,
+} from "./LyricLine";
 
 const { height: SCREEN_HEIGHT } = Dimensions.get("window");
 
@@ -36,9 +39,9 @@ function resolveLinesForRow(
   line: LyricLine,
   lineLayout: LineKind[],
   isRomanized: boolean,
-): string[] {
+): ResolvedLyricSubLine[] {
   const hasO = lineLayout.includes("o");
-  const result: string[] = [];
+  const result: ResolvedLyricSubLine[] = [];
 
   for (const kind of lineLayout) {
     let raw = "";
@@ -57,13 +60,13 @@ function resolveLinesForRow(
 
     const trimmed = raw?.trim();
     if (trimmed) {
-      result.push(trimmed);
+      result.push({ kind, text: trimmed });
     }
   }
 
   const fallback = line.o?.trim() || line.tr?.trim() || line.r?.trim();
   if (result.length === 0 && fallback) {
-    result.push(fallback);
+    result.push({ kind: lineLayout[0] ?? "o", text: fallback });
   }
 
   return result;
@@ -81,16 +84,35 @@ export function LyricsList({
   const { accentColor } = useTheme();
   const { lineLayout } = usePreferences();
   const scrollViewRef = useRef<ScrollView>(null);
+  const contentContainerRef = useRef<View>(null);
   const scrollViewHeight = useRef(0);
+  const contentHeightRef = useRef(0);
   const lyricLayouts = useRef<Record<number, { y: number; height: number }>>({});
+  const rowRefs = useRef<Record<number, View | null>>({});
   const lastScrolledIndex = useRef(-1);
   // Timestamp (ms) until which auto-scroll is paused because the user is
   // dragging/flinging. A time-based lock (instead of a boolean that depends on
   // drag/momentum end events all firing) can never get stuck "on".
   const userScrollLockUntil = useRef(0);
+  const userScrollPendingRef = useRef(false);
   const unlockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const layoutKey = lineLayout.join(",");
+  const resetKey = `${trackKey ?? ""}::${layoutKey}`;
+  const prevResetKeyRef = useRef(resetKey);
+
+  // Reset cached row measurements synchronously during render ONLY when the
+  // track or Settings layout genuinely changes — never inside a mount
+  // useEffect, which under React 19 + RN Fabric can run *after* native
+  // onLayout has already populated `lyricLayouts.current` and wipe it out.
+  if (prevResetKeyRef.current !== resetKey) {
+    prevResetKeyRef.current = resetKey;
+    lyricLayouts.current = {};
+    rowRefs.current = {};
+    lastScrolledIndex.current = -1;
+    userScrollLockUntil.current = 0;
+    userScrollPendingRef.current = false;
+  }
 
   const activeIndex = useMemo(
     () => (isSynced ? findActiveLineIndex(lyricsData, playbackPositionMs) : -1),
@@ -98,25 +120,16 @@ export function LyricsList({
   );
   const activeIndexRef = useRef(activeIndex);
   activeIndexRef.current = activeIndex;
-
-  // New song or new settings layout: cached positions and "already scrolled"
-  // state are stale and must be dropped. Deliberately NOT keyed on `lyricsData`
-  // so streaming SSE lines for the same song never wipe already-measured rows.
-  useEffect(() => {
-    lyricLayouts.current = {};
-    lastScrolledIndex.current = -1;
-    userScrollLockUntil.current = 0;
-    if (unlockTimerRef.current) {
-      clearTimeout(unlockTimerRef.current);
-      unlockTimerRef.current = null;
-    }
-  }, [layoutKey, trackKey]);
+  const isSyncedRef = useRef(isSynced);
+  isSyncedRef.current = isSynced;
 
   // Prune any stale indices if the list ever shrinks without wiping valid rows.
   useEffect(() => {
     for (const key of Object.keys(lyricLayouts.current)) {
-      if (Number(key) >= lyricsData.length) {
-        delete lyricLayouts.current[Number(key)];
+      const idx = Number(key);
+      if (idx >= lyricsData.length) {
+        delete lyricLayouts.current[idx];
+        delete rowRefs.current[idx];
       }
     }
   }, [lyricsData.length]);
@@ -130,15 +143,14 @@ export function LyricsList({
     };
   }, []);
 
-  const scrollToActive = () => {
-    const index = activeIndexRef.current;
-    if (!isSynced || index === -1) return;
+  const performScroll = (
+    index: number,
+    layout: { y: number; height: number },
+  ) => {
+    const scrollView = scrollViewRef.current;
+    if (!scrollView) return;
+    if (!isSyncedRef.current || activeIndexRef.current !== index) return;
     if (Date.now() < userScrollLockUntil.current) return;
-    if (lastScrolledIndex.current === index) return;
-
-    const layout = lyricLayouts.current[index];
-    // Row not measured yet; its onLayout will call us back.
-    if (!layout) return;
 
     const targetOffset =
       scrollViewHeight.current > 0
@@ -146,10 +158,53 @@ export function LyricsList({
         : layout.y - (SCREEN_HEIGHT / 2 - 180);
 
     lastScrolledIndex.current = index;
-    scrollViewRef.current?.scrollTo({
+    scrollView.scrollTo({
       y: Math.max(0, targetOffset),
       animated: true,
     });
+  };
+
+  const scrollToActive = () => {
+    const index = activeIndexRef.current;
+    if (!isSyncedRef.current || index === -1) return;
+    if (Date.now() < userScrollLockUntil.current) return;
+    if (lastScrolledIndex.current === index) return;
+
+    const scrollView = scrollViewRef.current;
+    if (!scrollView) return;
+
+    const cached = lyricLayouts.current[index];
+    if (cached) {
+      performScroll(index, cached);
+      return;
+    }
+
+    // Active fallback: measure the row directly against the content wrapper
+    // view so auto-scroll still centers even if onLayout was missed.
+    const rowNode = rowRefs.current[index];
+    const containerNode = contentContainerRef.current;
+    if (
+      rowNode &&
+      containerNode &&
+      typeof rowNode.measureLayout === "function"
+    ) {
+      rowNode.measureLayout(
+        containerNode,
+        (_x, y, _width, height) => {
+          const measured = { y, height };
+          lyricLayouts.current[index] = measured;
+          if (
+            activeIndexRef.current === index &&
+            lastScrolledIndex.current !== index
+          ) {
+            performScroll(index, measured);
+          }
+        },
+        () => {
+          // Ignore transient layout-tree errors while rows are mounting
+        },
+      );
+    }
   };
 
   useEffect(() => {
@@ -166,6 +221,8 @@ export function LyricsList({
     if (scheduleResume) {
       unlockTimerRef.current = setTimeout(() => {
         unlockTimerRef.current = null;
+        userScrollPendingRef.current = false;
+        lastScrolledIndex.current = -1;
         scrollToActive();
       }, ms + 50);
     }
@@ -193,11 +250,10 @@ export function LyricsList({
       ) : null}
       <ScrollView
         ref={scrollViewRef}
-        className="flex-1"
+        style={{ flex: 1 }}
         contentContainerStyle={{
           paddingHorizontal: 28,
           paddingBottom: SCREEN_HEIGHT / 1.8,
-          paddingTop: !isSynced ? 64 : 40,
         }}
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16} // Maximizes scroll listener interaction responsiveness
@@ -210,46 +266,87 @@ export function LyricsList({
             scrollToActive();
           }
         }}
-        onScrollBeginDrag={() => lockForUser(60_000, false)}
-        onScrollEndDrag={() => lockForUser(2500, true)}
-        onMomentumScrollEnd={() => lockForUser(1500, true)}
+        onContentSizeChange={(_w, h) => {
+          const prevHeight = contentHeightRef.current;
+          contentHeightRef.current = h;
+          if (h > prevHeight + 1) {
+            const index = activeIndexRef.current;
+            const layout = index >= 0 ? lyricLayouts.current[index] : undefined;
+            if (!layout || lastScrolledIndex.current !== index) {
+              scrollToActive();
+            } else if (
+              scrollViewHeight.current > 0 &&
+              prevHeight < layout.y + scrollViewHeight.current / 2
+            ) {
+              // Re-center once enough content below the active line has arrived.
+              lastScrolledIndex.current = -1;
+              scrollToActive();
+            }
+          }
+        }}
+        onScrollBeginDrag={() => {
+          userScrollPendingRef.current = true;
+          lockForUser(10_000, true);
+        }}
+        onScrollEndDrag={() => {
+          userScrollPendingRef.current = true;
+          lockForUser(2500, true);
+        }}
+        onMomentumScrollEnd={() => {
+          if (!userScrollPendingRef.current) return;
+          userScrollPendingRef.current = false;
+          lockForUser(1500, true);
+        }}
       >
-        {lyricsData.map((line, index) => {
-          // Unsynced lyrics have no notion of a "current" line: don't dim any
-          // line (there's nothing to dim it *against*), but don't accent-color
-          // every line either - that's reserved for "this is playing right
-          // now", which isn't a claim we can make without real timestamps.
-          const isHighlighted = isSynced && index === activeIndex;
-          const isDimmed = isSynced && !isHighlighted;
-          const lineKey = `${line.timeMs}-${index}-${layoutKey}`;
-          const lines = resolveLinesForRow(line, lineLayout, isRomanized);
+        <View
+          ref={contentContainerRef}
+          collapsable={false}
+          style={{ paddingTop: !isSynced ? 64 : 40 }}
+        >
+          {lyricsData.map((line, index) => {
+            // Unsynced lyrics have no notion of a "current" line: don't dim any
+            // line (there's nothing to dim it *against*), but don't accent-color
+            // every line either - that's reserved for "this is playing right
+            // now", which isn't a claim we can make without real timestamps.
+            const isHighlighted = isSynced && index === activeIndex;
+            const isDimmed = isSynced && !isHighlighted;
+            const lineKey = `${line.timeMs}-${index}-${layoutKey}`;
+            const lines = resolveLinesForRow(line, lineLayout, isRomanized);
 
-          return (
-            <LyricLineRow
-              key={lineKey}
-              lines={lines}
-              isHighlighted={isHighlighted}
-              isDimmed={isDimmed}
-              karaokeMode={karaokeMode}
-              accentColor={accentColor}
-              onLayout={(event) => {
-                const { y, height } = event.nativeEvent.layout;
-                const prev = lyricLayouts.current[index];
-                lyricLayouts.current[index] = { y, height };
-                if (index === activeIndexRef.current) {
-                  const moved =
-                    !prev ||
-                    Math.abs(prev.y - y) > 2 ||
-                    Math.abs(prev.height - height) > 2;
-                  if (moved) {
-                    lastScrolledIndex.current = -1;
+            return (
+              <LyricLineRow
+                key={lineKey}
+                rowRef={(node) => {
+                  if (node) {
+                    rowRefs.current[index] = node;
+                  } else {
+                    delete rowRefs.current[index];
                   }
-                  scrollToActive();
-                }
-              }}
-            />
-          );
-        })}
+                }}
+                lines={lines}
+                isHighlighted={isHighlighted}
+                isDimmed={isDimmed}
+                karaokeMode={karaokeMode}
+                accentColor={accentColor}
+                onLayout={(event) => {
+                  const { y, height } = event.nativeEvent.layout;
+                  const prev = lyricLayouts.current[index];
+                  lyricLayouts.current[index] = { y, height };
+                  if (index === activeIndexRef.current) {
+                    const moved =
+                      !prev ||
+                      Math.abs(prev.y - y) > 2 ||
+                      Math.abs(prev.height - height) > 2;
+                    if (moved) {
+                      lastScrolledIndex.current = -1;
+                    }
+                    scrollToActive();
+                  }
+                }}
+              />
+            );
+          })}
+        </View>
       </ScrollView>
     </View>
   );
