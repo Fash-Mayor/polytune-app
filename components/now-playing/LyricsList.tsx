@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import {
   Dimensions,
+  type LayoutChangeEvent,
   ScrollView,
   Text,
   View,
@@ -21,6 +22,10 @@ type LyricsListProps = {
   lyricsData: LyricLine[];
   playbackPositionMs: number;
   isRomanized: boolean;
+  /** Whether the media session is actively playing. When paused, user scrolls
+   * are never snapped back to the highlighted line until playback resumes or
+   * the user seeks to a different line. */
+  isPlaying?: boolean;
   /** Unique identifier for the current track so cached row layouts reset on
    * track change without being wiped as SSE lines stream in for the same song. */
   trackKey?: string | null;
@@ -76,6 +81,7 @@ export function LyricsList({
   lyricsData,
   playbackPositionMs,
   isRomanized,
+  isPlaying = true,
   trackKey = null,
   isSynced = true,
   lyricsSource = "provider",
@@ -94,7 +100,11 @@ export function LyricsList({
   // dragging/flinging. A time-based lock (instead of a boolean that depends on
   // drag/momentum end events all firing) can never get stuck "on".
   const userScrollLockUntil = useRef(0);
+  const isUserDraggingRef = useRef(false);
   const userScrollPendingRef = useRef(false);
+  // Set when the user manually scrolls away while paused so nothing snaps them
+  // back until playback resumes or they seek to a different line.
+  const userScrolledWhilePausedRef = useRef(false);
   const unlockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const layoutKey = lineLayout.join(",");
@@ -111,7 +121,9 @@ export function LyricsList({
     rowRefs.current = {};
     lastScrolledIndex.current = -1;
     userScrollLockUntil.current = 0;
+    isUserDraggingRef.current = false;
     userScrollPendingRef.current = false;
+    userScrolledWhilePausedRef.current = false;
   }
 
   const activeIndex = useMemo(
@@ -120,8 +132,19 @@ export function LyricsList({
   );
   const activeIndexRef = useRef(activeIndex);
   activeIndexRef.current = activeIndex;
+  const prevActiveIndexRef = useRef(activeIndex);
   const isSyncedRef = useRef(isSynced);
   isSyncedRef.current = isSynced;
+  const isPlayingRef = useRef(isPlaying);
+  isPlayingRef.current = isPlaying;
+  const prevIsPlayingRef = useRef(isPlaying);
+
+  const clearUnlockTimer = useCallback(() => {
+    if (unlockTimerRef.current) {
+      clearTimeout(unlockTimerRef.current);
+      unlockTimerRef.current = null;
+    }
+  }, []);
 
   // Prune any stale indices if the list ever shrinks without wiping valid rows.
   useEffect(() => {
@@ -136,38 +159,42 @@ export function LyricsList({
 
   useEffect(() => {
     return () => {
-      if (unlockTimerRef.current) {
-        clearTimeout(unlockTimerRef.current);
-        unlockTimerRef.current = null;
-      }
+      clearUnlockTimer();
     };
+  }, [resetKey, clearUnlockTimer]);
+
+  const isAutoScrollBlocked = useCallback(() => {
+    const now = Date.now();
+    if (now < userScrollLockUntil.current) return true;
+    if (!isPlayingRef.current && userScrolledWhilePausedRef.current) return true;
+    return false;
   }, []);
 
-  const performScroll = (
-    index: number,
-    layout: { y: number; height: number },
-  ) => {
-    const scrollView = scrollViewRef.current;
-    if (!scrollView) return;
-    if (!isSyncedRef.current || activeIndexRef.current !== index) return;
-    if (Date.now() < userScrollLockUntil.current) return;
+  const performScroll = useCallback(
+    (index: number, layout: { y: number; height: number }) => {
+      const scrollView = scrollViewRef.current;
+      if (!scrollView) return;
+      if (!isSyncedRef.current || activeIndexRef.current !== index) return;
+      if (isAutoScrollBlocked()) return;
 
-    const targetOffset =
-      scrollViewHeight.current > 0
-        ? layout.y + layout.height / 2 - scrollViewHeight.current / 2
-        : layout.y - (SCREEN_HEIGHT / 2 - 180);
+      const targetOffset =
+        scrollViewHeight.current > 0
+          ? layout.y + layout.height / 2 - scrollViewHeight.current / 2
+          : layout.y - (SCREEN_HEIGHT / 2 - 180);
 
-    lastScrolledIndex.current = index;
-    scrollView.scrollTo({
-      y: Math.max(0, targetOffset),
-      animated: true,
-    });
-  };
+      lastScrolledIndex.current = index;
+      scrollView.scrollTo({
+        y: Math.max(0, targetOffset),
+        animated: true,
+      });
+    },
+    [isAutoScrollBlocked],
+  );
 
-  const scrollToActive = () => {
+  const scrollToActive = useCallback(() => {
     const index = activeIndexRef.current;
     if (!isSyncedRef.current || index === -1) return;
-    if (Date.now() < userScrollLockUntil.current) return;
+    if (isAutoScrollBlocked()) return;
     if (lastScrolledIndex.current === index) return;
 
     const scrollView = scrollViewRef.current;
@@ -205,28 +232,150 @@ export function LyricsList({
         },
       );
     }
-  };
+  }, [isAutoScrollBlocked, performScroll]);
 
   useEffect(() => {
-    scrollToActive();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeIndex, isSynced, layoutKey, trackKey]);
+    const activeChanged = prevActiveIndexRef.current !== activeIndex;
+    prevActiveIndexRef.current = activeIndex;
 
-  const lockForUser = (ms: number, scheduleResume = false) => {
-    userScrollLockUntil.current = Date.now() + ms;
-    if (unlockTimerRef.current) {
-      clearTimeout(unlockTimerRef.current);
-      unlockTimerRef.current = null;
+    // If the user externally sought to a different lyric while paused, allow
+    // centering on the new timestamped line (unless they are mid-drag).
+    if (activeChanged && !isUserDraggingRef.current) {
+      userScrolledWhilePausedRef.current = false;
     }
-    if (scheduleResume) {
-      unlockTimerRef.current = setTimeout(() => {
-        unlockTimerRef.current = null;
+
+    scrollToActive();
+  }, [activeIndex, isSynced, layoutKey, trackKey, scrollToActive]);
+
+  useEffect(() => {
+    const wasPlaying = prevIsPlayingRef.current;
+    prevIsPlayingRef.current = isPlaying;
+
+    if (wasPlaying && !isPlaying) {
+      // User paused while peeking away from the current line: keep them where
+      // they scrolled instead of letting a pending resume timer snap them back.
+      if (
+        isUserDraggingRef.current ||
+        userScrollPendingRef.current ||
+        Date.now() < userScrollLockUntil.current ||
+        unlockTimerRef.current !== null
+      ) {
+        clearUnlockTimer();
+        userScrolledWhilePausedRef.current = true;
+        userScrollLockUntil.current = 0;
         userScrollPendingRef.current = false;
+      }
+      return;
+    }
+
+    if (!wasPlaying && isPlaying && userScrolledWhilePausedRef.current) {
+      // Playback resumed after browsing while paused: re-center smoothly once
+      // the user isn't actively dragging.
+      userScrolledWhilePausedRef.current = false;
+      if (!isUserDraggingRef.current) {
+        clearUnlockTimer();
+        userScrollLockUntil.current = 0;
         lastScrolledIndex.current = -1;
         scrollToActive();
-      }, ms + 50);
+      }
     }
-  };
+  }, [isPlaying, clearUnlockTimer, scrollToActive]);
+
+  const lockForUser = useCallback(
+    (ms: number, scheduleResume = false) => {
+      userScrollLockUntil.current = Date.now() + ms;
+      clearUnlockTimer();
+      if (scheduleResume && isPlayingRef.current) {
+        unlockTimerRef.current = setTimeout(() => {
+          unlockTimerRef.current = null;
+          userScrollPendingRef.current = false;
+          if (!isPlayingRef.current || isUserDraggingRef.current) return;
+          lastScrolledIndex.current = -1;
+          scrollToActive();
+        }, ms + 50);
+      }
+    },
+    [clearUnlockTimer, scrollToActive],
+  );
+
+  const handleRowRef = useCallback((index: number, node: View | null) => {
+    if (node) {
+      rowRefs.current[index] = node;
+    } else {
+      delete rowRefs.current[index];
+    }
+  }, []);
+
+  const handleRowLayout = useCallback(
+    (index: number, event: LayoutChangeEvent) => {
+      const { y, height } = event.nativeEvent.layout;
+      const prev = lyricLayouts.current[index];
+      lyricLayouts.current[index] = { y, height };
+      if (index === activeIndexRef.current) {
+        const moved =
+          !prev ||
+          Math.abs(prev.y - y) > 2 ||
+          Math.abs(prev.height - height) > 2;
+        if (moved) {
+          lastScrolledIndex.current = -1;
+        }
+        scrollToActive();
+      }
+    },
+    [scrollToActive],
+  );
+
+  // Resolve display sub-lines only when lyrics or layout settings actually
+  // change — never on every 100ms playback position tick.
+  const resolvedRows = useMemo(
+    () =>
+      lyricsData.map((line) =>
+        resolveLinesForRow(line, lineLayout, isRomanized),
+      ),
+    [lyricsData, lineLayout, isRomanized],
+  );
+
+  // Memoize the rendered row elements keyed on `activeIndex` (not
+  // `playbackPositionMs`) so 100ms/250ms position ticks do zero row work
+  // between lyric transitions, and React.memo on LyricLine updates only the
+  // two rows whose highlight actually flipped.
+  const renderedRows = useMemo(
+    () =>
+      lyricsData.map((line, index) => {
+        // Unsynced lyrics have no notion of a "current" line: don't dim any
+        // line (there's nothing to dim it *against*), but don't accent-color
+        // every line either - that's reserved for "this is playing right
+        // now", which isn't a claim we can make without real timestamps.
+        const isHighlighted = isSynced && index === activeIndex;
+        const isDimmed = isSynced && !isHighlighted;
+        const lineKey = `${line.timeMs}-${index}-${layoutKey}`;
+
+        return (
+          <LyricLineRow
+            key={lineKey}
+            index={index}
+            onRowRef={handleRowRef}
+            lines={resolvedRows[index]!}
+            isHighlighted={isHighlighted}
+            isDimmed={isDimmed}
+            karaokeMode={karaokeMode}
+            accentColor={accentColor}
+            onRowLayout={handleRowLayout}
+          />
+        );
+      }),
+    [
+      lyricsData,
+      resolvedRows,
+      activeIndex,
+      isSynced,
+      layoutKey,
+      karaokeMode,
+      accentColor,
+      handleRowRef,
+      handleRowLayout,
+    ],
+  );
 
   return (
     <View className="flex-1">
@@ -285,17 +434,38 @@ export function LyricsList({
           }
         }}
         onScrollBeginDrag={() => {
+          isUserDraggingRef.current = true;
           userScrollPendingRef.current = true;
-          lockForUser(10_000, true);
+          if (!isPlayingRef.current) {
+            userScrolledWhilePausedRef.current = true;
+          }
+          // Hold off auto-scroll while the user's finger is down without
+          // scheduling a snap-back mid-drag.
+          lockForUser(60_000, false);
         }}
         onScrollEndDrag={() => {
-          userScrollPendingRef.current = true;
-          lockForUser(2500, true);
+          isUserDraggingRef.current = false;
+          if (isPlayingRef.current) {
+            userScrollPendingRef.current = true;
+            lockForUser(2500, true);
+          } else {
+            userScrolledWhilePausedRef.current = true;
+            userScrollPendingRef.current = false;
+            userScrollLockUntil.current = 0;
+            clearUnlockTimer();
+          }
         }}
         onMomentumScrollEnd={() => {
           if (!userScrollPendingRef.current) return;
+          isUserDraggingRef.current = false;
           userScrollPendingRef.current = false;
-          lockForUser(1500, true);
+          if (isPlayingRef.current) {
+            lockForUser(1500, true);
+          } else {
+            userScrolledWhilePausedRef.current = true;
+            userScrollLockUntil.current = 0;
+            clearUnlockTimer();
+          }
         }}
       >
         <View
@@ -303,49 +473,7 @@ export function LyricsList({
           collapsable={false}
           style={{ paddingTop: !isSynced ? 64 : 40 }}
         >
-          {lyricsData.map((line, index) => {
-            // Unsynced lyrics have no notion of a "current" line: don't dim any
-            // line (there's nothing to dim it *against*), but don't accent-color
-            // every line either - that's reserved for "this is playing right
-            // now", which isn't a claim we can make without real timestamps.
-            const isHighlighted = isSynced && index === activeIndex;
-            const isDimmed = isSynced && !isHighlighted;
-            const lineKey = `${line.timeMs}-${index}-${layoutKey}`;
-            const lines = resolveLinesForRow(line, lineLayout, isRomanized);
-
-            return (
-              <LyricLineRow
-                key={lineKey}
-                rowRef={(node) => {
-                  if (node) {
-                    rowRefs.current[index] = node;
-                  } else {
-                    delete rowRefs.current[index];
-                  }
-                }}
-                lines={lines}
-                isHighlighted={isHighlighted}
-                isDimmed={isDimmed}
-                karaokeMode={karaokeMode}
-                accentColor={accentColor}
-                onLayout={(event) => {
-                  const { y, height } = event.nativeEvent.layout;
-                  const prev = lyricLayouts.current[index];
-                  lyricLayouts.current[index] = { y, height };
-                  if (index === activeIndexRef.current) {
-                    const moved =
-                      !prev ||
-                      Math.abs(prev.y - y) > 2 ||
-                      Math.abs(prev.height - height) > 2;
-                    if (moved) {
-                      lastScrolledIndex.current = -1;
-                    }
-                    scrollToActive();
-                  }
-                }}
-              />
-            );
-          })}
+          {renderedRows}
         </View>
       </ScrollView>
     </View>

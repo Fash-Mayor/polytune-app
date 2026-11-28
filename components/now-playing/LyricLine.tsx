@@ -1,3 +1,4 @@
+import { memo, useCallback } from "react";
 import { Text, View } from "react-native";
 import Animated, {
   useAnimatedStyle,
@@ -12,13 +13,14 @@ export type ResolvedLyricSubLine = {
 };
 
 type LyricLineProps = {
+  index: number;
   lines: ResolvedLyricSubLine[];
   isHighlighted: boolean;
   isDimmed: boolean;
   karaokeMode: boolean;
   accentColor: string;
-  onLayout: (event: LayoutChangeEvent) => void;
-  rowRef?: (node: View | null) => void;
+  onRowLayout: (index: number, event: LayoutChangeEvent) => void;
+  onRowRef?: (index: number, node: View | null) => void;
 };
 
 const GLOW_PILL_BASE_STYLE = {
@@ -28,15 +30,30 @@ const GLOW_PILL_BASE_STYLE = {
   borderRadius: 16,
 } as const;
 
-export function LyricLine({
+export const LyricLine = memo(function LyricLine({
+  index,
   lines,
   isHighlighted,
   isDimmed,
   karaokeMode,
   accentColor,
-  onLayout,
-  rowRef,
+  onRowLayout,
+  onRowRef,
 }: LyricLineProps) {
+  const handleRef = useCallback(
+    (node: View | null) => {
+      onRowRef?.(index, node);
+    },
+    [index, onRowRef],
+  );
+
+  const handleLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      onRowLayout(index, event);
+    },
+    [index, onRowLayout],
+  );
+
   // Scale (a transform) instead of fontSize: transforms don't affect layout
   // flow in RN, so the "pop" doesn't shift the cached scroll-target Y
   // positions of the lines below it - fontSize would.
@@ -51,7 +68,7 @@ export function LyricLine({
         },
       ],
     }),
-    [karaokeMode, isHighlighted, accentColor],
+    [karaokeMode, isHighlighted],
   );
 
   // Padding stays constant regardless of highlight state (only the color
@@ -67,10 +84,10 @@ export function LyricLine({
 
   return (
     <View
-      ref={rowRef}
+      ref={handleRef}
       collapsable={false}
       className="mb-8"
-      onLayout={onLayout}
+      onLayout={handleLayout}
     >
       <Animated.View style={[GLOW_PILL_BASE_STYLE, glowStyle]}>
         <Animated.View style={popStyle}>
@@ -108,5 +125,5 @@ export function LyricLine({
       </Animated.View>
     </View>
   );
-}
+});
 

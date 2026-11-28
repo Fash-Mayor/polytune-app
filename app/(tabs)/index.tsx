@@ -348,6 +348,7 @@ export default function NowPlayingScreen() {
               trackKey={trackKey}
               lyricsData={lyricsData}
               playbackPositionMs={playbackPositionMs}
+              isPlaying={isPlaying}
               isRomanized={isRomanized}
               isSynced={isSynced}
               lyricsSource={lyricsSource}

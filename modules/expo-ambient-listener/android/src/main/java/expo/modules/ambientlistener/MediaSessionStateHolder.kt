@@ -8,6 +8,7 @@ import android.media.session.PlaybackState
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Base64
 import java.io.ByteArrayOutputStream
 
@@ -127,8 +128,28 @@ object MediaSessionStateHolder {
       else -> false
     }
 
-    val position = playbackState?.position ?: lastPositionMs
-    updatePosition(position)
+    val rawPosition = playbackState?.position
+    val computedPosition = if (
+      rawPosition != null &&
+      rawPosition != PlaybackState.PLAYBACK_POSITION_UNKNOWN &&
+      rawPosition >= 0L
+    ) {
+      val updateTime = playbackState.lastPositionUpdateTime
+      if (state == PlaybackState.STATE_PLAYING && updateTime > 0L) {
+        val elapsedSinceUpdate =
+          (SystemClock.elapsedRealtime() - updateTime).coerceAtLeast(0L)
+        val speed =
+          if (playbackState.playbackSpeed > 0f) playbackState.playbackSpeed else 1f
+        rawPosition + (elapsedSinceUpdate * speed).toLong()
+      } else {
+        rawPosition
+      }
+    } else if (trackChanged) {
+      0L
+    } else {
+      lastPositionMs
+    }
+    updatePosition(computedPosition)
   }
 
   fun updateMetadata(
@@ -154,12 +175,12 @@ object MediaSessionStateHolder {
 
   fun updatePosition(positionMs: Long) {
     lastPositionMs = positionMs.coerceAtLeast(0)
-    lastPositionUpdateTimeMs = System.currentTimeMillis()
+    lastPositionUpdateTimeMs = SystemClock.elapsedRealtime()
   }
 
   fun getCurrentPositionMs(): Long {
     if (!isPlaying) return lastPositionMs
-    val elapsed = System.currentTimeMillis() - lastPositionUpdateTimeMs
+    val elapsed = (SystemClock.elapsedRealtime() - lastPositionUpdateTimeMs).coerceAtLeast(0L)
     return (lastPositionMs + elapsed).coerceAtLeast(0)
   }
 
