@@ -7,6 +7,11 @@ import {
   View,
 } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import {
+  DEFAULT_TARGET_LANGUAGE,
+  getTargetLanguageMeta,
+  type TargetLanguageCode,
+} from "../../constants/languages";
 import { isValidAlbumArtUri, PLACEHOLDER_ART } from "../../utils/albumArt";
 import type { CurrentTrack } from "../../types/media";
 import { useTheme } from "../../hooks/useTheme";
@@ -16,6 +21,8 @@ type SqueezedTrackHeaderProps = {
   onPress: () => void;
   onResync: () => void;
   resyncing?: boolean;
+  targetLanguage?: TargetLanguageCode;
+  onPressLanguage?: () => void;
 };
 
 export function SqueezedTrackHeader({
@@ -23,9 +30,12 @@ export function SqueezedTrackHeader({
   onPress,
   onResync,
   resyncing = false,
+  targetLanguage = DEFAULT_TARGET_LANGUAGE,
+  onPressLanguage,
 }: SqueezedTrackHeaderProps) {
   const hasArt = isValidAlbumArtUri(track?.albumArt);
   const { accentColor } = useTheme();
+  const langMeta = getTargetLanguageMeta(targetLanguage);
 
   return (
     <Pressable
@@ -58,6 +68,29 @@ export function SqueezedTrackHeader({
           {track?.artist ?? "Unknown artist"}
         </Text>
       </View>
+
+      {onPressLanguage ? (
+        <TouchableOpacity
+          onPress={onPressLanguage}
+          hitSlop={8}
+          className="flex-row items-center justify-center h-10 px-2.5 ml-2 border rounded-full border-mine-border bg-mine-card"
+          style={
+            targetLanguage !== DEFAULT_TARGET_LANGUAGE
+              ? { borderColor: `${accentColor}88` }
+              : undefined
+          }
+          accessibilityLabel={`Change translation language (${langMeta.name})`}
+        >
+          <MaterialCommunityIcons
+            name="translate"
+            size={15}
+            color={accentColor}
+          />
+          <Text className="ml-1 text-xs font-outfit-bold text-mine-white">
+            {langMeta.shortLabel}
+          </Text>
+        </TouchableOpacity>
+      ) : null}
 
       <TouchableOpacity
         onPress={onResync}

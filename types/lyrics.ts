@@ -11,7 +11,7 @@ export type LyricLine = {
 
 export type LyricsStreamMessage =
   | { item: LyricLine }
-  | { meta: { synced: boolean } }
+  | { meta: { synced: boolean; targetLanguage?: string } }
   | { done: true }
   | { error: string };
 

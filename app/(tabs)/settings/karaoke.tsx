@@ -10,6 +10,7 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SettingsSection } from "../../../components/settings/SettingsSection";
 import { SettingsSubHeader } from "../../../components/settings/SettingsSubHeader";
+import { getTargetLanguageMeta } from "../../../constants/languages";
 import { useTheme } from "../../../hooks/useTheme";
 import { usePreferences } from "../../../hooks/usePreferences";
 import {
@@ -48,7 +49,9 @@ export default function KaraokeAndLyricsLayoutScreen() {
     lineLayout,
     setLineLayout,
     resetLineLayout,
+    targetLanguage,
   } = usePreferences();
+  const targetLangMeta = getTargetLanguageMeta(targetLanguage);
 
   const orderedDisplayKinds: LineKind[] = [
     ...lineLayout,
@@ -169,7 +172,9 @@ export default function KaraokeAndLyricsLayoutScreen() {
                     {meta.label}
                   </Text>
                   <Text className="mt-0.5 font-sans text-xs text-mine-muted">
-                    {meta.description}
+                    {kind === "tr"
+                      ? `Translated meaning in ${targetLangMeta.name}`
+                      : meta.description}
                   </Text>
                 </View>
 
@@ -219,7 +224,8 @@ export default function KaraokeAndLyricsLayoutScreen() {
             Preview
           </Text>
           {lineLayout.map((kind, idx) => {
-            const sampleText = LINE_KIND_META[kind].sample;
+            const sampleText =
+              kind === "tr" ? targetLangMeta.sample : LINE_KIND_META[kind].sample;
             return idx === 0 ? (
               <Text
                 key={kind}

@@ -1,9 +1,11 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter, type Href } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Constants from "expo-constants";
+import { LanguagePickerModal } from "../../../components/LanguagePickerModal";
+import { getTargetLanguageMeta } from "../../../constants/languages";
 import { useTheme } from "../../../hooks/useTheme";
 import { usePreferences } from "../../../hooks/usePreferences";
 import type { LineKind } from "../../../providers/PreferencesProvider";
@@ -86,9 +88,16 @@ export default function SettingsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { accentColor, themeMode, isDiscoMode, isCustomTheme } = useTheme();
-  const { karaokeMode, lineLayout } = usePreferences();
+  const { karaokeMode, lineLayout, targetLanguage, setTargetLanguage } =
+    usePreferences();
+  const [showLanguagePicker, setShowLanguagePicker] = useState(false);
   const { user } = useAuth();
   const { isPro } = usePurchases();
+  const targetLangMeta = getTargetLanguageMeta(targetLanguage);
+  const activeLanguageLabel =
+    targetLangMeta.nativeName !== targetLangMeta.name
+      ? `${targetLangMeta.name} (${targetLangMeta.nativeName})`
+      : targetLangMeta.name;
 
   const activeThemeLabel = isDiscoMode
     ? "Disco Mode"
@@ -143,6 +152,27 @@ export default function SettingsScreen() {
         onPress={() => navigateTo("/settings/karaoke")}
       />
 
+      <SettingsLinkCard
+        icon="translate"
+        title="Translation Language"
+        subtitle={`${activeLanguageLabel} • Target language for lyrics`}
+        accentColor={accentColor}
+        trailingAccessory={
+          <View
+            className="px-2 py-0.5 rounded-md"
+            style={{ backgroundColor: `${accentColor}22` }}
+          >
+            <Text
+              className="text-xs font-outfit-bold"
+              style={{ color: accentColor }}
+            >
+              {targetLangMeta.shortLabel}
+            </Text>
+          </View>
+        }
+        onPress={() => setShowLanguagePicker(true)}
+      />
+
       <SectionHeader label="Personalization" />
 
       <SettingsLinkCard
@@ -184,6 +214,13 @@ export default function SettingsScreen() {
       <Text className="mt-4 mb-2 text-xs text-center font-sans text-mine-dim">
         PolyTune {Constants.expoConfig?.version ?? ""}
       </Text>
+
+      <LanguagePickerModal
+        visible={showLanguagePicker}
+        selectedLanguage={targetLanguage}
+        onSelect={setTargetLanguage}
+        onClose={() => setShowLanguagePicker(false)}
+      />
     </ScrollView>
   );
 }

@@ -17,8 +17,10 @@ import { LyricsList } from "../../components/now-playing/LyricsList";
 import { NowPlayingCard } from "../../components/now-playing/NowPlayingCard";
 import { PrimaryActionButton } from "../../components/now-playing/PrimaryActionButton";
 import { SqueezedTrackHeader } from "../../components/now-playing/SqueezedTrackHeader";
+import { LanguagePickerModal } from "../../components/LanguagePickerModal";
 import { PrivacyPermissionModal } from "../../components/PrivacyPermissionModal";
 import { SyncIssueModal } from "../../components/SyncIssueModal";
+import { getTargetLanguageMeta } from "../../constants/languages";
 import { useLyricsStream } from "../../hooks/useLyricsStream";
 import { useMediaSession } from "../../hooks/useMediaSession";
 import { usePlaybackPosition } from "../../hooks/usePlaybackPosition";
@@ -43,7 +45,14 @@ export default function NowPlayingScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { accentColor } = useTheme();
-  const { karaokeMode, lineLayout } = usePreferences();
+  const {
+    karaokeMode,
+    lineLayout,
+    targetLanguage,
+    setTargetLanguage,
+    preferencesLoaded,
+  } = usePreferences();
+  const targetLangMeta = getTargetLanguageMeta(targetLanguage);
   const progress = useSharedValue(0);
   const { isCompact, artSize, cardPadding, sectionGap, playButtonSize } =
     useResponsiveLayout();
@@ -53,6 +62,7 @@ export default function NowPlayingScreen() {
   const [resyncing, setResyncing] = useState(false);
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
   const [showSyncIssueModal, setShowSyncIssueModal] = useState(false);
+  const [showLanguagePicker, setShowLanguagePicker] = useState(false);
   const [lyricsVisible, setLyricsVisible] = useState(false);
   const posthog = usePostHog();
   const lastTrackedTitleRef = useRef<string | null>(null);
@@ -109,6 +119,9 @@ export default function NowPlayingScreen() {
     });
   }, [posthog, track?.title]);
 
+  // Wait for persisted preferences to hydrate before opening the lyrics stream
+  // so a saved non-English targetLanguage never fires a throwaway "en" request.
+  const canStreamLyrics = listeningEnabled && preferencesLoaded;
   const {
     lyricsData,
     fetchingLyrics,
@@ -120,8 +133,9 @@ export default function NowPlayingScreen() {
     toggleOffline,
     refetch,
   } = useLyricsStream(
-    listeningEnabled ? track?.title : undefined,
-    listeningEnabled ? track?.artist : undefined,
+    canStreamLyrics ? track?.title : undefined,
+    canStreamLyrics ? track?.artist : undefined,
+    targetLanguage,
   );
   const { isPro, presentPaywall } = usePurchases();
   const [isPaywallBusy, setIsPaywallBusy] = useState(false);
@@ -282,6 +296,8 @@ export default function NowPlayingScreen() {
             onPress={closeLyrics}
             onResync={handleResync}
             resyncing={resyncing}
+            targetLanguage={targetLanguage}
+            onPressLanguage={() => setShowLanguagePicker(true)}
           />
         </View>
       </Animated.View>
@@ -339,13 +355,15 @@ export default function NowPlayingScreen() {
             <View className="items-center justify-center flex-1">
               <ActivityIndicator size="large" color={accentColor} />
               <Text className="mt-4 text-sm italic font-sans text-mine-muted">
-                Streaming translations from cloud...
+                {targetLanguage === "en"
+                  ? "Streaming translations from cloud..."
+                  : `Translating to ${targetLangMeta.name}...`}
               </Text>
             </View>
           ) : lyricsData && lyricsData.length > 0 ? (
             <LyricsList
-              key={trackKey ?? "none"}
-              trackKey={trackKey}
+              key={`${trackKey ?? "none"}::${targetLanguage}`}
+              trackKey={`${trackKey ?? ""}::${targetLanguage}`}
               lyricsData={lyricsData}
               playbackPositionMs={playbackPositionMs}
               isPlaying={isPlaying}
@@ -417,6 +435,13 @@ export default function NowPlayingScreen() {
         trackArtist={track?.artist ?? "Unknown artist"}
         onClose={() => setShowSyncIssueModal(false)}
         onSubmit={handleSubmitSyncIssue}
+      />
+
+      <LanguagePickerModal
+        visible={showLanguagePicker}
+        selectedLanguage={targetLanguage}
+        onSelect={setTargetLanguage}
+        onClose={() => setShowLanguagePicker(false)}
       />
     </View>
   );

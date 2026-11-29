@@ -9,6 +9,10 @@ import {
 } from "../services/offlineLyrics";
 import { LyricsUploadService } from "../services/lyricsUploadService";
 import { useAuth } from "./useAuth";
+import {
+  DEFAULT_TARGET_LANGUAGE,
+  type TargetLanguageCode,
+} from "../constants/languages";
 import type { LyricLine, LyricsSource } from "../types/lyrics";
 
 function appendLine(prev: LyricLine[] | null, line: LyricLine): LyricLine[] {
@@ -26,6 +30,7 @@ function appendLine(prev: LyricLine[] | null, line: LyricLine): LyricLine[] {
 export function useLyricsStream(
   title: string | undefined,
   artist: string | undefined,
+  targetLanguage: TargetLanguageCode = DEFAULT_TARGET_LANGUAGE,
 ) {
   const [lyricsData, setLyricsData] = useState<LyricLine[] | null>(null);
   const [fetchingLyrics, setFetchingLyrics] = useState(false);
@@ -89,7 +94,7 @@ export function useLyricsStream(
       // Downloaded-for-offline track (Step 5 premium hook, Reads/me.md):
       // zero network requests, works with no session token at all.
       if (!skipOffline) {
-        const offline = await getOfflineLyrics(trackKey);
+        const offline = await getOfflineLyrics(trackKey, targetLanguage);
         if (cancelled) return;
         if (offline) {
           setLyricsData(offline.lyricsData);
@@ -110,63 +115,86 @@ export function useLyricsStream(
         return;
       }
 
-      activeEventSource.current = startLyricsStream(title, artist, accessToken, {
-        onLine: (line) => {
-          if (cancelled) return;
-          setFetchingLyrics(false);
-          if (line.source === "user" && !isUserUploadRef.current) {
-            isUserUploadRef.current = true;
-            setLyricsSource("user");
-          }
-          setLyricsData((prev) => appendLine(prev, line));
+      activeEventSource.current = startLyricsStream(
+        title,
+        artist,
+        accessToken,
+        targetLanguage,
+        {
+          onLine: (line) => {
+            if (cancelled) return;
+            setFetchingLyrics(false);
+            if (line.source === "user" && !isUserUploadRef.current) {
+              isUserUploadRef.current = true;
+              setLyricsSource("user");
+            }
+            setLyricsData((prev) => appendLine(prev, line));
+          },
+          onMeta: (meta) => {
+            if (cancelled) return;
+            setIsSynced(meta.synced);
+            if (meta.quota) setQuota(meta.quota);
+          },
+          onDone: () => {
+            if (cancelled) return;
+            setFetchingLyrics(false);
+            if (isUserUploadRef.current) {
+              LyricsUploadService.recheckProvidersInBackground(
+                title,
+                artist,
+                accessToken,
+              );
+            }
+          },
+          onError: (message, code) => {
+            if (cancelled) return;
+            setFetchingLyrics(false);
+            setLyricsError(message);
+            if (code === "quota_exceeded") {
+              setQuotaExceeded(true);
+              posthog?.capture("Paywall_Hit", {
+                artist,
+                targetLanguage,
+                reason: "quota_exceeded",
+              });
+            }
+          },
         },
-        onMeta: (meta) => {
-          if (cancelled) return;
-          setIsSynced(meta.synced);
-          if (meta.quota) setQuota(meta.quota);
-        },
-        onDone: () => {
-          if (cancelled) return;
-          setFetchingLyrics(false);
-          if (isUserUploadRef.current) {
-            LyricsUploadService.recheckProvidersInBackground(
-              title,
-              artist,
-              accessToken,
-            );
-          }
-        },
-        onError: (message, code) => {
-          if (cancelled) return;
-          setFetchingLyrics(false);
-          setLyricsError(message);
-          if (code === "quota_exceeded") {
-            setQuotaExceeded(true);
-            posthog?.capture("Paywall_Hit", { artist, reason: "quota_exceeded" });
-          }
-        },
-      });
+      );
 
-      posthog?.capture("Lyrics_Stream_Started", { artist });
+      posthog?.capture("Lyrics_Stream_Started", { artist, targetLanguage });
     })();
 
     return () => {
       cancelled = true;
       closeStream();
     };
-  }, [title, artist, trackKey, accessToken, refetchToken, closeStream, posthog]);
+  }, [
+    title,
+    artist,
+    trackKey,
+    targetLanguage,
+    accessToken,
+    refetchToken,
+    closeStream,
+    posthog,
+  ]);
 
   const toggleOffline = useCallback(async () => {
     if (!trackKey) return;
     if (isOfflineSaved) {
-      await removeOfflineLyrics(trackKey);
+      await removeOfflineLyrics(trackKey, targetLanguage);
       setIsOfflineSaved(false);
       return;
     }
     if (!lyricsData || lyricsData.length === 0) return;
-    await saveOfflineLyrics(trackKey, { lyricsData, isSynced, lyricsSource });
+    await saveOfflineLyrics(
+      trackKey,
+      { lyricsData, isSynced, lyricsSource, targetLanguage },
+      targetLanguage,
+    );
     setIsOfflineSaved(true);
-  }, [trackKey, isOfflineSaved, lyricsData, isSynced, lyricsSource]);
+  }, [trackKey, targetLanguage, isOfflineSaved, lyricsData, isSynced, lyricsSource]);
 
   return {
     lyricsData,

@@ -1,4 +1,5 @@
 import EventSource from "react-native-sse";
+import type { TargetLanguageCode } from "../constants/languages";
 import type { LyricLine } from "../types/lyrics";
 
 const SUPABASE_URL = (process.env.EXPO_PUBLIC_SUPABASE_URL ?? "").replace(
@@ -14,7 +15,11 @@ export type StreamQuota = { used: number; limit: number; isPro: boolean };
 
 export type LyricsStreamCallbacks = {
   onLine: (line: LyricLine) => void;
-  onMeta: (meta: { synced: boolean; quota?: StreamQuota }) => void;
+  onMeta: (meta: {
+    synced: boolean;
+    targetLanguage?: string;
+    quota?: StreamQuota;
+  }) => void;
   onDone: () => void;
   onError: (message: string, code?: string) => void;
 };
@@ -28,6 +33,7 @@ export function startLyricsStream(
   title: string,
   artist: string,
   accessToken: string,
+  targetLanguage: TargetLanguageCode,
   callbacks: LyricsStreamCallbacks,
 ): EventSource {
   const es = new EventSource(SUPABASE_FUNCTION_URL, {
@@ -37,7 +43,11 @@ export function startLyricsStream(
       apikey: SUPABASE_ANON_KEY,
       Authorization: `Bearer ${accessToken}`,
     },
-    body: JSON.stringify({ trackTitle: title, artistName: artist }),
+    body: JSON.stringify({
+      trackTitle: title,
+      artistName: artist,
+      targetLanguage,
+    }),
   });
 
   es.addEventListener("message", (event: any) => {

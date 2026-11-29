@@ -7,22 +7,30 @@ import React, {
   useState,
 } from "react";
 import type { LineKind } from "../types/lyrics";
+import {
+  DEFAULT_TARGET_LANGUAGE,
+  sanitizeTargetLanguage,
+  type TargetLanguageCode,
+} from "../constants/languages";
 
-export type { LineKind };
+export type { LineKind, TargetLanguageCode };
 
 export const ALL_LINE_KINDS: LineKind[] = ["o", "r", "tr"];
 export const DEFAULT_LINE_LAYOUT: LineKind[] = ["o", "tr"];
 
 // General app preferences, separate from ThemeProvider (which only owns
 // accent color). This is the home for toggles that live on the
-// Settings/Profile page but aren't about color - starting with Karaoke
-// Mode and customizable Lyrics Line Layout.
+// Settings/Profile page but aren't about color - Karaoke Mode, customizable
+// Lyrics Line Layout, and Target Translation Language.
 type PreferencesContextValue = {
   karaokeMode: boolean;
   setKaraokeMode: (enabled: boolean) => void;
   lineLayout: LineKind[];
   setLineLayout: (layout: LineKind[]) => void;
   resetLineLayout: () => void;
+  targetLanguage: TargetLanguageCode;
+  setTargetLanguage: (language: TargetLanguageCode) => void;
+  preferencesLoaded: boolean;
 };
 
 export const PreferencesContext = createContext<PreferencesContextValue | null>(
@@ -34,6 +42,7 @@ const PREFERENCES_STORAGE_KEY = "@polytune:preferences";
 type StoredPreferences = {
   karaokeMode?: boolean;
   lineLayout?: unknown;
+  targetLanguage?: unknown;
 };
 
 function sanitizeLineLayout(raw: unknown): LineKind[] {
@@ -69,6 +78,8 @@ export function PreferencesProvider({
   const [karaokeMode, setKaraokeModeState] = useState(false);
   const [lineLayout, setLineLayoutState] =
     useState<LineKind[]>(DEFAULT_LINE_LAYOUT);
+  const [targetLanguage, setTargetLanguageState] =
+    useState<TargetLanguageCode>(DEFAULT_TARGET_LANGUAGE);
   const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {
@@ -83,6 +94,7 @@ export function PreferencesProvider({
         const stored = parseStoredPreferences(storedValue);
         setKaraokeModeState(stored.karaokeMode ?? false);
         setLineLayoutState(sanitizeLineLayout(stored.lineLayout));
+        setTargetLanguageState(sanitizeTargetLanguage(stored.targetLanguage));
       } catch (error) {
         console.warn("Preferences load failed", error);
       } finally {
@@ -101,9 +113,9 @@ export function PreferencesProvider({
     if (!isLoaded) return;
     void AsyncStorage.setItem(
       PREFERENCES_STORAGE_KEY,
-      JSON.stringify({ karaokeMode, lineLayout }),
+      JSON.stringify({ karaokeMode, lineLayout, targetLanguage }),
     );
-  }, [isLoaded, karaokeMode, lineLayout]);
+  }, [isLoaded, karaokeMode, lineLayout, targetLanguage]);
 
   const setKaraokeMode = useCallback((enabled: boolean) => {
     setKaraokeModeState(enabled);
@@ -117,6 +129,10 @@ export function PreferencesProvider({
     setLineLayoutState(DEFAULT_LINE_LAYOUT);
   }, []);
 
+  const setTargetLanguage = useCallback((language: TargetLanguageCode) => {
+    setTargetLanguageState(sanitizeTargetLanguage(language));
+  }, []);
+
   const value = useMemo<PreferencesContextValue>(
     () => ({
       karaokeMode,
@@ -124,8 +140,20 @@ export function PreferencesProvider({
       lineLayout,
       setLineLayout,
       resetLineLayout,
+      targetLanguage,
+      setTargetLanguage,
+      preferencesLoaded: isLoaded,
     }),
-    [karaokeMode, setKaraokeMode, lineLayout, setLineLayout, resetLineLayout],
+    [
+      karaokeMode,
+      setKaraokeMode,
+      lineLayout,
+      setLineLayout,
+      resetLineLayout,
+      targetLanguage,
+      setTargetLanguage,
+      isLoaded,
+    ],
   );
 
   return (
