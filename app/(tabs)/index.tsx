@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, AppState, Text, TouchableOpacity, View } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import Animated, {
@@ -13,9 +13,15 @@ import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePostHog } from "posthog-react-native";
 import { FloatingLyricActions } from "../../components/now-playing/FloatingLyricActions";
+import { LyricDeepDiveModal } from "../../components/now-playing/LyricDeepDiveModal";
 import { LyricsList } from "../../components/now-playing/LyricsList";
 import { NowPlayingCard } from "../../components/now-playing/NowPlayingCard";
 import { PrimaryActionButton } from "../../components/now-playing/PrimaryActionButton";
+import {
+  SongLessonModal,
+  type SongLessonSnapshot,
+} from "../../components/now-playing/SongLessonModal";
+import { SongStudyBar } from "../../components/now-playing/SongStudyBar";
 import { SqueezedTrackHeader } from "../../components/now-playing/SqueezedTrackHeader";
 import { LanguagePickerModal } from "../../components/LanguagePickerModal";
 import { PrivacyPermissionModal } from "../../components/PrivacyPermissionModal";
@@ -33,11 +39,18 @@ import {
   togglePlayback,
 } from "../../modules/expo-ambient-listener";
 import { estimateDurationMs } from "../../utils/estimateDuration";
+import {
+  buildCanonicalSongKey,
+  computeSongMasteryFromKeyWords,
+  countRecognizedWordsInLyrics,
+  shouldShowPostSongQuizNudge,
+} from "../../utils/songMastery";
 import { ReportingService } from "../../services/reportingService";
 import { useTheme } from "../../hooks/useTheme";
 import { usePreferences } from "../../hooks/usePreferences";
 import { useDominantColor } from "../../hooks/useDominantColor";
 import { usePurchases } from "../../hooks/usePurchases";
+import { useLearning } from "../../hooks/useLearning";
 
 const TRANSITION_MS = 480;
 
@@ -50,8 +63,13 @@ export default function NowPlayingScreen() {
     lineLayout,
     targetLanguage,
     setTargetLanguage,
+    blurTranslations,
+    setBlurTranslations,
+    deepDiveHintDismissed,
+    dismissDeepDiveHint,
     preferencesLoaded,
   } = usePreferences();
+  const { vocab, knownWords, getSongProgress } = useLearning();
   const targetLangMeta = getTargetLanguageMeta(targetLanguage);
   const progress = useSharedValue(0);
   const { isCompact, artSize, cardPadding, sectionGap, playButtonSize } =
@@ -63,9 +81,20 @@ export default function NowPlayingScreen() {
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
   const [showSyncIssueModal, setShowSyncIssueModal] = useState(false);
   const [showLanguagePicker, setShowLanguagePicker] = useState(false);
+  const [deepDiveLineIndex, setDeepDiveLineIndex] = useState<number | null>(null);
+  const [songLessonSnapshot, setSongLessonSnapshot] =
+    useState<SongLessonSnapshot | null>(null);
+  const [songLessonInitialTab, setSongLessonInitialTab] = useState<
+    "briefing" | "quiz"
+  >("briefing");
+  const [dismissedQuizNudgeKeys, setDismissedQuizNudgeKeys] = useState<
+    Record<string, boolean>
+  >({});
   const [lyricsVisible, setLyricsVisible] = useState(false);
   const posthog = usePostHog();
   const lastTrackedTitleRef = useRef<string | null>(null);
+  const autoPausedByDeepDiveRef = useRef(false);
+  const autoPausedByLessonRef = useRef(false);
 
   useEffect(() => {
     setIsRomanized(false);
@@ -97,6 +126,28 @@ export default function NowPlayingScreen() {
     enabled: listeningEnabled,
   });
   const trackKey = track ? `${track.title}::${track.artist}` : null;
+  const isPlayingRef = useRef(isPlaying);
+  isPlayingRef.current = isPlaying;
+
+  // If playback resumes externally while a study modal is open, never auto-toggle
+  // it back to paused on close.
+  useEffect(() => {
+    if (isPlaying && autoPausedByDeepDiveRef.current) {
+      autoPausedByDeepDiveRef.current = false;
+    }
+    if (isPlaying && autoPausedByLessonRef.current) {
+      autoPausedByLessonRef.current = false;
+    }
+  }, [isPlaying]);
+
+  // Close an open Deep Dive sheet if the track changes underneath.
+  // Keep SongLessonModal open & pinned to its snapshot, but clear auto-resume
+  // so closing it later never toggles an unrelated track.
+  useEffect(() => {
+    setDeepDiveLineIndex(null);
+    autoPausedByDeepDiveRef.current = false;
+    autoPausedByLessonRef.current = false;
+  }, [trackKey]);
 
   // Only extract when Karaoke Mode is actually on - no point paying for
   // native color extraction on every track change otherwise.
@@ -175,6 +226,67 @@ export default function NowPlayingScreen() {
   const durationMs = estimateDurationMs(lyricsData, playbackPositionMs);
   const hasTrack = track != null;
 
+  const currentSongKey = useMemo(
+    () =>
+      track?.title
+        ? buildCanonicalSongKey(
+            track.title,
+            track.artist || "Unknown Artist",
+            targetLanguage,
+          )
+        : null,
+    [track?.title, track?.artist, targetLanguage],
+  );
+
+  const currentSongProgress = useMemo(
+    () =>
+      track?.title
+        ? getSongProgress(
+            track.title,
+            track.artist || "Unknown Artist",
+            targetLanguage,
+          )
+        : null,
+    [track?.title, track?.artist, targetLanguage, getSongProgress],
+  );
+
+  const currentSongMastery = useMemo(() => {
+    if (!currentSongProgress || currentSongProgress.keyWordTerms.length === 0) {
+      return null;
+    }
+    return computeSongMasteryFromKeyWords(
+      currentSongProgress.keyWordTerms,
+      targetLanguage,
+      vocab,
+      knownWords,
+    );
+  }, [currentSongProgress, targetLanguage, vocab, knownWords]);
+
+  const recognizedWordsInLyrics = useMemo(() => {
+    if (currentSongMastery !== null) {
+      return { knownMatches: 0, learningMatches: 0 };
+    }
+    return countRecognizedWordsInLyrics(
+      lyricsData,
+      targetLanguage,
+      vocab,
+      knownWords,
+    );
+  }, [currentSongMastery, lyricsData, targetLanguage, vocab, knownWords]);
+
+  const showQuizNudge = shouldShowPostSongQuizNudge({
+    isSynced,
+    fetchingLyrics,
+    lyricsData,
+    playbackPositionMs,
+    lyricsVisible,
+    modalOpen: deepDiveLineIndex !== null || songLessonSnapshot !== null,
+    dismissedForSong: Boolean(
+      currentSongKey && dismissedQuizNudgeKeys[currentSongKey],
+    ),
+    alreadyQuizzed: (currentSongProgress?.quizAttempts ?? 0) > 0,
+  });
+
   const openLyrics = useCallback(() => {
     setLyricsVisible(true);
     progress.value = withTiming(1, {
@@ -234,6 +346,93 @@ export default function NowPlayingScreen() {
       console.error("togglePlayback failed:", error);
     }
   };
+
+  const handleOpenDeepDive = useCallback(
+    (index: number) => {
+      if (!lyricsData || !lyricsData[index]) return;
+      if (!deepDiveHintDismissed) dismissDeepDiveHint();
+      setSongLessonSnapshot(null);
+      autoPausedByLessonRef.current = false;
+      setDeepDiveLineIndex(index);
+      if (isPlayingRef.current) {
+        autoPausedByDeepDiveRef.current = true;
+        togglePlayback().catch(() => {
+          autoPausedByDeepDiveRef.current = false;
+        });
+      }
+    },
+    [lyricsData, deepDiveHintDismissed, dismissDeepDiveHint],
+  );
+
+  const handleCloseDeepDive = useCallback(() => {
+    setDeepDiveLineIndex(null);
+    if (autoPausedByDeepDiveRef.current && !isPlayingRef.current) {
+      autoPausedByDeepDiveRef.current = false;
+      togglePlayback().catch(() => {});
+    } else {
+      autoPausedByDeepDiveRef.current = false;
+    }
+  }, []);
+
+  const handleDeepDiveTogglePlayback = useCallback(() => {
+    autoPausedByDeepDiveRef.current = false;
+    togglePlayback().catch((error) => {
+      console.error("togglePlayback failed:", error);
+    });
+  }, []);
+
+  const handleOpenSongLesson = useCallback(
+    (initialTab: "briefing" | "quiz") => {
+      if (!track?.title || !lyricsData || lyricsData.length === 0) return;
+      setDeepDiveLineIndex(null);
+      autoPausedByDeepDiveRef.current = false;
+      setSongLessonInitialTab(initialTab);
+      setSongLessonSnapshot({
+        trackTitle: track.title,
+        artistName: track.artist || "Unknown Artist",
+        targetLanguage,
+        lyricsLines: lyricsData.map((line) => line.o).filter(Boolean),
+      });
+      if (currentSongKey) {
+        setDismissedQuizNudgeKeys((prev) => ({
+          ...prev,
+          [currentSongKey]: true,
+        }));
+      }
+      if (isPlayingRef.current) {
+        autoPausedByLessonRef.current = true;
+        togglePlayback().catch(() => {
+          autoPausedByLessonRef.current = false;
+        });
+      }
+    },
+    [track?.title, track?.artist, lyricsData, targetLanguage, currentSongKey],
+  );
+
+  const handleCloseSongLesson = useCallback(() => {
+    setSongLessonSnapshot(null);
+    if (autoPausedByLessonRef.current && !isPlayingRef.current) {
+      autoPausedByLessonRef.current = false;
+      togglePlayback().catch(() => {});
+    } else {
+      autoPausedByLessonRef.current = false;
+    }
+  }, []);
+
+  const handleLessonTogglePlayback = useCallback(() => {
+    autoPausedByLessonRef.current = false;
+    togglePlayback().catch((error) => {
+      console.error("togglePlayback failed:", error);
+    });
+  }, []);
+
+  const handleDismissQuizNudge = useCallback(() => {
+    if (!currentSongKey) return;
+    setDismissedQuizNudgeKeys((prev) => ({
+      ...prev,
+      [currentSongKey]: true,
+    }));
+  }, [currentSongKey]);
 
   const handleSkipNext = async () => {
     try {
@@ -361,17 +560,30 @@ export default function NowPlayingScreen() {
               </Text>
             </View>
           ) : lyricsData && lyricsData.length > 0 ? (
-            <LyricsList
-              key={`${trackKey ?? "none"}::${targetLanguage}`}
-              trackKey={`${trackKey ?? ""}::${targetLanguage}`}
-              lyricsData={lyricsData}
-              playbackPositionMs={playbackPositionMs}
-              isPlaying={isPlaying}
-              isRomanized={isRomanized}
-              isSynced={isSynced}
-              lyricsSource={lyricsSource}
-              karaokeMode={karaokeMode}
-            />
+            <View className="flex-1">
+              <SongStudyBar
+                mastery={currentSongMastery}
+                recognizedWords={recognizedWordsInLyrics}
+                cefrLevel={currentSongProgress?.cefrLevel}
+                hasLessonUnlocked={currentSongProgress !== null}
+                onOpenLesson={() => handleOpenSongLesson("briefing")}
+              />
+              <LyricsList
+                key={`${trackKey ?? "none"}::${targetLanguage}`}
+                trackKey={`${trackKey ?? ""}::${targetLanguage}`}
+                lyricsData={lyricsData}
+                playbackPositionMs={playbackPositionMs}
+                isPlaying={isPlaying}
+                isRomanized={isRomanized}
+                isSynced={isSynced}
+                lyricsSource={lyricsSource}
+                karaokeMode={karaokeMode}
+                blurTranslations={blurTranslations && lineLayout.includes("tr")}
+                showDeepDiveHint={!deepDiveHintDismissed}
+                onDismissDeepDiveHint={dismissDeepDiveHint}
+                onOpenDeepDive={handleOpenDeepDive}
+              />
+            </View>
           ) : quotaExceeded ? (
             <View className="items-center justify-center flex-1 px-8">
               <MaterialCommunityIcons name="star-outline" size={40} color={accentColor} />
@@ -410,12 +622,74 @@ export default function NowPlayingScreen() {
             </View>
           )}
 
+          {/* Gentle dismissible post-song >=80% Quiz banner */}
+          {showQuizNudge ? (
+            <View
+              className="absolute left-4 right-4 z-20 flex-row items-center justify-between px-3.5 py-2.5 border rounded-2xl bg-mine-card"
+              style={{
+                bottom: 84,
+                borderColor: `${accentColor}88`,
+              }}
+            >
+              <TouchableOpacity
+                onPress={() => handleOpenSongLesson("quiz")}
+                activeOpacity={0.85}
+                className="flex-row items-center flex-1 pr-2"
+              >
+                <View
+                  className="items-center justify-center w-8 h-8 mr-2.5 rounded-full"
+                  style={{ backgroundColor: `${accentColor}22` }}
+                >
+                  <MaterialCommunityIcons
+                    name="lightning-bolt"
+                    size={17}
+                    color={accentColor}
+                  />
+                </View>
+                <View className="flex-1 min-w-0">
+                  <Text
+                    className="text-xs font-outfit-bold text-mine-white"
+                    numberOfLines={1}
+                  >
+                    Almost finished — take the 60s Quiz?
+                  </Text>
+                  <Text
+                    className="text-[11px] font-sans text-mine-muted"
+                    numberOfLines={1}
+                  >
+                    Test key words from {track?.title ?? "this song"}
+                  </Text>
+                </View>
+                <View
+                  className="px-2.5 py-1 ml-2 rounded-pill"
+                  style={{ backgroundColor: accentColor }}
+                >
+                  <Text className="text-[11px] font-outfit-bold text-[#121212]">
+                    Quiz
+                  </Text>
+                </View>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={handleDismissQuizNudge}
+                hitSlop={10}
+                className="ml-1.5"
+                accessibilityLabel="Dismiss quiz prompt"
+              >
+                <MaterialCommunityIcons name="close" size={16} color="#A1A1AA" />
+              </TouchableOpacity>
+            </View>
+          ) : null}
+
           <FloatingLyricActions
             isRomanized={showingRomanized}
             onToggleRomanize={() => setIsRomanized((prev) => !prev)}
             onReportSyncIssue={handleSyncIssue}
             isOfflineSaved={isOfflineSaved}
             onToggleOffline={handleToggleOffline}
+            showBlurToggle={lineLayout.includes("tr")}
+            blurTranslations={blurTranslations}
+            onToggleBlur={() => setBlurTranslations(!blurTranslations)}
           />
         </Animated.View>
       )}
@@ -442,6 +716,43 @@ export default function NowPlayingScreen() {
         selectedLanguage={targetLanguage}
         onSelect={setTargetLanguage}
         onClose={() => setShowLanguagePicker(false)}
+      />
+
+      <LyricDeepDiveModal
+        visible={deepDiveLineIndex !== null && Boolean(lyricsData?.[deepDiveLineIndex ?? -1])}
+        trackTitle={track?.title ?? "Unknown track"}
+        artistName={track?.artist ?? "Unknown artist"}
+        line={
+          deepDiveLineIndex !== null && lyricsData
+            ? (lyricsData[deepDiveLineIndex] ?? null)
+            : null
+        }
+        previousLine={
+          deepDiveLineIndex !== null && deepDiveLineIndex > 0 && lyricsData
+            ? lyricsData[deepDiveLineIndex - 1]?.o
+            : undefined
+        }
+        nextLine={
+          deepDiveLineIndex !== null &&
+          lyricsData &&
+          deepDiveLineIndex + 1 < lyricsData.length
+            ? lyricsData[deepDiveLineIndex + 1]?.o
+            : undefined
+        }
+        targetLanguage={targetLanguage}
+        isPlaying={isPlaying}
+        onTogglePlayback={handleDeepDiveTogglePlayback}
+        onClose={handleCloseDeepDive}
+      />
+
+      <SongLessonModal
+        visible={songLessonSnapshot !== null}
+        initialTab={songLessonInitialTab}
+        snapshot={songLessonSnapshot}
+        showPlaybackControl
+        isPlaying={isPlaying}
+        onTogglePlayback={handleLessonTogglePlayback}
+        onClose={handleCloseSongLesson}
       />
     </View>
   );

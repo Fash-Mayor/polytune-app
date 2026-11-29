@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Dimensions,
   type LayoutChangeEvent,
   ScrollView,
   Text,
+  TouchableOpacity,
   View,
 } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
@@ -38,6 +39,12 @@ type LyricsListProps = {
   /** Karaoke Mode: pop/glow the active line. No-ops naturally when unsynced,
    * since there's never a highlighted line to pop/glow without real timing. */
   karaokeMode?: boolean;
+  /** Blur / Tap-to-Reveal study mode: hides translations until tapped. */
+  blurTranslations?: boolean;
+  /** One-time dismissible hint teaching the double-tap AI Deep Dive gesture. */
+  showDeepDiveHint?: boolean;
+  onDismissDeepDiveHint?: () => void;
+  onOpenDeepDive?: (index: number) => void;
 };
 
 function resolveLinesForRow(
@@ -86,9 +93,14 @@ export function LyricsList({
   isSynced = true,
   lyricsSource = "provider",
   karaokeMode = false,
+  blurTranslations = false,
+  showDeepDiveHint = false,
+  onDismissDeepDiveHint,
+  onOpenDeepDive,
 }: LyricsListProps) {
   const { accentColor } = useTheme();
   const { lineLayout } = usePreferences();
+  const [revealedMap, setRevealedMap] = useState<Record<number, boolean>>({});
   const scrollViewRef = useRef<ScrollView>(null);
   const contentContainerRef = useRef<View>(null);
   const scrollViewHeight = useRef(0);
@@ -325,6 +337,14 @@ export function LyricsList({
     [scrollToActive],
   );
 
+  useEffect(() => {
+    setRevealedMap({});
+  }, [resetKey, blurTranslations]);
+
+  const handleToggleReveal = useCallback((index: number) => {
+    setRevealedMap((prev) => ({ ...prev, [index]: !prev[index] }));
+  }, []);
+
   // Resolve display sub-lines only when lyrics or layout settings actually
   // change — never on every 100ms playback position tick.
   const resolvedRows = useMemo(
@@ -360,6 +380,10 @@ export function LyricsList({
             isDimmed={isDimmed}
             karaokeMode={karaokeMode}
             accentColor={accentColor}
+            blurTranslations={blurTranslations}
+            isTranslationRevealed={Boolean(revealedMap[index])}
+            onToggleReveal={handleToggleReveal}
+            onOpenDeepDive={onOpenDeepDive}
             onRowLayout={handleRowLayout}
           />
         );
@@ -372,6 +396,10 @@ export function LyricsList({
       layoutKey,
       karaokeMode,
       accentColor,
+      blurTranslations,
+      revealedMap,
+      handleToggleReveal,
+      onOpenDeepDive,
       handleRowRef,
       handleRowLayout,
     ],
@@ -473,6 +501,35 @@ export function LyricsList({
           collapsable={false}
           style={{ paddingTop: !isSynced ? 64 : 40 }}
         >
+          {showDeepDiveHint ? (
+            <View className="flex-row items-center justify-between px-3.5 py-2.5 mb-6 border rounded-2xl border-mine-border bg-mine-card/90">
+              <View className="flex-row items-center flex-1 pr-2">
+                <MaterialCommunityIcons
+                  name="auto-fix"
+                  size={15}
+                  color={accentColor}
+                />
+                <Text className="ml-2 text-xs font-sans text-mine-muted">
+                  {blurTranslations
+                    ? "Tap a line to reveal translation • Long-press for AI Deep Dive"
+                    : "Double-tap any lyric line for AI word & grammar breakdown"}
+                </Text>
+              </View>
+              {onDismissDeepDiveHint ? (
+                <TouchableOpacity
+                  onPress={onDismissDeepDiveHint}
+                  hitSlop={10}
+                  accessibilityLabel="Dismiss tip"
+                >
+                  <MaterialCommunityIcons
+                    name="close"
+                    size={16}
+                    color="#71717A"
+                  />
+                </TouchableOpacity>
+              ) : null}
+            </View>
+          ) : null}
           {renderedRows}
         </View>
       </ScrollView>

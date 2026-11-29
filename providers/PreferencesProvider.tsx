@@ -30,6 +30,10 @@ type PreferencesContextValue = {
   resetLineLayout: () => void;
   targetLanguage: TargetLanguageCode;
   setTargetLanguage: (language: TargetLanguageCode) => void;
+  blurTranslations: boolean;
+  setBlurTranslations: (enabled: boolean) => void;
+  deepDiveHintDismissed: boolean;
+  dismissDeepDiveHint: () => void;
   preferencesLoaded: boolean;
 };
 
@@ -43,6 +47,8 @@ type StoredPreferences = {
   karaokeMode?: boolean;
   lineLayout?: unknown;
   targetLanguage?: unknown;
+  blurTranslations?: boolean;
+  deepDiveHintDismissed?: boolean;
 };
 
 function sanitizeLineLayout(raw: unknown): LineKind[] {
@@ -80,6 +86,8 @@ export function PreferencesProvider({
     useState<LineKind[]>(DEFAULT_LINE_LAYOUT);
   const [targetLanguage, setTargetLanguageState] =
     useState<TargetLanguageCode>(DEFAULT_TARGET_LANGUAGE);
+  const [blurTranslations, setBlurTranslationsState] = useState(false);
+  const [deepDiveHintDismissed, setDeepDiveHintDismissedState] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {
@@ -95,6 +103,8 @@ export function PreferencesProvider({
         setKaraokeModeState(stored.karaokeMode ?? false);
         setLineLayoutState(sanitizeLineLayout(stored.lineLayout));
         setTargetLanguageState(sanitizeTargetLanguage(stored.targetLanguage));
+        setBlurTranslationsState(Boolean(stored.blurTranslations));
+        setDeepDiveHintDismissedState(Boolean(stored.deepDiveHintDismissed));
       } catch (error) {
         console.warn("Preferences load failed", error);
       } finally {
@@ -113,9 +123,22 @@ export function PreferencesProvider({
     if (!isLoaded) return;
     void AsyncStorage.setItem(
       PREFERENCES_STORAGE_KEY,
-      JSON.stringify({ karaokeMode, lineLayout, targetLanguage }),
+      JSON.stringify({
+        karaokeMode,
+        lineLayout,
+        targetLanguage,
+        blurTranslations,
+        deepDiveHintDismissed,
+      }),
     );
-  }, [isLoaded, karaokeMode, lineLayout, targetLanguage]);
+  }, [
+    isLoaded,
+    karaokeMode,
+    lineLayout,
+    targetLanguage,
+    blurTranslations,
+    deepDiveHintDismissed,
+  ]);
 
   const setKaraokeMode = useCallback((enabled: boolean) => {
     setKaraokeModeState(enabled);
@@ -133,6 +156,14 @@ export function PreferencesProvider({
     setTargetLanguageState(sanitizeTargetLanguage(language));
   }, []);
 
+  const setBlurTranslations = useCallback((enabled: boolean) => {
+    setBlurTranslationsState(enabled);
+  }, []);
+
+  const dismissDeepDiveHint = useCallback(() => {
+    setDeepDiveHintDismissedState(true);
+  }, []);
+
   const value = useMemo<PreferencesContextValue>(
     () => ({
       karaokeMode,
@@ -142,6 +173,10 @@ export function PreferencesProvider({
       resetLineLayout,
       targetLanguage,
       setTargetLanguage,
+      blurTranslations,
+      setBlurTranslations,
+      deepDiveHintDismissed,
+      dismissDeepDiveHint,
       preferencesLoaded: isLoaded,
     }),
     [
@@ -152,6 +187,10 @@ export function PreferencesProvider({
       resetLineLayout,
       targetLanguage,
       setTargetLanguage,
+      blurTranslations,
+      setBlurTranslations,
+      deepDiveHintDismissed,
+      dismissDeepDiveHint,
       isLoaded,
     ],
   );
