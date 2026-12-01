@@ -68,6 +68,8 @@ function normalizeExplanation(raw: any): LyricExplanation {
   return {
     phoneticVersion:
       typeof raw?.phoneticVersion === "number" ? raw.phoneticVersion : 1,
+    sourceLanguage:
+      typeof raw?.sourceLanguage === "string" ? raw.sourceLanguage.trim() : "",
     linePhonetic:
       typeof raw?.linePhonetic === "string" ? raw.linePhonetic.trim() : "",
     lineIpa: typeof raw?.lineIpa === "string" ? raw.lineIpa.trim() : "",

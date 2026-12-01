@@ -21,7 +21,24 @@
           "image": "./assets/PolyTuneLogo.png",
           "resizeMode": "contain"
         }
-      ]
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Allow PolyTune to access your microphone for pronunciation practice.",
+          "recordAudioAndroid": true,
+          "enableBackgroundPlayback": false,
+          "enableBackgroundRecording": false
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/PolyTuneLogo2.png",
+          "color": "#22C55E"
+        }
+      ],
+      "expo-sharing"
     ],
     "extra": {
       "router": {
@@ -35,10 +52,7 @@
       "policy": "fingerprint"
     },
     "updates": {
-      "url": "https://u.expo.dev/0da6be6a-07fb-4ecc-bb6a-80d0cb83ed21",
-      "requestHeaders": {
-        "expo-channel-name": "production"
-      }
+      "url": "https://u.expo.dev/0da6be6a-07fb-4ecc-bb6a-80d0cb83ed21"
     },
     "android": {
       "adaptiveIcon": {

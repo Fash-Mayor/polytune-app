@@ -9,11 +9,13 @@ import {
 } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import type { LineKind, LyricLine, LyricsSource } from "../../types/lyrics";
+import type { LoopRange } from "../../utils/loopController";
 import { findActiveLineIndex } from "../../utils/lyricSync";
 import { useTheme } from "../../hooks/useTheme";
 import { usePreferences } from "../../hooks/usePreferences";
 import {
   LyricLine as LyricLineRow,
+  type LoopSelectionMode,
   type ResolvedLyricSubLine,
 } from "./LyricLine";
 
@@ -41,9 +43,16 @@ type LyricsListProps = {
   karaokeMode?: boolean;
   /** Blur / Tap-to-Reveal study mode: hides translations until tapped. */
   blurTranslations?: boolean;
-  /** One-time dismissible hint teaching the double-tap AI Deep Dive gesture. */
+  /** One-time dismissible hint teaching the Tap-to-Seek & double-tap AI Deep Dive gestures. */
   showDeepDiveHint?: boolean;
   onDismissDeepDiveHint?: () => void;
+  onSeekLine?: (index: number) => void;
+  /** Incremented on every manual seek / loop restart to immediately re-center. */
+  seekVersion?: number;
+  loopSelectionMode?: LoopSelectionMode;
+  loopRange?: LoopRange | null;
+  loopAnchorIndex?: number | null;
+  onSelectLoopLine?: (index: number) => void;
   onOpenDeepDive?: (index: number) => void;
 };
 
@@ -96,6 +105,12 @@ export function LyricsList({
   blurTranslations = false,
   showDeepDiveHint = false,
   onDismissDeepDiveHint,
+  onSeekLine,
+  seekVersion = 0,
+  loopSelectionMode = "idle",
+  loopRange = null,
+  loopAnchorIndex = null,
+  onSelectLoopLine,
   onOpenDeepDive,
 }: LyricsListProps) {
   const { accentColor } = useTheme();
@@ -259,6 +274,18 @@ export function LyricsList({
     scrollToActive();
   }, [activeIndex, isSynced, layoutKey, trackKey, scrollToActive]);
 
+  // Manual Tap-to-Seek or Loop Restart A should center immediately even if a
+  // brief drag lock or pause-scroll lock was active.
+  useEffect(() => {
+    if (seekVersion <= 0) return;
+    clearUnlockTimer();
+    userScrollLockUntil.current = 0;
+    userScrollPendingRef.current = false;
+    userScrolledWhilePausedRef.current = false;
+    lastScrolledIndex.current = -1;
+    scrollToActive();
+  }, [seekVersion, clearUnlockTimer, scrollToActive]);
+
   useEffect(() => {
     const wasPlaying = prevIsPlayingRef.current;
     prevIsPlayingRef.current = isPlaying;
@@ -369,6 +396,15 @@ export function LyricsList({
         const isHighlighted = isSynced && index === activeIndex;
         const isDimmed = isSynced && !isHighlighted;
         const lineKey = `${line.timeMs}-${index}-${layoutKey}`;
+        const isInLoop =
+          loopRange !== null
+            ? index >= loopRange.startIndex && index <= loopRange.endIndex
+            : loopAnchorIndex !== null && index === loopAnchorIndex;
+        const isLoopStart =
+          loopRange !== null
+            ? index === loopRange.startIndex
+            : loopAnchorIndex !== null && index === loopAnchorIndex;
+        const isLoopEnd = loopRange !== null && index === loopRange.endIndex;
 
         return (
           <LyricLineRow
@@ -378,11 +414,18 @@ export function LyricsList({
             lines={resolvedRows[index]!}
             isHighlighted={isHighlighted}
             isDimmed={isDimmed}
+            isSynced={isSynced}
             karaokeMode={karaokeMode}
             accentColor={accentColor}
             blurTranslations={blurTranslations}
             isTranslationRevealed={Boolean(revealedMap[index])}
+            loopSelectionMode={loopSelectionMode}
+            isInLoop={isInLoop}
+            isLoopStart={isLoopStart}
+            isLoopEnd={isLoopEnd}
             onToggleReveal={handleToggleReveal}
+            onSeekLine={onSeekLine}
+            onSelectLoopLine={onSelectLoopLine}
             onOpenDeepDive={onOpenDeepDive}
             onRowLayout={handleRowLayout}
           />
@@ -398,7 +441,12 @@ export function LyricsList({
       accentColor,
       blurTranslations,
       revealedMap,
+      loopSelectionMode,
+      loopRange,
+      loopAnchorIndex,
       handleToggleReveal,
+      onSeekLine,
+      onSelectLoopLine,
       onOpenDeepDive,
       handleRowRef,
       handleRowLayout,
@@ -512,7 +560,9 @@ export function LyricsList({
                 <Text className="ml-2 text-xs font-sans text-mine-muted">
                   {blurTranslations
                     ? "Tap a line to reveal translation • Long-press for AI Deep Dive"
-                    : "Double-tap any lyric line for AI word & grammar breakdown"}
+                    : isSynced
+                      ? "Tap a line to seek • Double-tap for AI Deep Dive"
+                      : "Double-tap any lyric line for AI word & grammar breakdown"}
                 </Text>
               </View>
               {onDismissDeepDiveHint ? (

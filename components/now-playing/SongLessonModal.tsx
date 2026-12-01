@@ -25,7 +25,9 @@ import {
   SongLessonQuotaError,
   SongLessonService,
 } from "../../services/songLessonService";
+import { SpeechService } from "../../services/speechService";
 import { VocabLimitError } from "../../services/vocabularyService";
+import { PronunciationPlayButtons } from "../learn/PronunciationPlayButtons";
 import { normalizeTerm } from "../../utils/cloze";
 import {
   formatPronunciationLines,
@@ -139,8 +141,17 @@ export function SongLessonModal({
   useEffect(() => {
     if (visible) {
       setActiveTab(initialTab);
+    } else {
+      void SpeechService.stop();
     }
+    return () => {
+      void SpeechService.stop();
+    };
   }, [visible, initialTab]);
+
+  useEffect(() => {
+    void SpeechService.stop();
+  }, [activeTab]);
 
   useEffect(() => {
     if (!visible || !snapshot || !trackTitle || !artistName) {
@@ -799,68 +810,79 @@ export function SongLessonModal({
                           </View>
                         </View>
 
-                        <View className="flex-row items-center justify-end gap-2 mt-3 pt-2.5 border-t border-mine-border/60">
-                          <TouchableOpacity
-                            onPress={() => void handleToggleKnown(term)}
-                            activeOpacity={0.78}
-                            className="flex-row items-center px-2.5 py-1.5 border rounded-pill"
-                            style={
-                              known
-                                ? {
-                                    borderColor: "#10B981",
-                                    backgroundColor: "#10B98122",
-                                  }
-                                : {
-                                    borderColor: "#3F3F46",
-                                    backgroundColor: "#1E1E1E",
-                                  }
-                            }
-                          >
-                            <MaterialCommunityIcons
-                              name={known ? "check-decagram" : "check-circle-outline"}
-                              size={14}
-                              color={known ? "#10B981" : "#A1A1AA"}
-                            />
-                            <Text
-                              className="ml-1 text-xs font-outfit-semibold"
-                              style={{ color: known ? "#10B981" : "#A1A1AA" }}
-                            >
-                              {known ? "Known" : "I know this"}
-                            </Text>
-                          </TouchableOpacity>
+                        <View className="flex-row flex-wrap items-center justify-between gap-2 mt-3 pt-2.5 border-t border-mine-border/60">
+                          <PronunciationPlayButtons
+                            id={`sl-kw-${idx}-${kw.surface}`}
+                            text={kw.surface || kw.lemma}
+                            sourceLanguage={lesson.sourceLanguage}
+                            contextText={kw.lyricLine}
+                            pauseMusic={isPlaying}
+                            size="sm"
+                          />
 
-                          <TouchableOpacity
-                            onPress={() => void handleSaveSingleKeyWord(kw)}
-                            disabled={saved || busy}
-                            activeOpacity={0.8}
-                            className="flex-row items-center px-3 py-1.5 border rounded-pill"
-                            style={{
-                              borderColor: saved ? accentColor : `${accentColor}77`,
-                              backgroundColor: saved
-                                ? `${accentColor}22`
-                                : "#121212",
-                            }}
-                          >
-                            {busy ? (
-                              <ActivityIndicator size="small" color={accentColor} />
-                            ) : (
-                              <>
-                                <MaterialCommunityIcons
-                                  name={saved ? "check" : "plus"}
-                                  size={14}
-                                  color={saved ? accentColor : "#FFFFFF"}
-                                />
-                                <Text
-                                  className="ml-1 text-xs font-outfit-semibold"
-                                  style={{
-                                    color: saved ? accentColor : "#FFFFFF",
-                                  }}
-                                >
-                                  {saved ? "Saved" : "Save"}
-                                </Text>
-                              </>
-                            )}
-                          </TouchableOpacity>
+                          <View className="flex-row items-center gap-2">
+                            <TouchableOpacity
+                              onPress={() => void handleToggleKnown(term)}
+                              activeOpacity={0.78}
+                              className="flex-row items-center px-2.5 py-1.5 border rounded-pill"
+                              style={
+                                known
+                                  ? {
+                                      borderColor: "#10B981",
+                                      backgroundColor: "#10B98122",
+                                    }
+                                  : {
+                                      borderColor: "#3F3F46",
+                                      backgroundColor: "#1E1E1E",
+                                    }
+                              }
+                            >
+                              <MaterialCommunityIcons
+                                name={known ? "check-decagram" : "check-circle-outline"}
+                                size={14}
+                                color={known ? "#10B981" : "#A1A1AA"}
+                              />
+                              <Text
+                                className="ml-1 text-xs font-outfit-semibold"
+                                style={{ color: known ? "#10B981" : "#A1A1AA" }}
+                              >
+                                {known ? "Known" : "I know this"}
+                              </Text>
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                              onPress={() => void handleSaveSingleKeyWord(kw)}
+                              disabled={saved || busy}
+                              activeOpacity={0.8}
+                              className="flex-row items-center px-3 py-1.5 border rounded-pill"
+                              style={{
+                                borderColor: saved ? accentColor : `${accentColor}77`,
+                                backgroundColor: saved
+                                  ? `${accentColor}22`
+                                  : "#121212",
+                              }}
+                            >
+                              {busy ? (
+                                <ActivityIndicator size="small" color={accentColor} />
+                              ) : (
+                                <>
+                                  <MaterialCommunityIcons
+                                    name={saved ? "check" : "plus"}
+                                    size={14}
+                                    color={saved ? accentColor : "#FFFFFF"}
+                                  />
+                                  <Text
+                                    className="ml-1 text-xs font-outfit-semibold"
+                                    style={{
+                                      color: saved ? accentColor : "#FFFFFF",
+                                    }}
+                                  >
+                                    {saved ? "Saved" : "Save"}
+                                  </Text>
+                                </>
+                              )}
+                            </TouchableOpacity>
+                          </View>
                         </View>
                       </View>
                     );

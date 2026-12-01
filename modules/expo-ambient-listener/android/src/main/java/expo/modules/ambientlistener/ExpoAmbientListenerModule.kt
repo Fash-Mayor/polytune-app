@@ -31,6 +31,33 @@ class ExpoAmbientListenerModule : Module() {
       }
     }
 
+    AsyncFunction("pause") {
+      val context = appContext.reactContext
+      if (context != null) {
+        MediaSessionUtils.pausePlayback(context)
+      }
+    }
+
+    AsyncFunction("play") {
+      val context = appContext.reactContext
+      if (context != null) {
+        MediaSessionUtils.playPlayback(context)
+      }
+    }
+
+    AsyncFunction("seekTo") { positionMs: Double ->
+      val context = appContext.reactContext
+      if (context == null) {
+        mapOf(
+          "supported" to false,
+          "sought" to false,
+          "reason" to "no_context",
+        )
+      } else {
+        MediaSessionUtils.seekTo(context, positionMs.toLong().coerceAtLeast(0L))
+      }
+    }
+
     AsyncFunction("skipToNext") {
       val context = appContext.reactContext
       if (context != null) {

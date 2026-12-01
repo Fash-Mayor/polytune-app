@@ -21,6 +21,7 @@ export type LyricExample = {
 
 export type LyricExplanation = {
   phoneticVersion?: number;
+  sourceLanguage?: string;
   linePhonetic: string;
   lineIpa: string;
   naturalTranslation: string;
@@ -130,6 +131,7 @@ export type SongQuizQuestion = {
 };
 
 export type SongLesson = {
+  sourceLanguage?: string;
   difficulty: SongDifficulty;
   cefrLevel: string;
   summary: string;

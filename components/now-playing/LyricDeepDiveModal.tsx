@@ -23,7 +23,9 @@ import {
   DeepDiveQuotaError,
   DeepDiveService,
 } from "../../services/deepDiveService";
+import { SpeechService } from "../../services/speechService";
 import { VocabLimitError } from "../../services/vocabularyService";
+import { PronunciationPlayButtons } from "../learn/PronunciationPlayButtons";
 import {
   formatPhoneticDisplay,
   formatPronunciationLines,
@@ -85,6 +87,15 @@ export function LyricDeepDiveModal({
 
   const langMeta = getTargetLanguageMeta(targetLanguage);
   const originalText = line?.o?.trim() ?? "";
+
+  useEffect(() => {
+    if (!visible) {
+      void SpeechService.stop();
+    }
+    return () => {
+      void SpeechService.stop();
+    };
+  }, [visible, originalText]);
 
   useEffect(() => {
     if (!visible || !line || !originalText) {
@@ -416,6 +427,15 @@ export function LyricDeepDiveModal({
                 >
                   {line.o}
                 </Text>
+                <View className="mt-2.5 flex-row items-center justify-between">
+                  <PronunciationPlayButtons
+                    id={`dd-line-${originalText}`}
+                    text={line.o}
+                    sourceLanguage={explanation?.sourceLanguage}
+                    pauseMusic={isPlaying}
+                    size="md"
+                  />
+                </View>
                 {linePronunciation ? (
                   <View
                     className="mt-2 px-3 py-2 rounded-xl border"
@@ -605,81 +625,92 @@ export function LyricDeepDiveModal({
                           </View>
                         </View>
 
-                        <View className="flex-row items-center justify-end gap-2 mt-2.5 pt-2.5 border-t border-mine-border/60">
-                          <TouchableOpacity
-                            onPress={() => void handleToggleTokenKnown(saveTerm)}
-                            activeOpacity={0.78}
-                            className="flex-row items-center px-2.5 py-1.5 border rounded-pill"
-                            style={
-                              known
-                                ? {
-                                    borderColor: "#10B981",
-                                    backgroundColor: "#10B98122",
-                                  }
-                                : {
-                                    borderColor: "#3F3F46",
-                                    backgroundColor: "#1E1E1E",
-                                  }
-                            }
-                            accessibilityLabel={
-                              known
-                                ? `Unmark ${saveTerm} as known`
-                                : `Mark ${saveTerm} as known`
-                            }
-                          >
-                            <MaterialCommunityIcons
-                              name={known ? "check-decagram" : "check-circle-outline"}
-                              size={14}
-                              color={known ? "#10B981" : "#A1A1AA"}
-                            />
-                            <Text
-                              className="ml-1 text-xs font-outfit-semibold"
-                              style={{ color: known ? "#10B981" : "#A1A1AA" }}
-                            >
-                              {known ? "Known" : "I know this"}
-                            </Text>
-                          </TouchableOpacity>
+                        <View className="flex-row flex-wrap items-center justify-between gap-2 mt-2.5 pt-2.5 border-t border-mine-border/60">
+                          <PronunciationPlayButtons
+                            id={`dd-tok-${idx}-${tok.surface}`}
+                            text={tok.surface || tok.lemma}
+                            sourceLanguage={explanation?.sourceLanguage}
+                            contextText={line?.o}
+                            pauseMusic={isPlaying}
+                            size="sm"
+                          />
 
-                          <TouchableOpacity
-                            onPress={() => void handleSaveToken(tok)}
-                            disabled={saved || busy}
-                            className="flex-row items-center px-3 py-1.5 border rounded-pill"
-                            style={{
-                              borderColor: saved
-                                ? accentColor
-                                : tok.isKeyVocab
-                                  ? `${accentColor}77`
-                                  : "#3F3F46",
-                              backgroundColor: saved
-                                ? `${accentColor}22`
-                                : "#121212",
-                            }}
-                            accessibilityLabel={
-                              saved
-                                ? `${saveTerm} saved`
-                                : `Save ${saveTerm} to Vocab Bank`
-                            }
-                          >
-                            {busy ? (
-                              <ActivityIndicator size="small" color={accentColor} />
-                            ) : (
-                              <>
-                                <MaterialCommunityIcons
-                                  name={saved ? "check" : "plus"}
-                                  size={14}
-                                  color={saved ? accentColor : "#FFFFFF"}
-                                />
-                                <Text
-                                  className="ml-1 text-xs font-outfit-semibold"
-                                  style={{
-                                    color: saved ? accentColor : "#FFFFFF",
-                                  }}
-                                >
-                                  {saved ? "Saved" : "Save"}
-                                </Text>
-                              </>
-                            )}
-                          </TouchableOpacity>
+                          <View className="flex-row items-center gap-2">
+                            <TouchableOpacity
+                              onPress={() => void handleToggleTokenKnown(saveTerm)}
+                              activeOpacity={0.78}
+                              className="flex-row items-center px-2.5 py-1.5 border rounded-pill"
+                              style={
+                                known
+                                  ? {
+                                      borderColor: "#10B981",
+                                      backgroundColor: "#10B98122",
+                                    }
+                                  : {
+                                      borderColor: "#3F3F46",
+                                      backgroundColor: "#1E1E1E",
+                                    }
+                              }
+                              accessibilityLabel={
+                                known
+                                  ? `Unmark ${saveTerm} as known`
+                                  : `Mark ${saveTerm} as known`
+                              }
+                            >
+                              <MaterialCommunityIcons
+                                name={known ? "check-decagram" : "check-circle-outline"}
+                                size={14}
+                                color={known ? "#10B981" : "#A1A1AA"}
+                              />
+                              <Text
+                                className="ml-1 text-xs font-outfit-semibold"
+                                style={{ color: known ? "#10B981" : "#A1A1AA" }}
+                              >
+                                {known ? "Known" : "I know this"}
+                              </Text>
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                              onPress={() => void handleSaveToken(tok)}
+                              disabled={saved || busy}
+                              className="flex-row items-center px-3 py-1.5 border rounded-pill"
+                              style={{
+                                borderColor: saved
+                                  ? accentColor
+                                  : tok.isKeyVocab
+                                    ? `${accentColor}77`
+                                    : "#3F3F46",
+                                backgroundColor: saved
+                                  ? `${accentColor}22`
+                                  : "#121212",
+                              }}
+                              accessibilityLabel={
+                                saved
+                                  ? `${saveTerm} saved`
+                                  : `Save ${saveTerm} to Vocab Bank`
+                              }
+                            >
+                              {busy ? (
+                                <ActivityIndicator size="small" color={accentColor} />
+                              ) : (
+                                <>
+                                  <MaterialCommunityIcons
+                                    name={saved ? "check" : "plus"}
+                                    size={14}
+                                    color={saved ? accentColor : "#FFFFFF"}
+                                  />
+                                  <Text
+                                    className="ml-1 text-xs font-outfit-semibold"
+                                    style={{
+                                      color: saved ? accentColor : "#FFFFFF",
+                                    }}
+                                  >
+                                    {saved ? "Saved" : "Save"}
+                                  </Text>
+                                </>
+                              )}
+                            </TouchableOpacity>
+                          </View>
                         </View>
                       </View>
                     );
@@ -736,6 +767,16 @@ export function LyricDeepDiveModal({
                             <Text className="mt-1.5 text-sm font-sans text-zinc-200">
                               {ex.translation}
                             </Text>
+                            <View className="mt-2.5">
+                              <PronunciationPlayButtons
+                                id={`dd-ex-${idx}-${ex.sentence}`}
+                                text={ex.sentence}
+                                sourceLanguage={explanation?.sourceLanguage}
+                                contextText={line?.o}
+                                pauseMusic={isPlaying}
+                                size="sm"
+                              />
+                            </View>
                           </View>
                         );
                       })}

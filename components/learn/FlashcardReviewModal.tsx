@@ -14,6 +14,8 @@ import { getTargetLanguageMeta } from "../../constants/languages";
 import { buildClozeLine } from "../../utils/cloze";
 import { previewIntervals, scheduleCard } from "../../utils/fsrs";
 import { formatPronunciationLines } from "../../utils/songMastery";
+import { SpeechService } from "../../services/speechService";
+import { PronunciationPlayButtons } from "./PronunciationPlayButtons";
 import type { SrsRating, VocabItem } from "../../types/learning";
 
 type FlashcardReviewModalProps = {
@@ -94,6 +96,13 @@ export function FlashcardReviewModal({
 
   const currentCard = queue[0] ?? null;
   const isComplete = visible && initialTotal > 0 && queue.length === 0;
+
+  useEffect(() => {
+    void SpeechService.stop();
+    return () => {
+      void SpeechService.stop();
+    };
+  }, [visible, currentCard?.id]);
 
   const langMeta = useMemo(
     () => (currentCard ? getTargetLanguageMeta(currentCard.targetLanguage) : null),
@@ -442,6 +451,20 @@ export function FlashcardReviewModal({
                       </TouchableOpacity>
                     )
                   ) : null}
+
+                  <View className="mt-3">
+                    <PronunciationPlayButtons
+                      id={`fc-${currentCard.id}`}
+                      text={
+                        currentCard.isPhrase
+                          ? currentCard.lyricLine
+                          : currentCard.term
+                      }
+                      contextText={currentCard.lyricLine}
+                      pauseMusic
+                      size="md"
+                    />
+                  </View>
                 </View>
 
                 {/* Lyric Cloze context (Front) OR Full Reveal (Back) */}

@@ -1,8 +1,8 @@
 import { EventEmitter, type EventSubscription } from "expo-modules-core";
-import type { MediaEvent } from "../../types/media";
+import type { MediaEvent, SeekResult } from "../../types/media";
 import ExpoAmbientListenerModule from "./src/ExpoAmbientListenerModule";
 
-export type { MediaEvent };
+export type { MediaEvent, SeekResult };
 
 const emitter = new EventEmitter<{
   onMediaChanged: (event: MediaEvent) => void;
@@ -14,6 +14,7 @@ function normalizeEvent(event: Partial<MediaEvent>): MediaEvent {
     artist: event.artist ?? "Unknown Artist",
     albumArt: event.albumArt ?? null,
     isPlaying: event.isPlaying ?? false,
+    canSeek: event.canSeek ?? true,
     playbackPositionMs: event.playbackPositionMs ?? 0,
   };
 }
@@ -28,6 +29,37 @@ export function addMediaListener(
 
 export function togglePlayback(): Promise<void> {
   return ExpoAmbientListenerModule.togglePlayback();
+}
+
+export function pause(): Promise<void> {
+  if (typeof ExpoAmbientListenerModule.pause === "function") {
+    return ExpoAmbientListenerModule.pause();
+  }
+  return ExpoAmbientListenerModule.togglePlayback();
+}
+
+export function play(): Promise<void> {
+  if (typeof ExpoAmbientListenerModule.play === "function") {
+    return ExpoAmbientListenerModule.play();
+  }
+  return ExpoAmbientListenerModule.togglePlayback();
+}
+
+export async function seekTo(positionMs: number): Promise<SeekResult> {
+  if (typeof ExpoAmbientListenerModule.seekTo !== "function") {
+    return {
+      supported: false,
+      sought: false,
+      reason: "native_rebuild_required",
+    };
+  }
+  const safeMs = Math.max(0, Math.round(positionMs));
+  const result = await ExpoAmbientListenerModule.seekTo(safeMs);
+  return {
+    supported: Boolean(result?.supported),
+    sought: Boolean(result?.sought),
+    reason: typeof result?.reason === "string" ? result.reason : undefined,
+  };
 }
 
 export function skipToNext(): Promise<void> {

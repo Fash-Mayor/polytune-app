@@ -17,9 +17,18 @@ object MediaSessionStateHolder {
   @Volatile var artist: String? = null
   @Volatile var albumArtUri: String? = null
   @Volatile var isPlaying: Boolean = false
+  @Volatile var canSeek: Boolean = true
   @Volatile var lastPositionMs: Long = 0
   @Volatile var lastPositionUpdateTimeMs: Long = 0
   @Volatile var activeController: MediaController? = null
+
+  // Optimistic seek window: prevents stale pre-seek OS broadcasts from snapping
+  // playback position backward during the 300-700ms Spotify/YTM buffer flush.
+  @Volatile private var seekGuardUntilElapsedMs: Long = 0L
+  @Volatile private var seekTargetMs: Long = 0L
+
+  private const val SEEK_GUARD_MS = 900L
+  private const val SEEK_CONFIRM_TOLERANCE_MS = 2500L
 
   // Handler for delayed art fetching
   private val handler = Handler(Looper.getMainLooper())
@@ -115,6 +124,11 @@ object MediaSessionStateHolder {
 
     // 5. Commit playback states
     val state = playbackState?.state ?: PlaybackState.STATE_NONE
+    val actions = playbackState?.actions ?: 0L
+    canSeek = (actions == 0L) || ((actions and PlaybackState.ACTION_SEEK_TO) != 0L)
+    if (trackChanged) {
+      seekGuardUntilElapsedMs = 0L
+    }
     // A track skip briefly reports STATE_BUFFERING/STATE_SKIPPING_TO_* before
     // settling back to STATE_PLAYING on the new track - treating only those
     // as "not playing" flashed the play/pause button to paused-and-back on
@@ -149,7 +163,9 @@ object MediaSessionStateHolder {
     } else {
       lastPositionMs
     }
-    updatePosition(computedPosition)
+    if (trackChanged || !shouldIgnoreStalePosition(computedPosition)) {
+      updatePosition(computedPosition)
+    }
   }
 
   fun updateMetadata(
@@ -169,8 +185,35 @@ object MediaSessionStateHolder {
       albumArtUri = null
     }
 
+    if (titleChanged) {
+      seekGuardUntilElapsedMs = 0L
+    }
+
     if (playing != null) isPlaying = playing
-    if (positionMs != null && positionMs >= 0) updatePosition(positionMs)
+    if (positionMs != null && positionMs >= 0) {
+      if (titleChanged || !shouldIgnoreStalePosition(positionMs)) {
+        updatePosition(positionMs)
+      }
+    }
+  }
+
+  fun markOptimisticSeek(positionMs: Long) {
+    val clamped = positionMs.coerceAtLeast(0L)
+    lastPositionMs = clamped
+    lastPositionUpdateTimeMs = SystemClock.elapsedRealtime()
+    seekTargetMs = clamped
+    seekGuardUntilElapsedMs = lastPositionUpdateTimeMs + SEEK_GUARD_MS
+  }
+
+  private fun shouldIgnoreStalePosition(incomingPositionMs: Long): Boolean {
+    val now = SystemClock.elapsedRealtime()
+    if (now >= seekGuardUntilElapsedMs) return false
+    val delta = kotlin.math.abs(incomingPositionMs - seekTargetMs)
+    if (delta <= SEEK_CONFIRM_TOLERANCE_MS) {
+      seekGuardUntilElapsedMs = 0L
+      return false
+    }
+    return true
   }
 
   fun updatePosition(positionMs: Long) {
@@ -189,6 +232,7 @@ object MediaSessionStateHolder {
     "artist" to (artist ?: "Unknown Artist"),
     "albumArt" to albumArtUri,
     "isPlaying" to isPlaying,
+    "canSeek" to canSeek,
     "playbackPositionMs" to getCurrentPositionMs(),
   )
 

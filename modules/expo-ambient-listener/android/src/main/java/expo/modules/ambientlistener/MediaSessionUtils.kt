@@ -72,6 +72,78 @@ object MediaSessionUtils {
     dispatchMediaKey(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
   }
 
+  fun pausePlayback(context: Context) {
+    var controller = MediaSessionStateHolder.activeController
+    if (controller == null) {
+      refreshActiveSessions(context)
+      controller = MediaSessionStateHolder.activeController
+    }
+    if (controller != null) {
+      controller.transportControls.pause()
+      return
+    }
+    dispatchMediaKey(context, KeyEvent.KEYCODE_MEDIA_PAUSE)
+  }
+
+  fun playPlayback(context: Context) {
+    var controller = MediaSessionStateHolder.activeController
+    if (controller == null) {
+      refreshActiveSessions(context)
+      controller = MediaSessionStateHolder.activeController
+    }
+    if (controller != null) {
+      controller.transportControls.play()
+      return
+    }
+    dispatchMediaKey(context, KeyEvent.KEYCODE_MEDIA_PLAY)
+  }
+
+  fun seekTo(context: Context, positionMs: Long): Map<String, Any?> {
+    var controller = MediaSessionStateHolder.activeController
+    if (controller == null) {
+      refreshActiveSessions(context)
+      controller = MediaSessionStateHolder.activeController
+    }
+    if (controller == null) {
+      return mapOf(
+        "supported" to false,
+        "sought" to false,
+        "reason" to "no_active_session",
+      )
+    }
+
+    val playbackState = controller.playbackState
+    val actions = playbackState?.actions ?: 0L
+    if (
+      playbackState != null &&
+      actions != 0L &&
+      (actions and PlaybackState.ACTION_SEEK_TO) == 0L
+    ) {
+      return mapOf(
+        "supported" to false,
+        "sought" to false,
+        "reason" to "seek_not_supported",
+      )
+    }
+
+    val clampedMs = positionMs.coerceAtLeast(0L)
+    return try {
+      controller.transportControls.seekTo(clampedMs)
+      MediaSessionStateHolder.markOptimisticSeek(clampedMs)
+      MediaEventDispatcher.dispatch(controller.packageName)
+      mapOf(
+        "supported" to true,
+        "sought" to true,
+      )
+    } catch (_: Exception) {
+      mapOf(
+        "supported" to false,
+        "sought" to false,
+        "reason" to "seek_failed",
+      )
+    }
+  }
+
   fun skipToNext(context: Context) {
     val controller = MediaSessionStateHolder.activeController
     if (controller != null) {

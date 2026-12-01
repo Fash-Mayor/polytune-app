@@ -6,13 +6,6 @@ import {
 import type { CurrentTrack, MediaEvent } from "../types/media";
 import { isValidAlbumArtUri } from "../utils/albumArt";
 
-type MediaSessionState = {
-  track: CurrentTrack | null;
-  isPlaying: boolean;
-  osPositionMs: number;
-  refresh: () => Promise<MediaEvent>;
-};
-
 type UseMediaSessionOptions = {
   /** When false, the native listener is not subscribed. */
   enabled?: boolean;
@@ -37,6 +30,7 @@ export function useMediaSession(options: UseMediaSessionOptions = {}) {
 
   const [track, setTrack] = useState<CurrentTrack | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [canSeek, setCanSeek] = useState(true);
   const [osPositionMs, setOsPositionMs] = useState(0);
   const artRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const artRetryTrackKeyRef = useRef<string | null>(null);
@@ -47,6 +41,7 @@ export function useMediaSession(options: UseMediaSessionOptions = {}) {
       return nextTrack ?? previousTrack;
     });
     setIsPlaying(event.isPlaying);
+    setCanSeek(event.canSeek !== false);
     setOsPositionMs(event.playbackPositionMs);
   }, []);
 
@@ -54,6 +49,7 @@ export function useMediaSession(options: UseMediaSessionOptions = {}) {
     if (!enabled) {
       setTrack(null);
       setIsPlaying(false);
+      setCanSeek(true);
       setOsPositionMs(0);
       return;
     }
@@ -69,6 +65,7 @@ export function useMediaSession(options: UseMediaSessionOptions = {}) {
         artist: "Unknown Artist",
         albumArt: null,
         isPlaying: false,
+        canSeek: true,
         playbackPositionMs: 0,
       };
     }
@@ -125,5 +122,5 @@ export function useMediaSession(options: UseMediaSessionOptions = {}) {
     };
   }, [enabled, refresh, track?.title, track?.artist, track?.albumArt]);
 
-  return { track, isPlaying, osPositionMs, refresh };
+  return { track, isPlaying, canSeek, osPositionMs, refresh };
 }

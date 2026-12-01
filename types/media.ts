@@ -3,7 +3,14 @@ export type MediaEvent = {
   artist: string;
   albumArt: string | null;
   isPlaying: boolean;
+  canSeek?: boolean;
   playbackPositionMs: number;
+};
+
+export type SeekResult = {
+  supported: boolean;
+  sought: boolean;
+  reason?: string;
 };
 
 export type CurrentTrack = {

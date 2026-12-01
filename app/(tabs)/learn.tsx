@@ -30,6 +30,8 @@ import {
   isVocabItemKnown,
 } from "../../utils/songMastery";
 import { FlashcardReviewModal } from "../../components/learn/FlashcardReviewModal";
+import { PronunciationPlayButtons } from "../../components/learn/PronunciationPlayButtons";
+import { SpeechService } from "../../services/speechService";
 import {
   SongLessonModal,
   type SongLessonSnapshot,
@@ -128,6 +130,12 @@ export default function LearnScreen() {
       setSelectedLang("all");
     }
   }, [availableLanguages, selectedLang]);
+
+  useEffect(() => {
+    return () => {
+      void SpeechService.stop();
+    };
+  }, []);
 
   const filteredVocab = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -481,9 +489,22 @@ export default function LearnScreen() {
             />
           </View>
 
-          {/* Expanded lyric, nuance & manual Known toggle */}
+          {/* Expanded lyric, pronunciation audio, nuance & manual Known toggle */}
           {isExpanded ? (
             <View className="mt-3 border-t border-mine-border pt-3 gap-2.5">
+              <View className="flex-row items-center justify-between">
+                <Text className="text-[10px] tracking-widest font-outfit-bold text-mine-dim">
+                  PRONUNCIATION AUDIO
+                </Text>
+                <PronunciationPlayButtons
+                  id={`vb-${item.id}`}
+                  text={item.isPhrase ? item.lyricLine : item.term}
+                  contextText={item.lyricLine}
+                  pauseMusic
+                  size="sm"
+                />
+              </View>
+
               {item.lyricLine ? (
                 <View>
                   <Text className="text-[10px] tracking-widest font-outfit-bold text-mine-dim">

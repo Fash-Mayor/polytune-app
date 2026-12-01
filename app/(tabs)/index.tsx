@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, AppState, Text, TouchableOpacity, View } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
 import Animated, {
   Easing,
   interpolate,
@@ -14,6 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePostHog } from "posthog-react-native";
 import { FloatingLyricActions } from "../../components/now-playing/FloatingLyricActions";
 import { LyricDeepDiveModal } from "../../components/now-playing/LyricDeepDiveModal";
+import type { LoopSelectionMode } from "../../components/now-playing/LyricLine";
 import { LyricsList } from "../../components/now-playing/LyricsList";
 import { NowPlayingCard } from "../../components/now-playing/NowPlayingCard";
 import { PrimaryActionButton } from "../../components/now-playing/PrimaryActionButton";
@@ -34,11 +36,20 @@ import { useResponsiveLayout } from "../../hooks/useResponsiveLayout";
 import {
   isNotificationAccessEnabled,
   openNotificationAccessSettings,
+  pause,
+  play,
+  seekTo,
   skipToNext,
   skipToPrevious,
   togglePlayback,
 } from "../../modules/expo-ambient-listener";
 import { estimateDurationMs } from "../../utils/estimateDuration";
+import {
+  computeLoopRange,
+  DEFAULT_LOOP_SEEK_COOLDOWN_MS,
+  shouldTriggerLoopWrap,
+  type LoopRange,
+} from "../../utils/loopController";
 import {
   buildCanonicalSongKey,
   computeSongMasteryFromKeyWords,
@@ -53,6 +64,7 @@ import { usePurchases } from "../../hooks/usePurchases";
 import { useLearning } from "../../hooks/useLearning";
 
 const TRANSITION_MS = 480;
+const SEEK_TOAST_DURATION_MS = 2_500;
 
 export default function NowPlayingScreen() {
   const router = useRouter();
@@ -91,14 +103,50 @@ export default function NowPlayingScreen() {
     Record<string, boolean>
   >({});
   const [lyricsVisible, setLyricsVisible] = useState(false);
+
+  // Phase 2B Tap-to-Seek & Chorus A/B Loop state
+  const [seekVersion, setSeekVersion] = useState(0);
+  const [loopSelectionMode, setLoopSelectionMode] =
+    useState<LoopSelectionMode>("idle");
+  const [loopAnchorIndex, setLoopAnchorIndex] = useState<number | null>(null);
+  const [loopRange, setLoopRange] = useState<LoopRange | null>(null);
+  const [seekToastMessage, setSeekToastMessage] = useState<string | null>(null);
+
   const posthog = usePostHog();
   const lastTrackedTitleRef = useRef<string | null>(null);
   const autoPausedByDeepDiveRef = useRef(false);
   const autoPausedByLessonRef = useRef(false);
+  const lastLoopSeekAtRef = useRef(0);
+  const seekToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     setIsRomanized(false);
   }, [lineLayout]);
+
+  useEffect(() => {
+    return () => {
+      if (seekToastTimerRef.current) {
+        clearTimeout(seekToastTimerRef.current);
+      }
+    };
+  }, []);
+
+  const showSeekToast = useCallback((message: string) => {
+    setSeekToastMessage(message);
+    if (seekToastTimerRef.current) {
+      clearTimeout(seekToastTimerRef.current);
+    }
+    seekToastTimerRef.current = setTimeout(() => {
+      seekToastTimerRef.current = null;
+      setSeekToastMessage(null);
+    }, SEEK_TOAST_DURATION_MS);
+  }, []);
+
+  const clearChorusLoop = useCallback(() => {
+    setLoopSelectionMode("idle");
+    setLoopAnchorIndex(null);
+    setLoopRange(null);
+  }, []);
 
   const onlyRomanizedEnabled =
     lineLayout.includes("r") && !lineLayout.includes("o");
@@ -129,8 +177,7 @@ export default function NowPlayingScreen() {
   const isPlayingRef = useRef(isPlaying);
   isPlayingRef.current = isPlaying;
 
-  // If playback resumes externally while a study modal is open, never auto-toggle
-  // it back to paused on close.
+  // If playback resumes externally while a study modal is open, never auto-resume/toggle later.
   useEffect(() => {
     if (isPlaying && autoPausedByDeepDiveRef.current) {
       autoPausedByDeepDiveRef.current = false;
@@ -140,14 +187,14 @@ export default function NowPlayingScreen() {
     }
   }, [isPlaying]);
 
-  // Close an open Deep Dive sheet if the track changes underneath.
-  // Keep SongLessonModal open & pinned to its snapshot, but clear auto-resume
-  // so closing it later never toggles an unrelated track.
+  // Reset Deep Dive & Chorus A/B Loop when the track changes underneath.
+  // Keep SongLessonModal open & pinned to its snapshot, clearing auto-resume.
   useEffect(() => {
     setDeepDiveLineIndex(null);
     autoPausedByDeepDiveRef.current = false;
     autoPausedByLessonRef.current = false;
-  }, [trackKey]);
+    clearChorusLoop();
+  }, [trackKey, clearChorusLoop]);
 
   // Only extract when Karaoke Mode is actually on - no point paying for
   // native color extraction on every track change otherwise.
@@ -188,6 +235,14 @@ export default function NowPlayingScreen() {
     canStreamLyrics ? track?.artist : undefined,
     targetLanguage,
   );
+
+  // Unsynced tracks cannot support Chorus A/B Loop.
+  useEffect(() => {
+    if (!isSynced) {
+      clearChorusLoop();
+    }
+  }, [isSynced, clearChorusLoop]);
+
   const { isPro, presentPaywall } = usePurchases();
   const [isPaywallBusy, setIsPaywallBusy] = useState(false);
 
@@ -217,11 +272,181 @@ export default function NowPlayingScreen() {
     await toggleOffline();
   };
 
-  const { playbackPositionMs, resync } = usePlaybackPosition(
+  const { playbackPositionMs, seekOptimistic, resync } = usePlaybackPosition(
     isPlaying,
     trackKey,
     osPositionMs,
   );
+
+  const performSeek = useCallback(
+    async (
+      targetMs: number,
+      options?: { fromLoop?: boolean; haptic?: boolean },
+    ): Promise<boolean> => {
+      try {
+        const result = await seekTo(targetMs);
+        if (!result.supported || !result.sought) {
+          if (options?.fromLoop) {
+            clearChorusLoop();
+          }
+          const msg =
+            result.reason === "no_active_session"
+              ? "No active music player detected."
+              : result.reason === "native_rebuild_required"
+                ? "Install the latest preview build to enable Tap-to-Seek."
+                : "Seeking isn't supported by this player or stream.";
+          showSeekToast(msg);
+          return false;
+        }
+
+        if (options?.haptic) {
+          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(
+            () => {},
+          );
+        }
+        seekOptimistic(targetMs);
+        if (!options?.fromLoop) {
+          setSeekVersion((v) => v + 1);
+        }
+        return true;
+      } catch (error) {
+        console.error("seekTo failed:", error);
+        if (options?.fromLoop) {
+          clearChorusLoop();
+        }
+        showSeekToast("Could not seek playback right now.");
+        return false;
+      }
+    },
+    [clearChorusLoop, seekOptimistic, showSeekToast],
+  );
+
+  const handleSeekLine = useCallback(
+    (index: number) => {
+      if (!isSynced || !lyricsData || !lyricsData[index]) return;
+      // If user manually taps outside an active A/B loop, clear the loop so
+      // playback stays where they tapped instead of snapping back.
+      if (
+        loopRange &&
+        (index < loopRange.startIndex || index > loopRange.endIndex)
+      ) {
+        clearChorusLoop();
+      }
+      void performSeek(lyricsData[index]!.timeMs, { haptic: true });
+    },
+    [isSynced, lyricsData, loopRange, clearChorusLoop, performSeek],
+  );
+
+  const handlePressLoop = useCallback(async () => {
+    if (!isSynced || !lyricsData || lyricsData.length === 0) return;
+    if (!isPro) {
+      posthog?.capture("Paywall_Hit", {
+        reason: "chorus_ab_loop",
+        targetLanguage,
+      });
+      try {
+        await presentPaywall();
+      } catch (e: any) {
+        Alert.alert(
+          "Upgrade failed",
+          e?.message ?? "Something went wrong. Please try again.",
+        );
+      }
+      return;
+    }
+
+    void Haptics.selectionAsync().catch(() => {});
+
+    if (loopSelectionMode !== "idle" || loopRange !== null) {
+      clearChorusLoop();
+      return;
+    }
+
+    setLoopAnchorIndex(null);
+    setLoopSelectionMode("pickA");
+  }, [
+    isSynced,
+    lyricsData,
+    isPro,
+    posthog,
+    targetLanguage,
+    presentPaywall,
+    loopSelectionMode,
+    loopRange,
+    clearChorusLoop,
+  ]);
+
+  const handleSelectLoopLine = useCallback(
+    (index: number) => {
+      if (!isSynced || !lyricsData || !lyricsData[index]) return;
+      void Haptics.selectionAsync().catch(() => {});
+
+      if (loopSelectionMode === "pickA") {
+        setLoopAnchorIndex(index);
+        setLoopSelectionMode("pickB");
+        return;
+      }
+
+      if (loopSelectionMode === "pickB") {
+        const anchor = loopAnchorIndex ?? index;
+        const range = computeLoopRange(lyricsData, anchor, index);
+        setLoopSelectionMode("idle");
+        setLoopAnchorIndex(null);
+        if (!range) return;
+
+        setLoopRange(range);
+        posthog?.capture("Chorus_Loop_Started", {
+          lineCount: range.endIndex - range.startIndex + 1,
+          targetLanguage,
+        });
+
+        // Jump straight to start line A if current playback is outside [A, B).
+        if (
+          playbackPositionMs < range.startMs ||
+          playbackPositionMs >= range.endMs
+        ) {
+          lastLoopSeekAtRef.current = Date.now();
+          void performSeek(range.startMs, { fromLoop: false, haptic: false });
+        }
+      }
+    },
+    [
+      isSynced,
+      lyricsData,
+      loopSelectionMode,
+      loopAnchorIndex,
+      posthog,
+      targetLanguage,
+      playbackPositionMs,
+      performSeek,
+    ],
+  );
+
+  const handleRestartLoop = useCallback(() => {
+    if (!loopRange) return;
+    lastLoopSeekAtRef.current = Date.now();
+    void performSeek(loopRange.startMs, { fromLoop: false, haptic: true });
+  }, [loopRange, performSeek]);
+
+  // Chorus A/B Loop watcher: wraps playback cleanly back to line A with 850ms cooldown.
+  useEffect(() => {
+    if (
+      !shouldTriggerLoopWrap({
+        loop: loopRange,
+        isPlaying,
+        playbackPositionMs,
+        lastSeekAtMs: lastLoopSeekAtRef.current,
+        nowMs: Date.now(),
+        cooldownMs: DEFAULT_LOOP_SEEK_COOLDOWN_MS,
+      })
+    ) {
+      return;
+    }
+
+    if (!loopRange) return;
+    lastLoopSeekAtRef.current = Date.now();
+    void performSeek(loopRange.startMs, { fromLoop: true, haptic: false });
+  }, [loopRange, isPlaying, playbackPositionMs, performSeek]);
 
   const durationMs = estimateDurationMs(lyricsData, playbackPositionMs);
   const hasTrack = track != null;
@@ -274,18 +499,22 @@ export default function NowPlayingScreen() {
     );
   }, [currentSongMastery, lyricsData, targetLanguage, vocab, knownWords]);
 
-  const showQuizNudge = shouldShowPostSongQuizNudge({
-    isSynced,
-    fetchingLyrics,
-    lyricsData,
-    playbackPositionMs,
-    lyricsVisible,
-    modalOpen: deepDiveLineIndex !== null || songLessonSnapshot !== null,
-    dismissedForSong: Boolean(
-      currentSongKey && dismissedQuizNudgeKeys[currentSongKey],
-    ),
-    alreadyQuizzed: (currentSongProgress?.quizAttempts ?? 0) > 0,
-  });
+  const hasLoopBanner = loopSelectionMode !== "idle" || loopRange !== null;
+  const showQuizNudge =
+    !hasLoopBanner &&
+    !seekToastMessage &&
+    shouldShowPostSongQuizNudge({
+      isSynced,
+      fetchingLyrics,
+      lyricsData,
+      playbackPositionMs,
+      lyricsVisible,
+      modalOpen: deepDiveLineIndex !== null || songLessonSnapshot !== null,
+      dismissedForSong: Boolean(
+        currentSongKey && dismissedQuizNudgeKeys[currentSongKey],
+      ),
+      alreadyQuizzed: (currentSongProgress?.quizAttempts ?? 0) > 0,
+    });
 
   const openLyrics = useCallback(() => {
     setLyricsVisible(true);
@@ -356,7 +585,7 @@ export default function NowPlayingScreen() {
       setDeepDiveLineIndex(index);
       if (isPlayingRef.current) {
         autoPausedByDeepDiveRef.current = true;
-        togglePlayback().catch(() => {
+        pause().catch(() => {
           autoPausedByDeepDiveRef.current = false;
         });
       }
@@ -368,7 +597,7 @@ export default function NowPlayingScreen() {
     setDeepDiveLineIndex(null);
     if (autoPausedByDeepDiveRef.current && !isPlayingRef.current) {
       autoPausedByDeepDiveRef.current = false;
-      togglePlayback().catch(() => {});
+      play().catch(() => {});
     } else {
       autoPausedByDeepDiveRef.current = false;
     }
@@ -401,7 +630,7 @@ export default function NowPlayingScreen() {
       }
       if (isPlayingRef.current) {
         autoPausedByLessonRef.current = true;
-        togglePlayback().catch(() => {
+        pause().catch(() => {
           autoPausedByLessonRef.current = false;
         });
       }
@@ -413,7 +642,7 @@ export default function NowPlayingScreen() {
     setSongLessonSnapshot(null);
     if (autoPausedByLessonRef.current && !isPlayingRef.current) {
       autoPausedByLessonRef.current = false;
-      togglePlayback().catch(() => {});
+      play().catch(() => {});
     } else {
       autoPausedByLessonRef.current = false;
     }
@@ -581,6 +810,12 @@ export default function NowPlayingScreen() {
                 blurTranslations={blurTranslations && lineLayout.includes("tr")}
                 showDeepDiveHint={!deepDiveHintDismissed}
                 onDismissDeepDiveHint={dismissDeepDiveHint}
+                onSeekLine={handleSeekLine}
+                seekVersion={seekVersion}
+                loopSelectionMode={loopSelectionMode}
+                loopRange={loopRange}
+                loopAnchorIndex={loopAnchorIndex}
+                onSelectLoopLine={handleSelectLoopLine}
                 onOpenDeepDive={handleOpenDeepDive}
               />
             </View>
@@ -622,8 +857,143 @@ export default function NowPlayingScreen() {
             </View>
           )}
 
-          {/* Gentle dismissible post-song >=80% Quiz banner */}
-          {showQuizNudge ? (
+          {/* Priority 1: Non-intrusive inline toast when seeking isn't supported */}
+          {seekToastMessage ? (
+            <View
+              pointerEvents="none"
+              className="absolute left-4 right-4 z-30 items-center"
+              style={{ bottom: 84 }}
+            >
+              <View className="flex-row items-center px-4 py-2.5 border rounded-pill border-mine-border bg-mine-card">
+                <MaterialCommunityIcons
+                  name="alert-circle-outline"
+                  size={16}
+                  color={accentColor}
+                />
+                <Text className="ml-2 text-xs font-outfit-semibold text-mine-white">
+                  {seekToastMessage}
+                </Text>
+              </View>
+            </View>
+          ) : loopSelectionMode !== "idle" ? (
+            /* Priority 2A: Chorus A/B Loop Picker banner */
+            <View
+              className="absolute left-4 right-4 z-20 flex-row items-center justify-between px-3.5 py-2.5 border rounded-2xl bg-mine-card"
+              style={{
+                bottom: 84,
+                borderColor: `${accentColor}88`,
+              }}
+            >
+              <View className="flex-row items-center flex-1 pr-2">
+                <View
+                  className="items-center justify-center w-8 h-8 mr-2.5 rounded-full"
+                  style={{ backgroundColor: `${accentColor}22` }}
+                >
+                  <MaterialCommunityIcons
+                    name="repeat"
+                    size={17}
+                    color={accentColor}
+                  />
+                </View>
+                <View className="flex-1 min-w-0">
+                  <Text
+                    className="text-xs font-outfit-bold text-mine-white"
+                    numberOfLines={1}
+                  >
+                    {loopSelectionMode === "pickA"
+                      ? "Tap start line (A) to loop"
+                      : `Line ${(loopAnchorIndex ?? 0) + 1} set — tap end line (B)`}
+                  </Text>
+                  <Text
+                    className="text-[11px] font-sans text-mine-muted"
+                    numberOfLines={1}
+                  >
+                    {loopSelectionMode === "pickA"
+                      ? "Choose where your chorus loop begins"
+                      : "Or tap line A again for a 1-line repeat"}
+                  </Text>
+                </View>
+              </View>
+
+              <TouchableOpacity
+                onPress={clearChorusLoop}
+                activeOpacity={0.8}
+                className="px-3 py-1.5 border rounded-pill border-mine-border bg-mine-input"
+              >
+                <Text className="text-xs font-outfit-semibold text-mine-white">
+                  Cancel
+                </Text>
+              </TouchableOpacity>
+            </View>
+          ) : loopRange !== null ? (
+            /* Priority 2B: Active Chorus A/B Loop floating bar */
+            <View
+              className="absolute left-4 right-4 z-20 flex-row items-center justify-between px-3.5 py-2.5 border rounded-2xl bg-mine-card"
+              style={{
+                bottom: 84,
+                borderColor: `${accentColor}88`,
+              }}
+            >
+              <View className="flex-row items-center flex-1 pr-2">
+                <View
+                  className="items-center justify-center w-8 h-8 mr-2.5 rounded-full"
+                  style={{ backgroundColor: `${accentColor}22` }}
+                >
+                  <MaterialCommunityIcons
+                    name="repeat-once"
+                    size={17}
+                    color={accentColor}
+                  />
+                </View>
+                <View className="flex-1 min-w-0">
+                  <Text
+                    className="text-xs font-outfit-bold text-mine-white"
+                    numberOfLines={1}
+                  >
+                    {loopRange.startIndex === loopRange.endIndex
+                      ? `Looping Line ${loopRange.startIndex + 1}`
+                      : `Looping Lines ${loopRange.startIndex + 1}–${loopRange.endIndex + 1}`}
+                  </Text>
+                  <Text
+                    className="text-[11px] font-sans text-mine-muted"
+                    numberOfLines={1}
+                  >
+                    Chorus A/B Loop active
+                  </Text>
+                </View>
+              </View>
+
+              <View className="flex-row items-center gap-2">
+                <TouchableOpacity
+                  onPress={handleRestartLoop}
+                  activeOpacity={0.8}
+                  className="px-2.5 py-1.5 border rounded-pill border-mine-border bg-mine-input"
+                  accessibilityLabel="Restart loop from line A"
+                >
+                  <MaterialCommunityIcons
+                    name="restart"
+                    size={15}
+                    color={accentColor}
+                  />
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={clearChorusLoop}
+                  activeOpacity={0.8}
+                  className="px-3 py-1.5 rounded-pill"
+                  style={{ backgroundColor: `${accentColor}24` }}
+                >
+                  <Text
+                    className="text-xs font-outfit-bold"
+                    style={{ color: accentColor }}
+                  >
+                    Clear
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ) : showQuizNudge ? (
+            /* Priority 3: Gentle dismissible post-song >=80% Quiz banner */
             <View
               className="absolute left-4 right-4 z-20 flex-row items-center justify-between px-3.5 py-2.5 border rounded-2xl bg-mine-card"
               style={{
@@ -690,6 +1060,11 @@ export default function NowPlayingScreen() {
             showBlurToggle={lineLayout.includes("tr")}
             blurTranslations={blurTranslations}
             onToggleBlur={() => setBlurTranslations(!blurTranslations)}
+            showLoopButton={isSynced && Boolean(lyricsData && lyricsData.length > 0)}
+            isLoopActive={loopRange !== null}
+            isLoopPicking={loopSelectionMode !== "idle"}
+            isPro={isPro}
+            onPressLoop={() => void handlePressLoop()}
           />
         </Animated.View>
       )}

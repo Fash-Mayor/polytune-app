@@ -1,4 +1,4 @@
-import { memo, useCallback, useRef } from "react";
+import { memo, useCallback, useEffect, useRef } from "react";
 import { Pressable, Text, TouchableOpacity, View } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import Animated, {
@@ -13,22 +13,32 @@ export type ResolvedLyricSubLine = {
   text: string;
 };
 
+export type LoopSelectionMode = "idle" | "pickA" | "pickB";
+
 type LyricLineProps = {
   index: number;
   lines: ResolvedLyricSubLine[];
   isHighlighted: boolean;
   isDimmed: boolean;
+  isSynced?: boolean;
   karaokeMode: boolean;
   accentColor: string;
   blurTranslations?: boolean;
   isTranslationRevealed?: boolean;
+  loopSelectionMode?: LoopSelectionMode;
+  isInLoop?: boolean;
+  isLoopStart?: boolean;
+  isLoopEnd?: boolean;
   onRowLayout: (index: number, event: LayoutChangeEvent) => void;
   onRowRef?: (index: number, node: View | null) => void;
   onToggleReveal?: (index: number) => void;
+  onSeekLine?: (index: number) => void;
+  onSelectLoopLine?: (index: number) => void;
   onOpenDeepDive?: (index: number) => void;
 };
 
 const DOUBLE_TAP_WINDOW_MS = 320;
+const SINGLE_TAP_SEEK_DELAY_MS = 260;
 
 const GLOW_PILL_BASE_STYLE = {
   paddingHorizontal: 16,
@@ -42,16 +52,36 @@ export const LyricLine = memo(function LyricLine({
   lines,
   isHighlighted,
   isDimmed,
+  isSynced = true,
   karaokeMode,
   accentColor,
   blurTranslations = false,
   isTranslationRevealed = false,
+  loopSelectionMode = "idle",
+  isInLoop = false,
+  isLoopStart = false,
+  isLoopEnd = false,
   onRowLayout,
   onRowRef,
   onToggleReveal,
+  onSeekLine,
+  onSelectLoopLine,
   onOpenDeepDive,
 }: LyricLineProps) {
   const lastTapAtRef = useRef(0);
+  const pendingSeekTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearPendingSeek = useCallback(() => {
+    if (pendingSeekTimerRef.current) {
+      clearTimeout(pendingSeekTimerRef.current);
+      pendingSeekTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    clearPendingSeek();
+    return clearPendingSeek;
+  }, [clearPendingSeek, blurTranslations, isSynced, loopSelectionMode]);
 
   const handleRef = useCallback(
     (node: View | null) => {
@@ -68,28 +98,63 @@ export const LyricLine = memo(function LyricLine({
   );
 
   const handlePress = useCallback(() => {
+    // 1. Chorus A/B Loop selection mode: instant 0ms tap to pick start/end line.
+    if (loopSelectionMode !== "idle") {
+      clearPendingSeek();
+      lastTapAtRef.current = 0;
+      onSelectLoopLine?.(index);
+      return;
+    }
+
+    // 2. Blur / Tap-to-Reveal study mode: single tap reveals/hides translation.
     if (blurTranslations) {
+      clearPendingSeek();
       onToggleReveal?.(index);
       return;
     }
+
+    // 3. Normal mode: double-tap (<= 320ms) opens AI Deep Dive; single-tap waits
+    // 260ms before seeking so double-tap never causes an accidental audio jump.
     const now = Date.now();
     if (now - lastTapAtRef.current <= DOUBLE_TAP_WINDOW_MS) {
       lastTapAtRef.current = 0;
+      clearPendingSeek();
       onOpenDeepDive?.(index);
-    } else {
-      lastTapAtRef.current = now;
+      return;
     }
-  }, [blurTranslations, index, onToggleReveal, onOpenDeepDive]);
+
+    lastTapAtRef.current = now;
+    if (isSynced && onSeekLine) {
+      clearPendingSeek();
+      pendingSeekTimerRef.current = setTimeout(() => {
+        pendingSeekTimerRef.current = null;
+        onSeekLine(index);
+      }, SINGLE_TAP_SEEK_DELAY_MS);
+    }
+  }, [
+    loopSelectionMode,
+    blurTranslations,
+    isSynced,
+    index,
+    clearPendingSeek,
+    onSelectLoopLine,
+    onToggleReveal,
+    onOpenDeepDive,
+    onSeekLine,
+  ]);
 
   const handleLongPress = useCallback(() => {
+    if (loopSelectionMode !== "idle") return;
     if (blurTranslations) {
+      clearPendingSeek();
       onOpenDeepDive?.(index);
     }
-  }, [blurTranslations, index, onOpenDeepDive]);
+  }, [loopSelectionMode, blurTranslations, index, clearPendingSeek, onOpenDeepDive]);
 
   const handleOpenExplain = useCallback(() => {
+    clearPendingSeek();
     onOpenDeepDive?.(index);
-  }, [index, onOpenDeepDive]);
+  }, [index, clearPendingSeek, onOpenDeepDive]);
 
   // Scale (a transform) instead of fontSize: transforms don't affect layout
   // flow in RN, so the "pop" doesn't shift the cached scroll-target Y
@@ -114,12 +179,24 @@ export const LyricLine = memo(function LyricLine({
   const glowStyle = useAnimatedStyle(
     () => ({
       backgroundColor:
-        karaokeMode && isHighlighted ? `${accentColor}26` : "transparent",
+        karaokeMode && isHighlighted
+          ? `${accentColor}26`
+          : isInLoop
+            ? `${accentColor}14`
+            : "transparent",
     }),
-    [karaokeMode, isHighlighted, accentColor],
+    [karaokeMode, isHighlighted, isInLoop, accentColor],
   );
 
   const hasTranslationSubline = lines.some((l) => l.kind === "tr");
+  const loopEdgeBadge =
+    isLoopStart && isLoopEnd
+      ? "LOOP A·B"
+      : isLoopStart
+        ? "LOOP A"
+        : isLoopEnd
+          ? "LOOP B"
+          : null;
 
   return (
     <View
@@ -133,8 +210,34 @@ export const LyricLine = memo(function LyricLine({
         onLongPress={handleLongPress}
         delayLongPress={420}
       >
-        <Animated.View style={[GLOW_PILL_BASE_STYLE, glowStyle]}>
+        <Animated.View
+          style={[
+            GLOW_PILL_BASE_STYLE,
+            glowStyle,
+            isInLoop
+              ? {
+                  borderLeftWidth: 3,
+                  borderLeftColor: accentColor,
+                  paddingLeft: 13,
+                }
+              : undefined,
+          ]}
+        >
           <Animated.View style={popStyle}>
+            {loopEdgeBadge ? (
+              <View
+                className="self-start px-2 py-0.5 mb-1 rounded-md"
+                style={{ backgroundColor: `${accentColor}28` }}
+              >
+                <Text
+                  className="text-[10px] tracking-wider font-outfit-bold"
+                  style={{ color: accentColor }}
+                >
+                  {loopEdgeBadge}
+                </Text>
+              </View>
+            ) : null}
+
             {lines.map(({ kind, text }, idx) => {
               const isBlurredTr =
                 kind === "tr" && blurTranslations && !isTranslationRevealed;
@@ -169,7 +272,7 @@ export const LyricLine = memo(function LyricLine({
                         : "text-mine-white"
                   }`}
                   style={{
-                    opacity: isDimmed ? 0.3 : 1.0,
+                    opacity: isDimmed && !isInLoop ? 0.3 : isDimmed ? 0.62 : 1.0,
                     ...(isHighlighted ? { color: accentColor } : {}),
                   }}
                 >
@@ -183,7 +286,9 @@ export const LyricLine = memo(function LyricLine({
                       ? "text-mine-muted"
                       : "text-mine-white"
                   }`}
-                  style={{ opacity: isDimmed ? 0.3 : 1.0 }}
+                  style={{
+                    opacity: isDimmed && !isInLoop ? 0.3 : isDimmed ? 0.55 : 1.0,
+                  }}
                 >
                   {text}
                 </Text>
@@ -193,7 +298,8 @@ export const LyricLine = memo(function LyricLine({
             {blurTranslations &&
             isTranslationRevealed &&
             hasTranslationSubline &&
-            onOpenDeepDive ? (
+            onOpenDeepDive &&
+            loopSelectionMode === "idle" ? (
               <TouchableOpacity
                 onPress={handleOpenExplain}
                 activeOpacity={0.75}
@@ -222,4 +328,3 @@ export const LyricLine = memo(function LyricLine({
     </View>
   );
 });
-
