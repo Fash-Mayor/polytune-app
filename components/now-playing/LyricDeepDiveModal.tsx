@@ -25,6 +25,7 @@ import {
 } from "../../services/deepDiveService";
 import { SpeechService } from "../../services/speechService";
 import { VocabLimitError } from "../../services/vocabularyService";
+import { PronunciationCheckModal } from "../learn/PronunciationCheckModal";
 import { PronunciationPlayButtons } from "../learn/PronunciationPlayButtons";
 import {
   formatPhoneticDisplay,
@@ -84,6 +85,7 @@ export function LyricDeepDiveModal({
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [isPaywallBusy, setIsPaywallBusy] = useState(false);
   const [retryCounter, setRetryCounter] = useState(0);
+  const [showPronunciationCoach, setShowPronunciationCoach] = useState(false);
 
   const langMeta = getTargetLanguageMeta(targetLanguage);
   const originalText = line?.o?.trim() ?? "";
@@ -91,6 +93,7 @@ export function LyricDeepDiveModal({
   useEffect(() => {
     if (!visible) {
       void SpeechService.stop();
+      setShowPronunciationCoach(false);
     }
     return () => {
       void SpeechService.stop();
@@ -427,7 +430,7 @@ export function LyricDeepDiveModal({
                 >
                   {line.o}
                 </Text>
-                <View className="mt-2.5 flex-row items-center justify-between">
+                <View className="mt-2.5 flex-row flex-wrap items-center justify-between gap-2">
                   <PronunciationPlayButtons
                     id={`dd-line-${originalText}`}
                     text={line.o}
@@ -435,6 +438,32 @@ export function LyricDeepDiveModal({
                     pauseMusic={isPlaying}
                     size="md"
                   />
+
+                  <TouchableOpacity
+                    onPress={() => {
+                      void SpeechService.stop();
+                      setShowPronunciationCoach(true);
+                    }}
+                    activeOpacity={0.8}
+                    className="flex-row items-center px-3 py-1.5 border rounded-pill"
+                    style={{
+                      borderColor: `${accentColor}88`,
+                      backgroundColor: `${accentColor}1E`,
+                    }}
+                    accessibilityLabel="Check your pronunciation with AI"
+                  >
+                    <MaterialCommunityIcons
+                      name="microphone-outline"
+                      size={15}
+                      color={accentColor}
+                    />
+                    <Text
+                      className="ml-1 text-xs font-outfit-bold"
+                      style={{ color: accentColor }}
+                    >
+                      Speak
+                    </Text>
+                  </TouchableOpacity>
                 </View>
                 {linePronunciation ? (
                   <View
@@ -795,6 +824,15 @@ export function LyricDeepDiveModal({
           </ScrollView>
         </View>
       </View>
+
+      <PronunciationCheckModal
+        visible={showPronunciationCoach && visible && Boolean(originalText)}
+        expectedText={originalText}
+        pronunciationGuide={linePronunciation || line?.r || ""}
+        sourceLanguage={explanation?.sourceLanguage}
+        targetLanguage={targetLanguage}
+        onClose={() => setShowPronunciationCoach(false)}
+      />
     </Modal>
   );
 }

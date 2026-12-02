@@ -5,7 +5,9 @@ import { useRouter, type Href } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Constants from "expo-constants";
 import { LanguagePickerModal } from "../../../components/LanguagePickerModal";
+import { StudyReminderModal } from "../../../components/settings/StudyReminderModal";
 import { getTargetLanguageMeta } from "../../../constants/languages";
+import { formatReminderTime } from "../../../utils/studyReminder";
 import { useTheme } from "../../../hooks/useTheme";
 import { usePreferences } from "../../../hooks/usePreferences";
 import type { LineKind } from "../../../providers/PreferencesProvider";
@@ -88,9 +90,15 @@ export default function SettingsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { accentColor, themeMode, isDiscoMode, isCustomTheme } = useTheme();
-  const { karaokeMode, lineLayout, targetLanguage, setTargetLanguage } =
-    usePreferences();
+  const {
+    karaokeMode,
+    lineLayout,
+    targetLanguage,
+    setTargetLanguage,
+    studyReminder,
+  } = usePreferences();
   const [showLanguagePicker, setShowLanguagePicker] = useState(false);
+  const [showReminderModal, setShowReminderModal] = useState(false);
   const { user } = useAuth();
   const { isPro } = usePurchases();
   const targetLangMeta = getTargetLanguageMeta(targetLanguage);
@@ -201,6 +209,33 @@ export default function SettingsScreen() {
         onPress={() => navigateTo("/settings/appearance")}
       />
 
+      <SettingsLinkCard
+        icon="bell-ring-outline"
+        title="Study Reminders"
+        subtitle={
+          studyReminder.enabled
+            ? `Daily at ${formatReminderTime(studyReminder.hour, studyReminder.minute)} • Only when due or streak at risk`
+            : "Off • Gentle nudges when lyric flashcards are due"
+        }
+        accentColor={accentColor}
+        trailingAccessory={
+          studyReminder.enabled ? (
+            <View
+              className="px-2 py-0.5 rounded-md"
+              style={{ backgroundColor: `${accentColor}22` }}
+            >
+              <Text
+                className="text-[11px] font-outfit-bold"
+                style={{ color: accentColor }}
+              >
+                ON
+              </Text>
+            </View>
+          ) : null
+        }
+        onPress={() => setShowReminderModal(true)}
+      />
+
       <SectionHeader label="Account & About" />
 
       <SettingsLinkCard
@@ -220,6 +255,11 @@ export default function SettingsScreen() {
         selectedLanguage={targetLanguage}
         onSelect={setTargetLanguage}
         onClose={() => setShowLanguagePicker(false)}
+      />
+
+      <StudyReminderModal
+        visible={showReminderModal}
+        onClose={() => setShowReminderModal(false)}
       />
     </ScrollView>
   );

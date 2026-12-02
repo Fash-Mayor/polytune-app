@@ -9,8 +9,10 @@ import {
 } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import type { LineKind, LyricLine, LyricsSource } from "../../types/lyrics";
+import type { StudyMode } from "../../types/learning";
 import type { LoopRange } from "../../utils/loopController";
 import { findActiveLineIndex } from "../../utils/lyricSync";
+import { buildSmartClozeForLine } from "../../utils/smartCloze";
 import { useTheme } from "../../hooks/useTheme";
 import { usePreferences } from "../../hooks/usePreferences";
 import {
@@ -41,8 +43,12 @@ type LyricsListProps = {
   /** Karaoke Mode: pop/glow the active line. No-ops naturally when unsynced,
    * since there's never a highlighted line to pop/glow without real timing. */
   karaokeMode?: boolean;
-  /** Blur / Tap-to-Reveal study mode: hides translations until tapped. */
-  blurTranslations?: boolean;
+  /** Active progressive study mode (Learn / Blur / Smart Cloze / Immersion). */
+  studyMode?: StudyMode;
+  /** User's saved vocab terms (prioritized first in Smart Cloze mode). */
+  vocabTermsForCloze?: readonly string[];
+  /** Current song's unlocked Song Lesson key words (tier 2 in Smart Cloze mode). */
+  lessonTermsForCloze?: readonly string[];
   /** One-time dismissible hint teaching the Tap-to-Seek & double-tap AI Deep Dive gestures. */
   showDeepDiveHint?: boolean;
   onDismissDeepDiveHint?: () => void;
@@ -102,7 +108,9 @@ export function LyricsList({
   isSynced = true,
   lyricsSource = "provider",
   karaokeMode = false,
-  blurTranslations = false,
+  studyMode = "learn",
+  vocabTermsForCloze = [],
+  lessonTermsForCloze = [],
   showDeepDiveHint = false,
   onDismissDeepDiveHint,
   onSeekLine,
@@ -366,7 +374,7 @@ export function LyricsList({
 
   useEffect(() => {
     setRevealedMap({});
-  }, [resetKey, blurTranslations]);
+  }, [resetKey, studyMode]);
 
   const handleToggleReveal = useCallback((index: number) => {
     setRevealedMap((prev) => ({ ...prev, [index]: !prev[index] }));
@@ -381,6 +389,17 @@ export function LyricsList({
       ),
     [lyricsData, lineLayout, isRomanized],
   );
+
+  // Memoize Smart Cloze line segments once per song/vocab/lesson change (never on ticks).
+  const smartClozeRows = useMemo(() => {
+    if (studyMode !== "cloze") return null;
+    return lyricsData.map((line) =>
+      buildSmartClozeForLine(line.o ?? "", {
+        vocabTerms: vocabTermsForCloze,
+        lessonTerms: lessonTermsForCloze,
+      }).segments,
+    );
+  }, [studyMode, lyricsData, vocabTermsForCloze, lessonTermsForCloze]);
 
   // Memoize the rendered row elements keyed on `activeIndex` (not
   // `playbackPositionMs`) so 100ms/250ms position ticks do zero row work
@@ -417,8 +436,9 @@ export function LyricsList({
             isSynced={isSynced}
             karaokeMode={karaokeMode}
             accentColor={accentColor}
-            blurTranslations={blurTranslations}
-            isTranslationRevealed={Boolean(revealedMap[index])}
+            studyMode={studyMode}
+            isLineRevealed={Boolean(revealedMap[index])}
+            clozeSegments={smartClozeRows ? smartClozeRows[index] : undefined}
             loopSelectionMode={loopSelectionMode}
             isInLoop={isInLoop}
             isLoopStart={isLoopStart}
@@ -434,12 +454,13 @@ export function LyricsList({
     [
       lyricsData,
       resolvedRows,
+      smartClozeRows,
       activeIndex,
       isSynced,
       layoutKey,
       karaokeMode,
       accentColor,
-      blurTranslations,
+      studyMode,
       revealedMap,
       loopSelectionMode,
       loopRange,
@@ -558,11 +579,15 @@ export function LyricsList({
                   color={accentColor}
                 />
                 <Text className="ml-2 text-xs font-sans text-mine-muted">
-                  {blurTranslations
+                  {studyMode === "blur"
                     ? "Tap a line to reveal translation • Long-press for AI Deep Dive"
-                    : isSynced
-                      ? "Tap a line to seek • Double-tap for AI Deep Dive"
-                      : "Double-tap any lyric line for AI word & grammar breakdown"}
+                    : studyMode === "cloze"
+                      ? "Smart Cloze active — tap a line to reveal hidden words • Long-press for Deep Dive"
+                      : studyMode === "immersion"
+                        ? "Immersion active — tap any line to peek • Long-press for AI Deep Dive"
+                        : isSynced
+                          ? "Tap a line to seek • Double-tap for AI Deep Dive"
+                          : "Double-tap any lyric line for AI word & grammar breakdown"}
                 </Text>
               </View>
               {onDismissDeepDiveHint ? (

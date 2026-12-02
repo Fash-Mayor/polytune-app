@@ -15,6 +15,7 @@ import { buildClozeLine } from "../../utils/cloze";
 import { previewIntervals, scheduleCard } from "../../utils/fsrs";
 import { formatPronunciationLines } from "../../utils/songMastery";
 import { SpeechService } from "../../services/speechService";
+import { PronunciationCheckModal } from "./PronunciationCheckModal";
 import { PronunciationPlayButtons } from "./PronunciationPlayButtons";
 import type { SrsRating, VocabItem } from "../../types/learning";
 
@@ -78,6 +79,7 @@ export function FlashcardReviewModal({
   const [flipped, setFlipped] = useState(false);
   const [showReading, setShowReading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [showPronunciationCoach, setShowPronunciationCoach] = useState(false);
 
   // Snapshot the session queue whenever the modal opens so live provider updates
   // don't disturb in-flight re-queued "Again" cards.
@@ -99,6 +101,7 @@ export function FlashcardReviewModal({
 
   useEffect(() => {
     void SpeechService.stop();
+    setShowPronunciationCoach(false);
     return () => {
       void SpeechService.stop();
     };
@@ -452,7 +455,7 @@ export function FlashcardReviewModal({
                     )
                   ) : null}
 
-                  <View className="mt-3">
+                  <View className="mt-3 flex-row flex-wrap items-center justify-center gap-2">
                     <PronunciationPlayButtons
                       id={`fc-${currentCard.id}`}
                       text={
@@ -464,6 +467,31 @@ export function FlashcardReviewModal({
                       pauseMusic
                       size="md"
                     />
+                    <TouchableOpacity
+                      onPress={() => {
+                        void SpeechService.stop();
+                        setShowPronunciationCoach(true);
+                      }}
+                      activeOpacity={0.8}
+                      className="flex-row items-center px-3 py-1.5 border rounded-pill"
+                      style={{
+                        borderColor: `${accentColor}88`,
+                        backgroundColor: `${accentColor}1E`,
+                      }}
+                      accessibilityLabel="Check your pronunciation with AI"
+                    >
+                      <MaterialCommunityIcons
+                        name="microphone-outline"
+                        size={15}
+                        color={accentColor}
+                      />
+                      <Text
+                        className="ml-1 text-xs font-outfit-bold"
+                        style={{ color: accentColor }}
+                      >
+                        Speak
+                      </Text>
+                    </TouchableOpacity>
                   </View>
                 </View>
 
@@ -671,6 +699,21 @@ export function FlashcardReviewModal({
           </View>
         )}
       </View>
+
+      {currentCard ? (
+        <PronunciationCheckModal
+          visible={showPronunciationCoach && visible}
+          expectedText={
+            currentCard.isPhrase ? currentCard.lyricLine : currentCard.term
+          }
+          pronunciationGuide={
+            pronunciation.phoneticLine || pronunciation.readingLine || ""
+          }
+          contextText={currentCard.lyricLine}
+          targetLanguage={currentCard.targetLanguage}
+          onClose={() => setShowPronunciationCoach(false)}
+        />
+      ) : null}
     </Modal>
   );
 }

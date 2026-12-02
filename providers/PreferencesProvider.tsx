@@ -7,21 +7,19 @@ import React, {
   useState,
 } from "react";
 import type { LineKind } from "../types/lyrics";
+import type { StudyMode, StudyReminderPrefs } from "../types/learning";
 import {
   DEFAULT_TARGET_LANGUAGE,
   sanitizeTargetLanguage,
   type TargetLanguageCode,
 } from "../constants/languages";
+import { DEFAULT_STUDY_REMINDER_PREFS } from "../utils/studyReminder";
 
-export type { LineKind, TargetLanguageCode };
+export type { LineKind, TargetLanguageCode, StudyMode, StudyReminderPrefs };
 
 export const ALL_LINE_KINDS: LineKind[] = ["o", "r", "tr"];
 export const DEFAULT_LINE_LAYOUT: LineKind[] = ["o", "tr"];
 
-// General app preferences, separate from ThemeProvider (which only owns
-// accent color). This is the home for toggles that live on the
-// Settings/Profile page but aren't about color - Karaoke Mode, customizable
-// Lyrics Line Layout, and Target Translation Language.
 type PreferencesContextValue = {
   karaokeMode: boolean;
   setKaraokeMode: (enabled: boolean) => void;
@@ -30,8 +28,14 @@ type PreferencesContextValue = {
   resetLineLayout: () => void;
   targetLanguage: TargetLanguageCode;
   setTargetLanguage: (language: TargetLanguageCode) => void;
+  studyMode: StudyMode;
+  setStudyMode: (mode: StudyMode) => void;
+  /** Backward-compatible convenience getter/setter synced with `studyMode === "blur"`. */
   blurTranslations: boolean;
   setBlurTranslations: (enabled: boolean) => void;
+  studyReminder: StudyReminderPrefs;
+  setStudyReminder: (patch: Partial<StudyReminderPrefs>) => void;
+  dismissReminderPrompt: () => void;
   deepDiveHintDismissed: boolean;
   dismissDeepDiveHint: () => void;
   preferencesLoaded: boolean;
@@ -47,7 +51,9 @@ type StoredPreferences = {
   karaokeMode?: boolean;
   lineLayout?: unknown;
   targetLanguage?: unknown;
+  studyMode?: unknown;
   blurTranslations?: boolean;
+  studyReminder?: Partial<StudyReminderPrefs>;
   deepDiveHintDismissed?: boolean;
 };
 
@@ -65,6 +71,38 @@ function sanitizeLineLayout(raw: unknown): LineKind[] {
     }
   }
   return valid.length > 0 ? valid : DEFAULT_LINE_LAYOUT;
+}
+
+function sanitizeStudyMode(raw: unknown, legacyBlur?: boolean): StudyMode {
+  if (
+    raw === "learn" ||
+    raw === "blur" ||
+    raw === "cloze" ||
+    raw === "immersion"
+  ) {
+    return raw;
+  }
+  return legacyBlur ? "blur" : "learn";
+}
+
+function sanitizeStudyReminder(raw?: Partial<StudyReminderPrefs>): StudyReminderPrefs {
+  if (!raw || typeof raw !== "object") {
+    return { ...DEFAULT_STUDY_REMINDER_PREFS };
+  }
+  const hour =
+    typeof raw.hour === "number" && Number.isInteger(raw.hour) && raw.hour >= 0 && raw.hour <= 23
+      ? raw.hour
+      : DEFAULT_STUDY_REMINDER_PREFS.hour;
+  const minute =
+    typeof raw.minute === "number" && Number.isInteger(raw.minute) && raw.minute >= 0 && raw.minute <= 59
+      ? raw.minute
+      : DEFAULT_STUDY_REMINDER_PREFS.minute;
+  return {
+    enabled: Boolean(raw.enabled),
+    hour,
+    minute,
+    promptDismissed: Boolean(raw.promptDismissed),
+  };
 }
 
 function parseStoredPreferences(value: string | null): StoredPreferences {
@@ -86,7 +124,10 @@ export function PreferencesProvider({
     useState<LineKind[]>(DEFAULT_LINE_LAYOUT);
   const [targetLanguage, setTargetLanguageState] =
     useState<TargetLanguageCode>(DEFAULT_TARGET_LANGUAGE);
-  const [blurTranslations, setBlurTranslationsState] = useState(false);
+  const [studyMode, setStudyModeState] = useState<StudyMode>("learn");
+  const [studyReminder, setStudyReminderState] = useState<StudyReminderPrefs>(
+    DEFAULT_STUDY_REMINDER_PREFS,
+  );
   const [deepDiveHintDismissed, setDeepDiveHintDismissedState] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
 
@@ -103,7 +144,10 @@ export function PreferencesProvider({
         setKaraokeModeState(stored.karaokeMode ?? false);
         setLineLayoutState(sanitizeLineLayout(stored.lineLayout));
         setTargetLanguageState(sanitizeTargetLanguage(stored.targetLanguage));
-        setBlurTranslationsState(Boolean(stored.blurTranslations));
+        setStudyModeState(
+          sanitizeStudyMode(stored.studyMode, stored.blurTranslations),
+        );
+        setStudyReminderState(sanitizeStudyReminder(stored.studyReminder));
         setDeepDiveHintDismissedState(Boolean(stored.deepDiveHintDismissed));
       } catch (error) {
         console.warn("Preferences load failed", error);
@@ -127,7 +171,9 @@ export function PreferencesProvider({
         karaokeMode,
         lineLayout,
         targetLanguage,
-        blurTranslations,
+        studyMode,
+        blurTranslations: studyMode === "blur",
+        studyReminder,
         deepDiveHintDismissed,
       }),
     );
@@ -136,7 +182,8 @@ export function PreferencesProvider({
     karaokeMode,
     lineLayout,
     targetLanguage,
-    blurTranslations,
+    studyMode,
+    studyReminder,
     deepDiveHintDismissed,
   ]);
 
@@ -156,13 +203,29 @@ export function PreferencesProvider({
     setTargetLanguageState(sanitizeTargetLanguage(language));
   }, []);
 
+  const setStudyMode = useCallback((mode: StudyMode) => {
+    setStudyModeState(sanitizeStudyMode(mode));
+  }, []);
+
   const setBlurTranslations = useCallback((enabled: boolean) => {
-    setBlurTranslationsState(enabled);
+    setStudyModeState(enabled ? "blur" : "learn");
+  }, []);
+
+  const setStudyReminder = useCallback((patch: Partial<StudyReminderPrefs>) => {
+    setStudyReminderState((prev) =>
+      sanitizeStudyReminder({ ...prev, ...patch }),
+    );
+  }, []);
+
+  const dismissReminderPrompt = useCallback(() => {
+    setStudyReminderState((prev) => ({ ...prev, promptDismissed: true }));
   }, []);
 
   const dismissDeepDiveHint = useCallback(() => {
     setDeepDiveHintDismissedState(true);
   }, []);
+
+  const blurTranslations = studyMode === "blur";
 
   const value = useMemo<PreferencesContextValue>(
     () => ({
@@ -173,8 +236,13 @@ export function PreferencesProvider({
       resetLineLayout,
       targetLanguage,
       setTargetLanguage,
+      studyMode,
+      setStudyMode,
       blurTranslations,
       setBlurTranslations,
+      studyReminder,
+      setStudyReminder,
+      dismissReminderPrompt,
       deepDiveHintDismissed,
       dismissDeepDiveHint,
       preferencesLoaded: isLoaded,
@@ -187,8 +255,13 @@ export function PreferencesProvider({
       resetLineLayout,
       targetLanguage,
       setTargetLanguage,
+      studyMode,
+      setStudyMode,
       blurTranslations,
       setBlurTranslations,
+      studyReminder,
+      setStudyReminder,
+      dismissReminderPrompt,
       deepDiveHintDismissed,
       dismissDeepDiveHint,
       isLoaded,
@@ -201,4 +274,3 @@ export function PreferencesProvider({
     </PreferencesContext.Provider>
   );
 }
-

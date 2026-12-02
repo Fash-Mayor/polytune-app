@@ -1,6 +1,7 @@
 import { Text, TouchableOpacity, View } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useTheme } from "../../hooks/useTheme";
+import type { StudyMode } from "../../types/learning";
 
 type FloatingLyricActionsProps = {
   isRomanized: boolean;
@@ -9,10 +10,9 @@ type FloatingLyricActionsProps = {
   /** Step 5 premium hook (Reads/me.md): save the current track for offline playback. */
   isOfflineSaved: boolean;
   onToggleOffline: () => void;
-  /** Phase 1 Blur / Tap-to-Reveal study mode toggle (shown when Translation is enabled in layout). */
-  showBlurToggle?: boolean;
-  blurTranslations?: boolean;
-  onToggleBlur?: () => void;
+  /** Phase 3 Progressive 4-mode Study Switcher (Learn / Blur / Smart Cloze / Immersion). */
+  studyMode?: StudyMode;
+  onPressStudyMode?: () => void;
   /** Phase 2B Chorus A/B Loop control (shown on synced tracks; Pro-gated). */
   showLoopButton?: boolean;
   isLoopActive?: boolean;
@@ -21,15 +21,31 @@ type FloatingLyricActionsProps = {
   onPressLoop?: () => void;
 };
 
+const STUDY_MODE_ICONS: Record<
+  StudyMode,
+  keyof typeof MaterialCommunityIcons.glyphMap
+> = {
+  learn: "eye-outline",
+  blur: "eye-off-outline",
+  cloze: "puzzle-outline",
+  immersion: "glasses",
+};
+
+const STUDY_MODE_LABELS: Record<StudyMode, string> = {
+  learn: "Choose Study Mode (currently Learn)",
+  blur: "Study Mode: Blur Translation",
+  cloze: "Study Mode: Smart Cloze",
+  immersion: "Study Mode: Immersion",
+};
+
 export function FloatingLyricActions({
   isRomanized,
   onToggleRomanize,
   onReportSyncIssue,
   isOfflineSaved,
   onToggleOffline,
-  showBlurToggle = false,
-  blurTranslations = false,
-  onToggleBlur,
+  studyMode = "learn",
+  onPressStudyMode,
   showLoopButton = false,
   isLoopActive = false,
   isLoopPicking = false,
@@ -38,6 +54,7 @@ export function FloatingLyricActions({
 }: FloatingLyricActionsProps) {
   const { accentColor } = useTheme();
   const loopHighlighted = isLoopActive || isLoopPicking;
+  const studyModeActive = studyMode !== "learn";
 
   return (
     <View className="absolute left-0 right-0 flex-row items-center justify-center gap-2.5 px-4 bottom-6">
@@ -84,35 +101,27 @@ export function FloatingLyricActions({
               className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full items-center justify-center border border-mine-bg"
               style={{ backgroundColor: accentColor }}
             >
-              <MaterialCommunityIcons
-                name="crown"
-                size={9}
-                color="#121212"
-              />
+              <MaterialCommunityIcons name="crown" size={9} color="#121212" />
             </View>
           ) : null}
         </TouchableOpacity>
       ) : null}
 
-      {showBlurToggle && onToggleBlur ? (
+      {onPressStudyMode ? (
         <TouchableOpacity
-          onPress={onToggleBlur}
+          onPress={onPressStudyMode}
           className="items-center justify-center border rounded-full border-mine-border bg-mine-card w-11 h-11"
           style={
-            blurTranslations
+            studyModeActive
               ? { borderColor: accentColor, backgroundColor: `${accentColor}22` }
               : undefined
           }
-          accessibilityLabel={
-            blurTranslations
-              ? "Show translations (turn off Blur study mode)"
-              : "Blur translations (turn on Tap-to-Reveal study mode)"
-          }
+          accessibilityLabel={STUDY_MODE_LABELS[studyMode]}
         >
           <MaterialCommunityIcons
-            name={blurTranslations ? "eye-off-outline" : "eye-outline"}
+            name={STUDY_MODE_ICONS[studyMode]}
             size={20}
-            color={blurTranslations ? accentColor : "#FFFFFF"}
+            color={studyModeActive ? accentColor : "#FFFFFF"}
           />
         </TouchableOpacity>
       ) : null}

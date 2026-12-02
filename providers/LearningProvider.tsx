@@ -9,8 +9,10 @@ import React, {
 import { AppState } from "react-native";
 import { useAuth } from "../hooks/useAuth";
 import { usePurchases } from "../hooks/usePurchases";
+import { usePreferences } from "../hooks/usePreferences";
 import type { TargetLanguageCode } from "../constants/languages";
 import { clearDeepDiveSessionCache } from "../services/deepDiveService";
+import { ReminderService } from "../services/reminderService";
 import { clearSongLessonMemoryCache } from "../services/songLessonService";
 import {
   FREE_VOCAB_LIMIT,
@@ -108,6 +110,7 @@ function extractKeyWordTermsFromLesson(lesson: SongLesson): string[] {
 export function LearningProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const { isPro } = usePurchases();
+  const { studyReminder, preferencesLoaded } = usePreferences();
   const userId = user?.id ?? null;
 
   const [vocab, setVocab] = useState<VocabItem[]>([]);
@@ -178,6 +181,21 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
       sub.remove();
     };
   }, [userId, syncWithServer]);
+
+  // Keep local daily Study Habit Nudge automatically in sync with live due cards
+  // and streak progress so users are never nagged after already studying.
+  useEffect(() => {
+    if (!preferencesLoaded) return;
+    if (!userId || !studyReminder.enabled) {
+      void ReminderService.cancelStudyReminders();
+      return;
+    }
+    void ReminderService.syncStudyReminderNotification({
+      prefs: studyReminder,
+      vocab,
+      stats,
+    });
+  }, [userId, preferencesLoaded, studyReminder, vocab, stats]);
 
   const savedLookup = useMemo(() => {
     const set = new Set<string>();

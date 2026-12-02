@@ -179,3 +179,65 @@ export type LearningStats = {
   todayDate: string | null;
   updatedAt: string;
 };
+
+export type StudyMode = "learn" | "blur" | "cloze" | "immersion";
+
+export type PronunciationWordStatus = "good" | "close" | "missed";
+
+export type PronunciationWordFeedback = {
+  text: string;
+  status: PronunciationWordStatus;
+  note: string;
+};
+
+export type PronunciationScoreResult = {
+  overallScore: number;
+  heardSpeech: boolean;
+  verdict: string;
+  words: PronunciationWordFeedback[];
+  tips: string[];
+};
+
+export type PronunciationQuota = {
+  used: number;
+  limit: number;
+  isPro: boolean;
+};
+
+export type RecapTimeframe = "month" | "all";
+
+export type RecapThemeId =
+  | "signature"
+  | "midnight_gold"
+  | "sunset_neon"
+  | "emerald_studio";
+
+export type RecapTopTrack = {
+  trackTitle: string;
+  artistName: string;
+  masteryPercent: number;
+  cefrLevel: string;
+  bestQuizScore: number;
+  quizTotal: number;
+};
+
+export type LearningRecapSummary = {
+  timeframe: RecapTimeframe;
+  periodLabel: string;
+  wordsLearned: number;
+  knownWordsCount: number;
+  songsStudied: number;
+  quizzesCompleted: number;
+  totalReviews: number;
+  currentStreak: number;
+  longestStreak: number;
+  topTrack: RecapTopTrack | null;
+  topLanguage: TargetLanguageCode | null;
+};
+
+export type StudyReminderPrefs = {
+  enabled: boolean;
+  hour: number;
+  minute: number;
+  promptDismissed: boolean;
+};

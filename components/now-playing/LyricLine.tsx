@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useRef } from "react";
+import React, { memo, useCallback, useEffect, useRef } from "react";
 import { Pressable, Text, TouchableOpacity, View } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import Animated, {
@@ -7,6 +7,8 @@ import Animated, {
 } from "react-native-reanimated";
 import type { LayoutChangeEvent } from "react-native";
 import type { LineKind } from "../../types/lyrics";
+import type { StudyMode } from "../../types/learning";
+import type { ClozeSegment } from "../../utils/smartCloze";
 
 export type ResolvedLyricSubLine = {
   kind: LineKind;
@@ -23,8 +25,9 @@ type LyricLineProps = {
   isSynced?: boolean;
   karaokeMode: boolean;
   accentColor: string;
-  blurTranslations?: boolean;
-  isTranslationRevealed?: boolean;
+  studyMode?: StudyMode;
+  isLineRevealed?: boolean;
+  clozeSegments?: readonly ClozeSegment[];
   loopSelectionMode?: LoopSelectionMode;
   isInLoop?: boolean;
   isLoopStart?: boolean;
@@ -55,8 +58,9 @@ export const LyricLine = memo(function LyricLine({
   isSynced = true,
   karaokeMode,
   accentColor,
-  blurTranslations = false,
-  isTranslationRevealed = false,
+  studyMode = "learn",
+  isLineRevealed = false,
+  clozeSegments,
   loopSelectionMode = "idle",
   isInLoop = false,
   isLoopStart = false,
@@ -70,6 +74,7 @@ export const LyricLine = memo(function LyricLine({
 }: LyricLineProps) {
   const lastTapAtRef = useRef(0);
   const pendingSeekTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isInteractiveStudyMode = studyMode !== "learn";
 
   const clearPendingSeek = useCallback(() => {
     if (pendingSeekTimerRef.current) {
@@ -81,7 +86,7 @@ export const LyricLine = memo(function LyricLine({
   useEffect(() => {
     clearPendingSeek();
     return clearPendingSeek;
-  }, [clearPendingSeek, blurTranslations, isSynced, loopSelectionMode]);
+  }, [clearPendingSeek, studyMode, isSynced, loopSelectionMode]);
 
   const handleRef = useCallback(
     (node: View | null) => {
@@ -106,14 +111,14 @@ export const LyricLine = memo(function LyricLine({
       return;
     }
 
-    // 2. Blur / Tap-to-Reveal study mode: single tap reveals/hides translation.
-    if (blurTranslations) {
+    // 2. Active Study Modes (Blur / Smart Cloze / Immersion): single tap peeks/reveals line.
+    if (isInteractiveStudyMode) {
       clearPendingSeek();
       onToggleReveal?.(index);
       return;
     }
 
-    // 3. Normal mode: double-tap (<= 320ms) opens AI Deep Dive; single-tap waits
+    // 3. Normal Learn mode: double-tap (<= 320ms) opens AI Deep Dive; single-tap waits
     // 260ms before seeking so double-tap never causes an accidental audio jump.
     const now = Date.now();
     if (now - lastTapAtRef.current <= DOUBLE_TAP_WINDOW_MS) {
@@ -133,7 +138,7 @@ export const LyricLine = memo(function LyricLine({
     }
   }, [
     loopSelectionMode,
-    blurTranslations,
+    isInteractiveStudyMode,
     isSynced,
     index,
     clearPendingSeek,
@@ -145,20 +150,23 @@ export const LyricLine = memo(function LyricLine({
 
   const handleLongPress = useCallback(() => {
     if (loopSelectionMode !== "idle") return;
-    if (blurTranslations) {
+    if (isInteractiveStudyMode) {
       clearPendingSeek();
       onOpenDeepDive?.(index);
     }
-  }, [loopSelectionMode, blurTranslations, index, clearPendingSeek, onOpenDeepDive]);
+  }, [
+    loopSelectionMode,
+    isInteractiveStudyMode,
+    index,
+    clearPendingSeek,
+    onOpenDeepDive,
+  ]);
 
   const handleOpenExplain = useCallback(() => {
     clearPendingSeek();
     onOpenDeepDive?.(index);
   }, [index, clearPendingSeek, onOpenDeepDive]);
 
-  // Scale (a transform) instead of fontSize: transforms don't affect layout
-  // flow in RN, so the "pop" doesn't shift the cached scroll-target Y
-  // positions of the lines below it - fontSize would.
   const popStyle = useAnimatedStyle(
     () => ({
       transform: [
@@ -173,9 +181,6 @@ export const LyricLine = memo(function LyricLine({
     [karaokeMode, isHighlighted],
   );
 
-  // Padding stays constant regardless of highlight state (only the color
-  // toggles) so this glow pill never changes the line's box size either -
-  // same reasoning as the scale transform above.
   const glowStyle = useAnimatedStyle(
     () => ({
       backgroundColor:
@@ -188,7 +193,6 @@ export const LyricLine = memo(function LyricLine({
     [karaokeMode, isHighlighted, isInLoop, accentColor],
   );
 
-  const hasTranslationSubline = lines.some((l) => l.kind === "tr");
   const loopEdgeBadge =
     isLoopStart && isLoopEnd
       ? "LOOP A·B"
@@ -197,6 +201,11 @@ export const LyricLine = memo(function LyricLine({
         : isLoopEnd
           ? "LOOP B"
           : null;
+
+  const hasClozeMask =
+    studyMode === "cloze" &&
+    Array.isArray(clozeSegments) &&
+    clozeSegments.some((seg) => seg.masked);
 
   return (
     <View
@@ -239,10 +248,8 @@ export const LyricLine = memo(function LyricLine({
             ) : null}
 
             {lines.map(({ kind, text }, idx) => {
-              const isBlurredTr =
-                kind === "tr" && blurTranslations && !isTranslationRevealed;
-
-              if (isBlurredTr) {
+              // Blur mode hides translation until tapped
+              if (studyMode === "blur" && kind === "tr" && !isLineRevealed) {
                 return (
                   <View
                     key={`${kind}-${idx}`}
@@ -261,6 +268,56 @@ export const LyricLine = memo(function LyricLine({
                 );
               }
 
+              // Immersion mode hides romanisation & translation temporarily until peeked
+              if (
+                studyMode === "immersion" &&
+                kind !== "o" &&
+                !isLineRevealed
+              ) {
+                return null;
+              }
+
+              // Smart Cloze masks 1-2 target words inline in the original line
+              const renderTextContent = () => {
+                if (kind === "o" && hasClozeMask && clozeSegments) {
+                  return clozeSegments.map((seg, sIdx) => {
+                    if (!seg.masked) {
+                      return (
+                        <React.Fragment key={`seg-${sIdx}`}>
+                          {seg.text}
+                        </React.Fragment>
+                      );
+                    }
+                    if (isLineRevealed) {
+                      return (
+                        <Text
+                          key={`seg-${sIdx}`}
+                          style={{
+                            color: accentColor,
+                            textDecorationLine: "underline",
+                          }}
+                        >
+                          {seg.text}
+                        </Text>
+                      );
+                    }
+                    return (
+                      <Text
+                        key={`seg-${sIdx}`}
+                        style={{
+                          color: accentColor,
+                          backgroundColor: `${accentColor}24`,
+                          textDecorationLine: "underline",
+                        }}
+                      >
+                        {" ____ "}
+                      </Text>
+                    );
+                  });
+                }
+                return text;
+              };
+
               return idx === 0 ? (
                 <Text
                   key={`${kind}-${idx}`}
@@ -276,7 +333,7 @@ export const LyricLine = memo(function LyricLine({
                     ...(isHighlighted ? { color: accentColor } : {}),
                   }}
                 >
-                  {text}
+                  {renderTextContent()}
                 </Text>
               ) : (
                 <Text
@@ -290,14 +347,13 @@ export const LyricLine = memo(function LyricLine({
                     opacity: isDimmed && !isInLoop ? 0.3 : isDimmed ? 0.55 : 1.0,
                   }}
                 >
-                  {text}
+                  {renderTextContent()}
                 </Text>
               );
             })}
 
-            {blurTranslations &&
-            isTranslationRevealed &&
-            hasTranslationSubline &&
+            {isInteractiveStudyMode &&
+            isLineRevealed &&
             onOpenDeepDive &&
             loopSelectionMode === "idle" ? (
               <TouchableOpacity

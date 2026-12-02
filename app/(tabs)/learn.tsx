@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { usePostHog } from "posthog-react-native";
 import { useLearning } from "../../hooks/useLearning";
+import { usePreferences } from "../../hooks/usePreferences";
 import { useTheme } from "../../hooks/useTheme";
 import { usePurchases } from "../../hooks/usePurchases";
 import {
@@ -30,7 +31,9 @@ import {
   isVocabItemKnown,
 } from "../../utils/songMastery";
 import { FlashcardReviewModal } from "../../components/learn/FlashcardReviewModal";
+import { LearningRecapModal } from "../../components/learn/LearningRecapModal";
 import { PronunciationPlayButtons } from "../../components/learn/PronunciationPlayButtons";
+import { StudyReminderModal } from "../../components/settings/StudyReminderModal";
 import { SpeechService } from "../../services/speechService";
 import {
   SongLessonModal,
@@ -80,6 +83,7 @@ export default function LearnScreen() {
   const router = useRouter();
   const posthog = usePostHog();
   const { accentColor } = useTheme();
+  const { studyReminder, dismissReminderPrompt } = usePreferences();
   const { isPro, presentPaywall } = usePurchases();
   const {
     vocab,
@@ -111,6 +115,8 @@ export default function LearnScreen() {
   const [lessonModalTab, setLessonModalTab] = useState<"briefing" | "quiz">(
     "briefing",
   );
+  const [showRecapModal, setShowRecapModal] = useState(false);
+  const [showReminderModal, setShowReminderModal] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [paywallBusy, setPaywallBusy] = useState(false);
 
@@ -732,40 +738,59 @@ export default function LearnScreen() {
           >
             Learn
           </Text>
-          {isPro ? (
-            <View
-              className="flex-row items-center gap-1 rounded-full px-3 py-1"
-              style={{ backgroundColor: `${accentColor}24` }}
-            >
-              <MaterialCommunityIcons
-                name="crown-outline"
-                size={14}
-                color={accentColor}
-              />
-              <Text
-                className="text-xs font-outfit-bold"
-                style={{ color: accentColor }}
-              >
-                PRO
-              </Text>
-            </View>
-          ) : (
+
+          <View className="flex-row items-center gap-2">
             <TouchableOpacity
-              onPress={() => void handleOpenPaywall()}
-              disabled={paywallBusy}
+              onPress={() => setShowRecapModal(true)}
               activeOpacity={0.8}
               className="flex-row items-center gap-1 rounded-full border border-mine-border bg-mine-surface px-3 py-1.5"
+              accessibilityLabel="Share your Learning Recap"
             >
               <MaterialCommunityIcons
-                name="crown-outline"
+                name="share-variant-outline"
                 size={14}
                 color={accentColor}
               />
               <Text className="text-xs font-outfit-semibold text-mine-white">
-                {paywallBusy ? "Opening..." : "Go Pro"}
+                Recap
               </Text>
             </TouchableOpacity>
-          )}
+
+            {isPro ? (
+              <View
+                className="flex-row items-center gap-1 rounded-full px-3 py-1"
+                style={{ backgroundColor: `${accentColor}24` }}
+              >
+                <MaterialCommunityIcons
+                  name="crown-outline"
+                  size={14}
+                  color={accentColor}
+                />
+                <Text
+                  className="text-xs font-outfit-bold"
+                  style={{ color: accentColor }}
+                >
+                  PRO
+                </Text>
+              </View>
+            ) : (
+              <TouchableOpacity
+                onPress={() => void handleOpenPaywall()}
+                disabled={paywallBusy}
+                activeOpacity={0.8}
+                className="flex-row items-center gap-1 rounded-full border border-mine-border bg-mine-surface px-3 py-1.5"
+              >
+                <MaterialCommunityIcons
+                  name="crown-outline"
+                  size={14}
+                  color={accentColor}
+                />
+                <Text className="text-xs font-outfit-semibold text-mine-white">
+                  {paywallBusy ? "Opening..." : "Go Pro"}
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
         </View>
 
         <Text className="mt-1.5 text-sm leading-5 font-outfit-medium text-mine-muted">
@@ -846,6 +871,56 @@ export default function LearnScreen() {
             </Text>
           </View>
         </View>
+
+        {/* One-time dismissible Study Reminders opt-in banner once >= 3 words saved */}
+        {vocab.length >= 3 &&
+        !studyReminder.enabled &&
+        !studyReminder.promptDismissed ? (
+          <View className="mt-3 flex-row items-center justify-between rounded-2xl border border-mine-border bg-mine-surface px-4 py-3">
+            <View className="flex-row items-center flex-1 pr-2">
+              <View
+                className="items-center justify-center w-8 h-8 mr-2.5 rounded-full"
+                style={{ backgroundColor: `${accentColor}20` }}
+              >
+                <MaterialCommunityIcons
+                  name="bell-ring-outline"
+                  size={16}
+                  color={accentColor}
+                />
+              </View>
+              <View className="flex-1">
+                <Text className="text-xs font-outfit-bold text-mine-white">
+                  Stay consistent with gentle nudges
+                </Text>
+                <Text className="mt-0.5 text-[11px] text-mine-muted">
+                  Only reminds you when flashcards are due or your streak is at risk.
+                </Text>
+              </View>
+            </View>
+
+            <TouchableOpacity
+              onPress={() => setShowReminderModal(true)}
+              activeOpacity={0.82}
+              className="px-3 py-1.5 rounded-pill mr-1.5"
+              style={{ backgroundColor: `${accentColor}24` }}
+            >
+              <Text
+                className="text-xs font-outfit-bold"
+                style={{ color: accentColor }}
+              >
+                Set Time
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={dismissReminderPrompt}
+              hitSlop={8}
+              accessibilityLabel="Dismiss study reminder prompt"
+            >
+              <MaterialCommunityIcons name="close" size={16} color="#71717A" />
+            </TouchableOpacity>
+          </View>
+        ) : null}
 
         {/* Free vocab cap nudge */}
         {showFreeLimitBanner ? (
@@ -1087,6 +1162,9 @@ export default function LearnScreen() {
       songProgress.length,
       stats.currentStreak,
       studiedSongs.length,
+      studyReminder.enabled,
+      studyReminder.promptDismissed,
+      dismissReminderPrompt,
       totalKnownCount,
       vocab.length,
     ],
@@ -1312,6 +1390,16 @@ export default function LearnScreen() {
         snapshot={lessonModalSnapshot}
         showPlaybackControl={false}
         onClose={() => setLessonModalSnapshot(null)}
+      />
+
+      <LearningRecapModal
+        visible={showRecapModal}
+        onClose={() => setShowRecapModal(false)}
+      />
+
+      <StudyReminderModal
+        visible={showReminderModal}
+        onClose={() => setShowReminderModal(false)}
       />
     </View>
   );

@@ -24,6 +24,7 @@ import {
   type SongLessonSnapshot,
 } from "../../components/now-playing/SongLessonModal";
 import { SongStudyBar } from "../../components/now-playing/SongStudyBar";
+import { StudyModePickerModal } from "../../components/now-playing/StudyModePickerModal";
 import { SqueezedTrackHeader } from "../../components/now-playing/SqueezedTrackHeader";
 import { LanguagePickerModal } from "../../components/LanguagePickerModal";
 import { PrivacyPermissionModal } from "../../components/PrivacyPermissionModal";
@@ -75,8 +76,8 @@ export default function NowPlayingScreen() {
     lineLayout,
     targetLanguage,
     setTargetLanguage,
-    blurTranslations,
-    setBlurTranslations,
+    studyMode,
+    setStudyMode,
     deepDiveHintDismissed,
     dismissDeepDiveHint,
     preferencesLoaded,
@@ -93,6 +94,7 @@ export default function NowPlayingScreen() {
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
   const [showSyncIssueModal, setShowSyncIssueModal] = useState(false);
   const [showLanguagePicker, setShowLanguagePicker] = useState(false);
+  const [showStudyModePicker, setShowStudyModePicker] = useState(false);
   const [deepDiveLineIndex, setDeepDiveLineIndex] = useState<number | null>(null);
   const [songLessonSnapshot, setSongLessonSnapshot] =
     useState<SongLessonSnapshot | null>(null);
@@ -245,6 +247,57 @@ export default function NowPlayingScreen() {
 
   const { isPro, presentPaywall } = usePurchases();
   const [isPaywallBusy, setIsPaywallBusy] = useState(false);
+
+  const effectiveStudyMode =
+    !isPro && (studyMode === "cloze" || studyMode === "immersion")
+      ? "learn"
+      : studyMode === "blur" && !lineLayout.includes("tr")
+        ? "learn"
+        : studyMode;
+
+  const vocabTermsForCloze = useMemo(() => {
+    const terms: string[] = [];
+    for (const item of vocab) {
+      if (item.targetLanguage !== targetLanguage || item.isPhrase) continue;
+      if (item.surfaceForm) terms.push(item.surfaceForm);
+      if (item.term && item.term !== item.surfaceForm) terms.push(item.term);
+    }
+    return terms;
+  }, [vocab, targetLanguage]);
+
+  const handleSelectStudyMode = useCallback(
+    async (nextMode: "learn" | "blur" | "cloze" | "immersion") => {
+      const isProOnly = nextMode === "cloze" || nextMode === "immersion";
+      if (isProOnly && !isPro) {
+        setShowStudyModePicker(false);
+        posthog?.capture("Paywall_Hit", {
+          reason: `study_mode_${nextMode}`,
+          targetLanguage,
+        });
+        try {
+          const becamePro = await presentPaywall();
+          if (becamePro) {
+            setStudyMode(nextMode);
+          }
+        } catch (e: any) {
+          Alert.alert(
+            "Upgrade failed",
+            e?.message ?? "Something went wrong. Please try again.",
+          );
+        }
+        return;
+      }
+
+      setStudyMode(nextMode);
+      setShowStudyModePicker(false);
+      void Haptics.selectionAsync().catch(() => {});
+      posthog?.capture("Study_Mode_Changed", {
+        mode: nextMode,
+        targetLanguage,
+      });
+    },
+    [isPro, posthog, targetLanguage, presentPaywall, setStudyMode],
+  );
 
   const handleUpgradeFromPaywallHit = async () => {
     setIsPaywallBusy(true);
@@ -807,7 +860,9 @@ export default function NowPlayingScreen() {
                 isSynced={isSynced}
                 lyricsSource={lyricsSource}
                 karaokeMode={karaokeMode}
-                blurTranslations={blurTranslations && lineLayout.includes("tr")}
+                studyMode={effectiveStudyMode}
+                vocabTermsForCloze={vocabTermsForCloze}
+                lessonTermsForCloze={currentSongProgress?.keyWordTerms ?? []}
                 showDeepDiveHint={!deepDiveHintDismissed}
                 onDismissDeepDiveHint={dismissDeepDiveHint}
                 onSeekLine={handleSeekLine}
@@ -1057,9 +1112,8 @@ export default function NowPlayingScreen() {
             onReportSyncIssue={handleSyncIssue}
             isOfflineSaved={isOfflineSaved}
             onToggleOffline={handleToggleOffline}
-            showBlurToggle={lineLayout.includes("tr")}
-            blurTranslations={blurTranslations}
-            onToggleBlur={() => setBlurTranslations(!blurTranslations)}
+            studyMode={effectiveStudyMode}
+            onPressStudyMode={() => setShowStudyModePicker(true)}
             showLoopButton={isSynced && Boolean(lyricsData && lyricsData.length > 0)}
             isLoopActive={loopRange !== null}
             isLoopPicking={loopSelectionMode !== "idle"}
@@ -1091,6 +1145,15 @@ export default function NowPlayingScreen() {
         selectedLanguage={targetLanguage}
         onSelect={setTargetLanguage}
         onClose={() => setShowLanguagePicker(false)}
+      />
+
+      <StudyModePickerModal
+        visible={showStudyModePicker}
+        activeMode={effectiveStudyMode}
+        isPro={isPro}
+        hasTranslationEnabled={lineLayout.includes("tr")}
+        onSelectMode={(mode) => void handleSelectStudyMode(mode)}
+        onClose={() => setShowStudyModePicker(false)}
       />
 
       <LyricDeepDiveModal

@@ -1,0 +1,170 @@
+import {
+  AudioQuality,
+  IOSOutputFormat,
+  type RecordingOptions,
+} from "expo-audio";
+import { File } from "expo-file-system";
+import { supabase } from "../utils/supabase";
+import {
+  DEFAULT_TARGET_LANGUAGE,
+  type TargetLanguageCode,
+} from "../constants/languages";
+import type {
+  PronunciationQuota,
+  PronunciationScoreResult,
+} from "../types/learning";
+
+const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL ?? "";
+const SUPABASE_FUNCTION_URL =
+  process.env.EXPO_PUBLIC_SUPABASE_FUNCTION_URL ?? "";
+const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? "";
+
+export const MAX_RECORDING_MS = 12_000;
+export const MIN_RECORDING_MS = 600;
+
+/**
+ * Compact mono voice AAC preset (~4 KB/sec -> ~48 KB for max 12s clip).
+ * Fast upload, crystal-clear speech for Gemini multimodal scoring.
+ */
+export const VOICE_RECORDING_OPTIONS: RecordingOptions = {
+  extension: ".m4a",
+  sampleRate: 16_000,
+  numberOfChannels: 1,
+  bitRate: 32_000,
+  android: {
+    outputFormat: "mpeg4",
+    audioEncoder: "aac",
+  },
+  ios: {
+    outputFormat: IOSOutputFormat.MPEG4AAC,
+    audioQuality: AudioQuality.MEDIUM,
+    linearPCMBitDepth: 16,
+    linearPCMIsBigEndian: false,
+    linearPCMIsFloat: false,
+  },
+  web: {
+    mimeType: "audio/webm",
+    bitsPerSecond: 32_000,
+  },
+};
+
+function resolveScorePronunciationUrl(): string {
+  if (SUPABASE_FUNCTION_URL.includes("/fetch-lyrics")) {
+    return SUPABASE_FUNCTION_URL.replace("/fetch-lyrics", "/score-pronunciation");
+  }
+  const base = SUPABASE_URL.replace(/\/+$/, "");
+  return `${base}/functions/v1/score-pronunciation`;
+}
+
+const SCORE_PRONUNCIATION_URL = resolveScorePronunciationUrl();
+
+export class PronunciationQuotaError extends Error {
+  quota?: PronunciationQuota;
+  isProCap: boolean;
+
+  constructor(
+    message: string,
+    quota?: PronunciationQuota,
+    isProCap = false,
+  ) {
+    super(message);
+    this.name = "PronunciationQuotaError";
+    this.quota = quota;
+    this.isProCap = isProCap;
+  }
+}
+
+export async function readAudioAsBase64AndCleanup(uri: string): Promise<string> {
+  const file = new File(uri);
+  try {
+    return await file.base64();
+  } finally {
+    try {
+      if (file.exists) {
+        file.delete();
+      }
+    } catch {
+      // Ignore cleanup errors for transient cache clips.
+    }
+  }
+}
+
+export type ScorePronunciationInput = {
+  expectedText: string;
+  romanisedText?: string;
+  sourceLanguage?: string | null;
+  targetLanguage?: TargetLanguageCode;
+  audioBase64: string;
+  mimeType?: string;
+  durationMs?: number;
+};
+
+export type ScorePronunciationResponse = {
+  result: PronunciationScoreResult;
+  quota?: PronunciationQuota;
+};
+
+export const PronunciationService = {
+  async scoreAudio(
+    input: ScorePronunciationInput,
+  ): Promise<ScorePronunciationResponse> {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+
+    const accessToken = session?.access_token;
+    if (!accessToken) {
+      throw new Error("Please sign in to use AI Pronunciation Check.");
+    }
+
+    const response = await fetch(SCORE_PRONUNCIATION_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({
+        expectedText: input.expectedText,
+        romanisedText: input.romanisedText ?? "",
+        sourceLanguage: input.sourceLanguage ?? "",
+        targetLanguage: input.targetLanguage ?? DEFAULT_TARGET_LANGUAGE,
+        audioBase64: input.audioBase64,
+        mimeType: input.mimeType ?? "audio/mp4",
+        durationMs: input.durationMs ?? 0,
+      }),
+    });
+
+    let data: any = null;
+    try {
+      data = await response.json();
+    } catch {
+      throw new Error(`Pronunciation check failed (HTTP ${response.status}).`);
+    }
+
+    if (
+      response.status === 402 ||
+      data?.code === "pronunciation_quota_exceeded" ||
+      data?.code === "pronunciation_pro_cap_reached"
+    ) {
+      const isProCap = data?.code === "pronunciation_pro_cap_reached";
+      throw new PronunciationQuotaError(
+        data?.error ||
+          "You've reached today's pronunciation check limit. Upgrade to Pro for 30 daily AI checks.",
+        data?.quota,
+        isProCap,
+      );
+    }
+
+    if (!response.ok || data?.error || !data?.result) {
+      throw new Error(
+        data?.error || `Pronunciation check failed (HTTP ${response.status}).`,
+      );
+    }
+
+    return {
+      result: data.result as PronunciationScoreResult,
+      quota: data.quota,
+    };
+  },
+};
