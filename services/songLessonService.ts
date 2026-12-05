@@ -160,46 +160,72 @@ export const SongLessonService = {
       throw new Error("Please sign in to open Song Lessons.");
     }
 
-    const response = await fetch(SONG_LESSON_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        apikey: SUPABASE_ANON_KEY,
-        Authorization: `Bearer ${accessToken}`,
-      },
-      body: JSON.stringify({
-        trackTitle: input.trackTitle,
-        artistName: input.artistName,
-        targetLanguage,
-        lyricsLines: input.lyricsLines ?? [],
-      }),
+    const payloadBody = JSON.stringify({
+      trackTitle: input.trackTitle,
+      artistName: input.artistName,
+      targetLanguage,
+      lyricsLines: input.lyricsLines ?? [],
     });
 
     let data: any = null;
-    try {
-      data = await response.json();
-    } catch {
-      throw new Error(`Song Lesson failed (HTTP ${response.status}).`);
+    let lastStatus = 0;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const response = await fetch(SONG_LESSON_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: payloadBody,
+      });
+      lastStatus = response.status;
+
+      try {
+        data = await response.json();
+      } catch {
+        throw new Error(`Song Lesson failed (HTTP ${response.status}).`);
+      }
+
+      if (
+        attempt === 0 &&
+        response.status === 503 &&
+        data?.code === "generation_in_progress"
+      ) {
+        const waitMs = Math.min(
+          5_000,
+          Math.max(1_000, (Number(data?.retryAfterSec) || 3) * 1000),
+        );
+        await new Promise((resolve) => setTimeout(resolve, waitMs));
+        continue;
+      }
+
+      if (
+        response.status === 402 ||
+        data?.code === "song_lesson_quota_exceeded"
+      ) {
+        throw new SongLessonQuotaError(
+          data?.error ||
+            "You've used today's free Song Lesson & Quiz. Upgrade to Pro for unlimited Song Lessons.",
+          data?.quota,
+        );
+      }
+
+      if (response.status === 422 || data?.code === "lyrics_required") {
+        throw new SongLessonLyricsRequiredError(data?.error);
+      }
+
+      if (!response.ok || data?.error || !data?.lesson) {
+        throw new Error(
+          data?.error || `Song Lesson failed (HTTP ${response.status}).`,
+        );
+      }
+      break;
     }
 
-    if (
-      response.status === 402 ||
-      data?.code === "song_lesson_quota_exceeded"
-    ) {
-      throw new SongLessonQuotaError(
-        data?.error ||
-          "You've used today's free Song Lesson & Quiz. Upgrade to Pro for unlimited Song Lessons.",
-        data?.quota,
-      );
-    }
-
-    if (response.status === 422 || data?.code === "lyrics_required") {
-      throw new SongLessonLyricsRequiredError(data?.error);
-    }
-
-    if (!response.ok || data?.error || !data?.lesson) {
+    if (!data?.lesson) {
       throw new Error(
-        data?.error || `Song Lesson failed (HTTP ${response.status}).`,
+        data?.error || `Song Lesson failed (HTTP ${lastStatus}).`,
       );
     }
 

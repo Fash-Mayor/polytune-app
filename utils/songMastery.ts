@@ -282,7 +282,7 @@ export type PostSongNudgeCheckParams = {
 
 /**
  * Pure guard predicate deciding whether to display the gentle dismissible
- * "Take 60s Quiz" banner once a synced song crosses 80% of its lyric timeline.
+ * "Take Quiz" banner once a synced song crosses 80% of its lyric timeline.
  */
 export function shouldShowPostSongQuizNudge(
   params: PostSongNudgeCheckParams,

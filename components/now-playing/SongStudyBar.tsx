@@ -99,7 +99,7 @@ export function SongStudyBar({
               className="text-xs font-sans text-mine-muted"
               numberOfLines={1}
             >
-              Unlock Song Lesson for Mastery % & 60s Quiz
+              Unlock Song Lesson for Mastery & Quiz
             </Text>
           </View>
         )}

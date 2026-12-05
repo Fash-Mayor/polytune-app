@@ -67,7 +67,7 @@ function buildReminderCopy(
   }
   if (dueCount > 0) {
     return {
-      title: "Quick 60-second lyric review",
+      title: "Quick lyric review",
       body: `${dueCount} saved lyric ${dueCount === 1 ? "word is" : "words are"} due for spaced repetition practice.`,
     };
   }

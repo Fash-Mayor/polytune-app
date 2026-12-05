@@ -121,46 +121,72 @@ export const DeepDiveService = {
       throw new Error("Please sign in to use AI Deep Dive.");
     }
 
-    const response = await fetch(EXPLAIN_LYRIC_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        apikey: SUPABASE_ANON_KEY,
-        Authorization: `Bearer ${accessToken}`,
-      },
-      body: JSON.stringify({
-        trackTitle: input.trackTitle,
-        artistName: input.artistName,
-        originalLine: input.originalLine,
-        romanisedLine: input.romanisedLine ?? "",
-        translatedLine: input.translatedLine ?? "",
-        previousLine: input.previousLine ?? "",
-        nextLine: input.nextLine ?? "",
-        targetLanguage: input.targetLanguage ?? DEFAULT_TARGET_LANGUAGE,
-      }),
+    const payloadBody = JSON.stringify({
+      trackTitle: input.trackTitle,
+      artistName: input.artistName,
+      originalLine: input.originalLine,
+      romanisedLine: input.romanisedLine ?? "",
+      translatedLine: input.translatedLine ?? "",
+      previousLine: input.previousLine ?? "",
+      nextLine: input.nextLine ?? "",
+      targetLanguage: input.targetLanguage ?? DEFAULT_TARGET_LANGUAGE,
     });
 
     let data: any = null;
-    try {
-      data = await response.json();
-    } catch {
-      throw new Error(`AI Deep Dive failed (HTTP ${response.status}).`);
+    let lastStatus = 0;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const response = await fetch(EXPLAIN_LYRIC_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: payloadBody,
+      });
+      lastStatus = response.status;
+
+      try {
+        data = await response.json();
+      } catch {
+        throw new Error(`AI Deep Dive failed (HTTP ${response.status}).`);
+      }
+
+      if (
+        attempt === 0 &&
+        response.status === 503 &&
+        data?.code === "generation_in_progress"
+      ) {
+        const waitMs = Math.min(
+          5_000,
+          Math.max(1_000, (Number(data?.retryAfterSec) || 3) * 1000),
+        );
+        await new Promise((resolve) => setTimeout(resolve, waitMs));
+        continue;
+      }
+
+      if (
+        response.status === 402 ||
+        data?.code === "deep_dive_quota_exceeded"
+      ) {
+        throw new DeepDiveQuotaError(
+          data?.error ||
+            "You've used today's 3 free AI Deep Dives. Upgrade to Pro for unlimited breakdowns.",
+          data?.quota,
+        );
+      }
+
+      if (!response.ok || data?.error || !data?.explanation) {
+        throw new Error(
+          data?.error || `AI Deep Dive failed (HTTP ${response.status}).`,
+        );
+      }
+      break;
     }
 
-    if (
-      response.status === 402 ||
-      data?.code === "deep_dive_quota_exceeded"
-    ) {
-      throw new DeepDiveQuotaError(
-        data?.error ||
-          "You've used today's 3 free AI Deep Dives. Upgrade to Pro for unlimited breakdowns.",
-        data?.quota,
-      );
-    }
-
-    if (!response.ok || data?.error || !data?.explanation) {
+    if (!data?.explanation) {
       throw new Error(
-        data?.error || `AI Deep Dive failed (HTTP ${response.status}).`,
+        data?.error || `AI Deep Dive failed (HTTP ${lastStatus}).`,
       );
     }
 

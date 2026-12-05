@@ -621,7 +621,7 @@ export function SongLessonModal({
                       color: activeTab === "quiz" ? accentColor : "#A1A1AA",
                     }}
                   >
-                    60s Quiz ({shuffledQuiz.length})
+                    Quiz ({shuffledQuiz.length})
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -636,7 +636,7 @@ export function SongLessonModal({
               <View className="items-center py-12">
                 <ActivityIndicator size="large" color={accentColor} />
                 <Text className="mt-3 text-sm font-sans text-mine-muted text-center">
-                  Building your Song Lesson & 60s Quiz in {langMeta.name}...
+                  Building your Song Lesson & Quiz in {langMeta.name}...
                 </Text>
               </View>
             ) : quotaHit ? (
@@ -938,7 +938,7 @@ export function SongLessonModal({
                     color="#121212"
                   />
                   <Text className="ml-1.5 text-sm font-outfit-bold text-[#121212]">
-                    Start 60-Second Quiz ({shuffledQuiz.length} Questions)
+                    Start Quiz ({shuffledQuiz.length} Questions)
                   </Text>
                 </TouchableOpacity>
 

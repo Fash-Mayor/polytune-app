@@ -1076,7 +1076,7 @@ export default function NowPlayingScreen() {
                     className="text-xs font-outfit-bold text-mine-white"
                     numberOfLines={1}
                   >
-                    Almost finished — take the 60s Quiz?
+                    Almost finished — take the Quiz?
                   </Text>
                   <Text
                     className="text-[11px] font-sans text-mine-muted"

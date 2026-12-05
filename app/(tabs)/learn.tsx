@@ -168,7 +168,7 @@ export default function LearnScreen() {
     const models: StudiedSongCardModel[] = [];
     const seenKeys = new Set<string>();
 
-    // 1. Songs with unlocked Song Lessons / Quizzes (full Mastery % + Lesson/Quiz actions)
+    // 1. Songs with unlocked Song Lessons / Quizzes (full Mastery + Lesson/Quiz actions)
     for (const p of songProgress) {
       seenKeys.add(p.songKey);
       const breakdown = computeSongMasteryFromKeyWords(
@@ -717,7 +717,7 @@ export default function LearnScreen() {
                 color="#71717A"
               />
               <Text className="text-xs font-sans text-mine-dim flex-1">
-                Play this song to unlock its full Song Lesson & 60s Quiz
+                Play this song to unlock its full Song Lesson & Quiz
               </Text>
             </View>
           )}
@@ -1201,7 +1201,7 @@ export default function LearnScreen() {
           </Text>
           <Text className="mt-1.5 text-sm leading-5 text-mine-muted">
             Tap “Lesson” on any song in Now Playing to unlock its key vocabulary,
-            grammar patterns, Mastery %, and 60-second Quiz. Every studied song
+            grammar patterns, Mastery, and Quiz. Every studied song
             stays right here to revisit anytime.
           </Text>
 
@@ -1281,7 +1281,7 @@ export default function LearnScreen() {
               <Text className="font-outfit-bold">Double-tap any lyric line</Text>{" "}
               for AI Deep Dive, or tap{" "}
               <Text className="font-outfit-bold">Lesson</Text> for a full Song
-              Lesson & 60s Quiz.
+              Lesson & Quiz.
             </Text>
           </View>
 

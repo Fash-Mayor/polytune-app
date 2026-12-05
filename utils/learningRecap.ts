@@ -124,7 +124,7 @@ export function computeLearningRecap(
     );
     const quizPct =
       p.quizTotal > 0 ? Math.round((p.bestQuizScore / p.quizTotal) * 100) : 0;
-    // Prioritize mastery %, then best quiz score, then key word richness.
+    // Prioritize mastery, then best quiz score, then key word richness.
     const rank = breakdown.masteryPercent * 1000 + quizPct * 10 + breakdown.totalKeyWords;
     if (rank > bestRank) {
       bestRank = rank;
