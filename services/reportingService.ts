@@ -41,26 +41,26 @@ export const ReportingService = {
       // 1. Sanitize inputs to prevent trailing space failures
       const cleanTitle = title.trim().replace(/\s+/g, " ");
       const cleanArtist = artist.trim().replace(/\s+/g, " ");
+      const titleNorm = cleanTitle.toLowerCase();
+      const artistNorm = cleanArtist.toLowerCase();
       const cleanNote = note?.trim() ?? "";
       if (cleanNote.length > MAX_SYNC_NOTE_CHARS) {
         throw new Error(
           `Note cannot exceed ${MAX_SYNC_NOTE_CHARS} characters.`,
         );
       }
-      const escapeLike = (v: string) => v.replace(/[\\%_]/g, (m) => `\\${m}`);
 
       // 2. Add high-visibility diagnostics to your Metro terminal
       console.log(
         `[REPORT QUERY] Looking up: "${cleanTitle}" by "${cleanArtist}"`,
       );
 
-      // 3. Fetch the exact song ID using case-insensitive matching
+      // 3. Fetch the exact song ID using the indexed normalized columns
       const { data: song, error: songError } = await supabase
         .from("songs")
         .select("id")
-        .ilike("title", escapeLike(cleanTitle)) // Matches 'Soso' even if input is 'soso'
-        .ilike("artist", escapeLike(cleanArtist)) // Matches 'Omah Lay' even if input is 'omah lay'
-        .limit(1)
+        .eq("title_norm", titleNorm) // Matches 'Soso' even if input is 'soso'
+        .eq("artist_norm", artistNorm) // Matches 'Omah Lay' even if input is 'omah lay'
         .maybeSingle();
 
       if (songError) {

@@ -15,13 +15,14 @@ export type StreamQuota = { used: number; limit: number; isPro: boolean };
 
 export type LyricsStreamCallbacks = {
   onLine: (line: LyricLine) => void;
+  onLines?: (lines: LyricLine[]) => void;
   onMeta: (meta: {
     synced: boolean;
     targetLanguage?: string;
     quota?: StreamQuota;
   }) => void;
   onDone: () => void;
-  onError: (message: string, code?: string) => void;
+  onError: (message: string, code?: string, retryAfterSec?: number) => void;
 };
 
 // `accessToken` is the signed-in user's Supabase session access token (see
@@ -42,6 +43,7 @@ export function startLyricsStream(
       "Content-Type": "application/json",
       apikey: SUPABASE_ANON_KEY,
       Authorization: `Bearer ${accessToken}`,
+      "x-polytune-batch-sse": "1",
     },
     body: JSON.stringify({
       trackTitle: title,
@@ -64,11 +66,30 @@ export function startLyricsStream(
 
       if (data.error) {
         es.close();
-        callbacks.onError(data.error, data.code);
+        const retryAfterSec =
+          typeof data.retryAfterSec === "number" &&
+          Number.isFinite(data.retryAfterSec)
+            ? data.retryAfterSec
+            : undefined;
+        callbacks.onError(data.error, data.code, retryAfterSec);
         return;
       }
 
-      if (data.item) {
+      if (Array.isArray(data.items)) {
+        const validItems = data.items.filter(
+          (item: unknown): item is LyricLine =>
+            item !== null && typeof item === "object",
+        );
+        if (validItems.length > 0) {
+          if (callbacks.onLines) {
+            callbacks.onLines(validItems);
+          } else {
+            for (const item of validItems) {
+              callbacks.onLine(item);
+            }
+          }
+        }
+      } else if (data.item) {
         callbacks.onLine(data.item);
       }
 

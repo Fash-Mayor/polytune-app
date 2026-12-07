@@ -15,16 +15,29 @@ import {
 } from "../constants/languages";
 import type { LyricLine, LyricsSource } from "../types/lyrics";
 
-function appendLine(prev: LyricLine[] | null, line: LyricLine): LyricLine[] {
+function appendLines(
+  prev: LyricLine[] | null,
+  incoming: LyricLine[],
+): LyricLine[] {
   const currentList = prev ?? [];
-  if (
-    currentList.some(
-      (existing) => existing.timeMs === line.timeMs && existing.o === line.o,
-    )
-  ) {
-    return currentList;
+  if (incoming.length === 0) return currentList;
+
+  const seen = new Set(
+    currentList.map((existing) => `${existing.timeMs}\0${existing.o}`),
+  );
+  const additions: LyricLine[] = [];
+  for (const line of incoming) {
+    const key = `${line.timeMs}\0${line.o}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    additions.push(line);
   }
-  return [...currentList, line].sort((a, b) => a.timeMs - b.timeMs);
+  if (additions.length === 0) return currentList;
+  return [...currentList, ...additions].sort((a, b) => a.timeMs - b.timeMs);
+}
+
+function appendLine(prev: LyricLine[] | null, line: LyricLine): LyricLine[] {
+  return appendLines(prev, [line]);
 }
 
 export function useLyricsStream(
@@ -89,6 +102,8 @@ export function useLyricsStream(
     const skipOffline = bypassOfflineOnce.current;
     bypassOfflineOnce.current = false;
     let cancelled = false;
+    let busyRetries = 0;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
     (async () => {
       // Downloaded-for-offline track (Step 5 premium hook, Reads/me.md):
@@ -115,58 +130,96 @@ export function useLyricsStream(
         return;
       }
 
-      activeEventSource.current = startLyricsStream(
-        title,
-        artist,
-        accessToken,
-        targetLanguage,
-        {
-          onLine: (line) => {
-            if (cancelled) return;
-            setFetchingLyrics(false);
-            if (line.source === "user" && !isUserUploadRef.current) {
-              isUserUploadRef.current = true;
-              setLyricsSource("user");
-            }
-            setLyricsData((prev) => appendLine(prev, line));
-          },
-          onMeta: (meta) => {
-            if (cancelled) return;
-            setIsSynced(meta.synced);
-            if (meta.quota) setQuota(meta.quota);
-          },
-          onDone: () => {
-            if (cancelled) return;
-            setFetchingLyrics(false);
-            if (isUserUploadRef.current) {
-              LyricsUploadService.recheckProvidersInBackground(
-                title,
-                artist,
-                accessToken,
-              );
-            }
-          },
-          onError: (message, code) => {
-            if (cancelled) return;
-            setFetchingLyrics(false);
-            setLyricsError(message);
-            if (code === "quota_exceeded") {
-              setQuotaExceeded(true);
-              posthog?.capture("Paywall_Hit", {
-                artist,
-                targetLanguage,
-                reason: "quota_exceeded",
-              });
-            }
-          },
-        },
-      );
+      const connectStream = (isRetry: boolean) => {
+        if (cancelled) return;
+        closeStream();
 
-      posthog?.capture("Lyrics_Stream_Started", { artist, targetLanguage });
+        activeEventSource.current = startLyricsStream(
+          title,
+          artist,
+          accessToken,
+          targetLanguage,
+          {
+            onLine: (line) => {
+              if (cancelled) return;
+              setFetchingLyrics(false);
+              if (line.source === "user" && !isUserUploadRef.current) {
+                isUserUploadRef.current = true;
+                setLyricsSource("user");
+              }
+              setLyricsData((prev) => appendLine(prev, line));
+            },
+            onLines: (lines) => {
+              if (cancelled) return;
+              setFetchingLyrics(false);
+              if (
+                !isUserUploadRef.current &&
+                lines.some((line) => line.source === "user")
+              ) {
+                isUserUploadRef.current = true;
+                setLyricsSource("user");
+              }
+              setLyricsData((prev) => appendLines(prev, lines));
+            },
+            onMeta: (meta) => {
+              if (cancelled) return;
+              setIsSynced(meta.synced);
+              if (meta.quota) setQuota(meta.quota);
+            },
+            onDone: () => {
+              if (cancelled) return;
+              setFetchingLyrics(false);
+              if (isUserUploadRef.current) {
+                LyricsUploadService.recheckProvidersInBackground(
+                  title,
+                  artist,
+                  accessToken,
+                );
+              }
+            },
+            onError: (message, code, retryAfterSec) => {
+              if (cancelled) return;
+              if (code === "track_busy_retry" && busyRetries < 1) {
+                busyRetries += 1;
+                closeStream();
+                const waitMs = Math.min(
+                  5_000,
+                  Math.max(1_000, (retryAfterSec ?? 3) * 1000),
+                );
+                retryTimer = setTimeout(() => {
+                  retryTimer = null;
+                  connectStream(true);
+                }, waitMs);
+                return;
+              }
+              setFetchingLyrics(false);
+              setLyricsError(message);
+              if (code === "quota_exceeded") {
+                setQuotaExceeded(true);
+                posthog?.capture("Paywall_Hit", {
+                  artist,
+                  targetLanguage,
+                  reason: "quota_exceeded",
+                });
+              }
+            },
+          },
+        );
+
+        if (!isRetry) {
+          posthog?.capture("Lyrics_Stream_Started", { artist, targetLanguage });
+        }
+      };
+
+      connectStream(false);
     })();
 
     return () => {
       cancelled = true;
+      if (retryTimer !== null) {
+        clearTimeout(retryTimer);
+        retryTimer = null;
+      }
       closeStream();
     };
   }, [
