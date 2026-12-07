@@ -10,7 +10,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { useRouter } from "expo-router";
+import { useIsFocused, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePostHog } from "posthog-react-native";
 import { FloatingLyricActions } from "../../components/now-playing/FloatingLyricActions";
@@ -69,6 +69,7 @@ const SEEK_TOAST_DURATION_MS = 2_500;
 
 export default function NowPlayingScreen() {
   const router = useRouter();
+  const isScreenFocused = useIsFocused();
   const insets = useSafeAreaInsets();
   const { accentColor } = useTheme();
   const {
@@ -105,6 +106,9 @@ export default function NowPlayingScreen() {
     Record<string, boolean>
   >({});
   const [lyricsVisible, setLyricsVisible] = useState(false);
+  const [appIsActive, setAppIsActive] = useState(
+    AppState.currentState === "active",
+  );
 
   // Phase 2B Tap-to-Seek & Chorus A/B Loop state
   const [seekVersion, setSeekVersion] = useState(0);
@@ -167,6 +171,7 @@ export default function NowPlayingScreen() {
     verify();
 
     const sub = AppState.addEventListener("change", (state) => {
+      setAppIsActive(state === "active");
       if (state === "active") verify();
     });
     return () => sub.remove();
@@ -219,9 +224,15 @@ export default function NowPlayingScreen() {
     });
   }, [posthog, track?.title]);
 
-  // Wait for persisted preferences to hydrate before opening the lyrics stream
-  // so a saved non-English targetLanguage never fires a throwaway "en" request.
-  const canStreamLyrics = listeningEnabled && preferencesLoaded;
+  // Gate network lyrics fetching on explicit user intent (Lyrics view open,
+  // Now Playing tab focused, and app in the foreground) so background track
+  // playback and idle browsing fire 0 Edge Function calls.
+  const canStreamLyrics =
+    listeningEnabled &&
+    preferencesLoaded &&
+    lyricsVisible &&
+    isScreenFocused &&
+    appIsActive;
   const {
     lyricsData,
     fetchingLyrics,
@@ -233,9 +244,10 @@ export default function NowPlayingScreen() {
     toggleOffline,
     refetch,
   } = useLyricsStream(
-    canStreamLyrics ? track?.title : undefined,
-    canStreamLyrics ? track?.artist : undefined,
+    listeningEnabled ? track?.title : undefined,
+    listeningEnabled ? track?.artist : undefined,
     targetLanguage,
+    { enabled: canStreamLyrics },
   );
 
   // Unsynced tracks cannot support Chorus A/B Loop.

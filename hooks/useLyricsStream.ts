@@ -15,7 +15,14 @@ import {
 } from "../constants/languages";
 import type { LyricLine, LyricsSource } from "../types/lyrics";
 
-function appendLines(
+export const TRACK_SKIP_DEBOUNCE_MS = 1_300;
+export const LINE_BATCH_FLUSH_MS = 50;
+
+export type UseLyricsStreamOptions = {
+  enabled?: boolean;
+};
+
+export function appendLines(
   prev: LyricLine[] | null,
   incoming: LyricLine[],
 ): LyricLine[] {
@@ -40,11 +47,71 @@ function appendLine(prev: LyricLine[] | null, line: LyricLine): LyricLine[] {
   return appendLines(prev, [line]);
 }
 
+export function shouldDebounceLyricsFetch(params: {
+  wasEnabled: boolean;
+  previousTrackKey: string | null;
+  nextTrackKey: string | null;
+  isManualRefetch: boolean;
+}): boolean {
+  const { wasEnabled, previousTrackKey, nextTrackKey, isManualRefetch } = params;
+  if (isManualRefetch) return false;
+  if (!wasEnabled) return false;
+  if (!previousTrackKey || !nextTrackKey) return false;
+  return previousTrackKey !== nextTrackKey;
+}
+
+export function createLineBatcher(
+  onFlush: (batch: LyricLine[]) => void,
+  flushMs = LINE_BATCH_FLUSH_MS,
+) {
+  let buffer: LyricLine[] = [];
+  let timer: ReturnType<typeof setTimeout> | null = null;
+
+  const clearTimer = () => {
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+  };
+
+  const flush = () => {
+    clearTimer();
+    if (buffer.length === 0) return;
+    const batch = buffer;
+    buffer = [];
+    onFlush(batch);
+  };
+
+  const push = (lines: LyricLine[], immediate = false) => {
+    if (lines.length === 0) return;
+    buffer.push(...lines);
+    if (immediate) {
+      flush();
+      return;
+    }
+    if (timer === null) {
+      timer = setTimeout(() => {
+        timer = null;
+        flush();
+      }, flushMs);
+    }
+  };
+
+  const clear = () => {
+    clearTimer();
+    buffer = [];
+  };
+
+  return { push, flush, clear };
+}
+
 export function useLyricsStream(
   title: string | undefined,
   artist: string | undefined,
   targetLanguage: TargetLanguageCode = DEFAULT_TARGET_LANGUAGE,
+  options: UseLyricsStreamOptions = {},
 ) {
+  const enabled = options.enabled ?? true;
   const [lyricsData, setLyricsData] = useState<LyricLine[] | null>(null);
   const [fetchingLyrics, setFetchingLyrics] = useState(false);
   const [isSynced, setIsSynced] = useState(true);
@@ -56,11 +123,16 @@ export function useLyricsStream(
   const [lyricsError, setLyricsError] = useState<string | null>(null);
   const [refetchToken, setRefetchToken] = useState(0);
   const activeEventSource = useRef<EventSource | null>(null);
+  const loadedStreamKeyRef = useRef<string | null>(null);
+  const prevEnabledRef = useRef<boolean>(false);
+  const prevTrackKeyRef = useRef<string | null>(null);
+  const prevRefetchTokenRef = useRef<number>(0);
   const posthog = usePostHog();
   const { session } = useAuth();
   const accessToken = session?.access_token;
 
   const trackKey = title && artist ? `${title}::${artist}` : null;
+  const streamKey = trackKey ? `${trackKey}::${targetLanguage}` : null;
 
   const closeStream = useCallback(() => {
     activeEventSource.current?.close();
@@ -77,8 +149,16 @@ export function useLyricsStream(
   }, []);
 
   useEffect(() => {
+    const wasEnabled = prevEnabledRef.current;
+    const previousTrackKey = prevTrackKeyRef.current;
+    const isManualRefetch = refetchToken !== prevRefetchTokenRef.current;
+    prevEnabledRef.current = enabled;
+    prevTrackKeyRef.current = trackKey;
+    prevRefetchTokenRef.current = refetchToken;
+
     closeStream();
-    if (!title || !artist || !trackKey) {
+    if (!title || !artist || !trackKey || !streamKey) {
+      loadedStreamKeyRef.current = null;
       setLyricsData(null);
       setFetchingLyrics(false);
       setQuotaExceeded(false);
@@ -87,6 +167,24 @@ export function useLyricsStream(
       return;
     }
 
+    if (!enabled) {
+      setFetchingLyrics(false);
+      if (loadedStreamKeyRef.current !== streamKey) {
+        loadedStreamKeyRef.current = null;
+        setLyricsData(null);
+        setQuotaExceeded(false);
+        setLyricsError(null);
+        setIsOfflineSaved(false);
+      }
+      return;
+    }
+
+    if (!isManualRefetch && loadedStreamKeyRef.current === streamKey) {
+      setFetchingLyrics(false);
+      return;
+    }
+
+    loadedStreamKeyRef.current = null;
     setFetchingLyrics(true);
     setLyricsData([]);
     setQuotaExceeded(false);
@@ -101,9 +199,34 @@ export function useLyricsStream(
 
     const skipOffline = bypassOfflineOnce.current;
     bypassOfflineOnce.current = false;
+    const debounceMs = shouldDebounceLyricsFetch({
+      wasEnabled,
+      previousTrackKey,
+      nextTrackKey: trackKey,
+      isManualRefetch,
+    })
+      ? TRACK_SKIP_DEBOUNCE_MS
+      : 0;
+
     let cancelled = false;
     let busyRetries = 0;
+    let receivedAnyLine = false;
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const batcher = createLineBatcher((batch) => {
+      if (cancelled) return;
+      receivedAnyLine = true;
+      setFetchingLyrics(false);
+      if (
+        !isUserUploadRef.current &&
+        batch.some((line) => line.source === "user")
+      ) {
+        isUserUploadRef.current = true;
+        setLyricsSource("user");
+      }
+      setLyricsData((prev) => appendLines(prev, batch));
+    });
 
     (async () => {
       // Downloaded-for-offline track (Step 5 premium hook, Reads/me.md):
@@ -112,6 +235,7 @@ export function useLyricsStream(
         const offline = await getOfflineLyrics(trackKey, targetLanguage);
         if (cancelled) return;
         if (offline) {
+          loadedStreamKeyRef.current = streamKey;
           setLyricsData(offline.lyricsData);
           setIsSynced(offline.isSynced);
           setLyricsSource(offline.lyricsSource ?? "provider");
@@ -142,24 +266,11 @@ export function useLyricsStream(
           {
             onLine: (line) => {
               if (cancelled) return;
-              setFetchingLyrics(false);
-              if (line.source === "user" && !isUserUploadRef.current) {
-                isUserUploadRef.current = true;
-                setLyricsSource("user");
-              }
-              setLyricsData((prev) => appendLine(prev, line));
+              batcher.push([line], false);
             },
             onLines: (lines) => {
               if (cancelled) return;
-              setFetchingLyrics(false);
-              if (
-                !isUserUploadRef.current &&
-                lines.some((line) => line.source === "user")
-              ) {
-                isUserUploadRef.current = true;
-                setLyricsSource("user");
-              }
-              setLyricsData((prev) => appendLines(prev, lines));
+              batcher.push(lines, true);
             },
             onMeta: (meta) => {
               if (cancelled) return;
@@ -168,6 +279,10 @@ export function useLyricsStream(
             },
             onDone: () => {
               if (cancelled) return;
+              batcher.flush();
+              if (receivedAnyLine) {
+                loadedStreamKeyRef.current = streamKey;
+              }
               setFetchingLyrics(false);
               if (isUserUploadRef.current) {
                 LyricsUploadService.recheckProvidersInBackground(
@@ -181,6 +296,7 @@ export function useLyricsStream(
               if (cancelled) return;
               if (code === "track_busy_retry" && busyRetries < 1) {
                 busyRetries += 1;
+                batcher.clear();
                 closeStream();
                 const waitMs = Math.min(
                   5_000,
@@ -192,6 +308,7 @@ export function useLyricsStream(
                 }, waitMs);
                 return;
               }
+              batcher.flush();
               setFetchingLyrics(false);
               setLyricsError(message);
               if (code === "quota_exceeded") {
@@ -211,11 +328,23 @@ export function useLyricsStream(
         }
       };
 
-      connectStream(false);
+      if (debounceMs > 0) {
+        debounceTimer = setTimeout(() => {
+          debounceTimer = null;
+          connectStream(false);
+        }, debounceMs);
+      } else {
+        connectStream(false);
+      }
     })();
 
     return () => {
       cancelled = true;
+      batcher.clear();
+      if (debounceTimer !== null) {
+        clearTimeout(debounceTimer);
+        debounceTimer = null;
+      }
       if (retryTimer !== null) {
         clearTimeout(retryTimer);
         retryTimer = null;
@@ -223,9 +352,11 @@ export function useLyricsStream(
       closeStream();
     };
   }, [
+    enabled,
     title,
     artist,
     trackKey,
+    streamKey,
     targetLanguage,
     accessToken,
     refetchToken,

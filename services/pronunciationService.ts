@@ -21,6 +21,7 @@ const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? "";
 
 export const MAX_RECORDING_MS = 12_000;
 export const MIN_RECORDING_MS = 600;
+export const MAX_AUDIO_BASE64_CHARS = 260_000;
 
 /**
  * Compact mono voice AAC preset (~4 KB/sec -> ~48 KB for max 12s clip).
@@ -108,6 +109,12 @@ export const PronunciationService = {
   async scoreAudio(
     input: ScorePronunciationInput,
   ): Promise<ScorePronunciationResponse> {
+    if (input.audioBase64.length > MAX_AUDIO_BASE64_CHARS) {
+      throw new Error(
+        "Audio clip exceeds the 12-second size limit. Please record a shorter clip.",
+      );
+    }
+
     const {
       data: { session },
     } = await supabase.auth.getSession();
