@@ -18,7 +18,12 @@ import {
   FREE_VOCAB_LIMIT,
   VocabularyService,
   VocabLimitError,
+  type RemoteSyncMode,
 } from "../services/vocabularyService";
+
+export const FOREGROUND_SYNC_THROTTLE_MS = 90_000;
+
+type SyncReason = "mount" | "foreground" | "manual";
 import {
   computeUpdatedStreak,
   createEmptyLearningStats,
@@ -127,28 +132,114 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
   songProgressRef.current = songProgress;
   const statsRef = useRef<LearningStats>(stats);
   statsRef.current = stats;
+  const activeUserIdRef = useRef<string | null>(userId);
+  activeUserIdRef.current = userId;
+  const lastSyncedAtRef = useRef<number>(0);
+  const syncInFlightRef = useRef<{
+    userId: string;
+    mode: RemoteSyncMode;
+    promise: Promise<void>;
+  } | null>(null);
 
-  const syncWithServer = useCallback(async (uid: string) => {
-    try {
-      const { remaining } = await VocabularyService.flushSyncQueue(uid);
-      if (remaining > 0) return;
-      const remote = await VocabularyService.fetchRemoteState(uid);
-      setVocab(remote.vocab);
-      setKnownWords(remote.knownWords);
-      setSongProgress(remote.songProgress);
-      setStats(remote.stats);
-    } catch (e) {
-      // Offline or transient failure — keep local cache intact.
-      console.warn("[LEARNING] Background sync skipped:", e);
-    }
-  }, []);
+  const syncWithServer = useCallback(
+    async (uid: string, options?: { reason?: SyncReason }): Promise<void> => {
+      const reason: SyncReason = options?.reason ?? "foreground";
+      const isManual = reason === "manual";
+      const requestedMode: RemoteSyncMode = isManual ? "full" : "delta";
+
+      while (syncInFlightRef.current && syncInFlightRef.current.userId === uid) {
+        const current = syncInFlightRef.current;
+        if (!isManual || current.mode === "full") {
+          return current.promise;
+        }
+        await current.promise;
+        if (activeUserIdRef.current !== uid) return;
+      }
+
+      const entry: {
+        userId: string;
+        mode: RemoteSyncMode;
+        promise: Promise<void>;
+      } = {
+        userId: uid,
+        mode: requestedMode,
+        promise: Promise.resolve(),
+      };
+
+      const runSync = (async () => {
+        try {
+          const { remaining } = await VocabularyService.flushSyncQueue(uid);
+          if (remaining > 0) return;
+
+          if (
+            reason === "foreground" &&
+            lastSyncedAtRef.current > 0 &&
+            Date.now() - lastSyncedAtRef.current < FOREGROUND_SYNC_THROTTLE_MS
+          ) {
+            return;
+          }
+
+          const remote = await VocabularyService.fetchRemoteState(uid, {
+            mode: requestedMode,
+            getCurrentState: () => ({
+              vocab: vocabRef.current,
+              knownWords: knownWordsRef.current,
+              songProgress: songProgressRef.current,
+              stats: statsRef.current,
+            }),
+          });
+
+          if (activeUserIdRef.current !== uid) return;
+
+          if (remote.changed.vocab) {
+            vocabRef.current = remote.vocab;
+            setVocab(remote.vocab);
+          }
+          if (remote.changed.knownWords) {
+            knownWordsRef.current = remote.knownWords;
+            setKnownWords(remote.knownWords);
+          }
+          if (remote.changed.songProgress) {
+            songProgressRef.current = remote.songProgress;
+            setSongProgress(remote.songProgress);
+          }
+          if (remote.changed.stats) {
+            statsRef.current = remote.stats;
+            setStats(remote.stats);
+          }
+
+          lastSyncedAtRef.current = Date.now();
+        } catch (e) {
+          // Offline or transient failure — keep local cache intact.
+          console.warn("[LEARNING] Background sync skipped:", e);
+        } finally {
+          if (syncInFlightRef.current === entry) {
+            syncInFlightRef.current = null;
+          }
+        }
+      })();
+
+      entry.promise = runSync;
+      syncInFlightRef.current = entry;
+      return runSync;
+    },
+    [],
+  );
 
   useEffect(() => {
+    lastSyncedAtRef.current = 0;
+    syncInFlightRef.current = null;
+
     if (!userId) {
+      const emptyStats = createEmptyLearningStats();
+      vocabRef.current = [];
+      knownWordsRef.current = [];
+      songProgressRef.current = [];
+      statsRef.current = emptyStats;
       setVocab([]);
       setKnownWords([]);
       setSongProgress([]);
-      setStats(createEmptyLearningStats());
+      setStats(emptyStats);
       setIsLoading(false);
       clearDeepDiveSessionCache();
       clearSongLessonMemoryCache();
@@ -161,24 +252,38 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       const local = await VocabularyService.loadLocalState(userId);
       if (cancelled) return;
+      vocabRef.current = local.vocab;
+      knownWordsRef.current = local.knownWords;
+      songProgressRef.current = local.songProgress;
+      statsRef.current = local.stats;
       setVocab(local.vocab);
       setKnownWords(local.knownWords);
       setSongProgress(local.songProgress);
       setStats(local.stats);
       setIsLoading(false);
 
-      await syncWithServer(userId);
+      await syncWithServer(userId, { reason: "mount" });
     })();
 
-    const sub = AppState.addEventListener("change", (state) => {
-      if (state === "active") {
-        void syncWithServer(userId);
+    let prevAppState = AppState.currentState;
+    const sub = AppState.addEventListener("change", (nextState) => {
+      const wasActive = prevAppState === "active";
+      prevAppState = nextState;
+
+      if (nextState === "background" || nextState === "inactive") {
+        void VocabularyService.flushLocalWrites(userId);
+        return;
+      }
+
+      if (!wasActive && nextState === "active") {
+        void syncWithServer(userId, { reason: "foreground" });
       }
     });
 
     return () => {
       cancelled = true;
       sub.remove();
+      void VocabularyService.flushLocalWrites(userId);
     };
   }, [userId, syncWithServer]);
 
@@ -241,6 +346,7 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
 
   const persistStats = useCallback(
     async (uid: string, nextStats: LearningStats) => {
+      statsRef.current = nextStats;
       setStats(nextStats);
       await VocabularyService.saveLocalStats(uid, nextStats);
       const op = { op: "upsert_stats" as const, stats: nextStats };
@@ -292,6 +398,7 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
           const nextList = vocabRef.current.map((v) =>
             v.id === existing.id ? resumed : v,
           );
+          vocabRef.current = nextList;
           setVocab(nextList);
           await VocabularyService.saveLocalVocab(userId, nextList);
           const op = {
@@ -358,6 +465,7 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
               k.targetLanguage === input.targetLanguage
             ),
         );
+        knownWordsRef.current = nextKnown;
         setKnownWords(nextKnown);
         void VocabularyService.saveLocalKnownWords(userId, nextKnown);
         const rmOp = {
@@ -371,6 +479,7 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
       }
 
       const nextList = [optimistic, ...vocabRef.current];
+      vocabRef.current = nextList;
       setVocab(nextList);
       await VocabularyService.saveLocalVocab(userId, nextList);
 
@@ -383,6 +492,7 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
           const reconciled = vocabRef.current.map((item) =>
             item.id === optimistic.id ? saved : item,
           );
+          vocabRef.current = reconciled;
           setVocab(reconciled);
           await VocabularyService.saveLocalVocab(userId, reconciled);
           return saved;
@@ -393,6 +503,7 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
           const rolledBack = vocabRef.current.filter(
             (item) => item.id !== optimistic.id,
           );
+          vocabRef.current = rolledBack;
           setVocab(rolledBack);
           await VocabularyService.saveLocalVocab(userId, rolledBack);
           throw err;
@@ -436,6 +547,7 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
         const nextList = vocabRef.current.map((item) =>
           item.id === existingVocab.id ? updatedItem : item,
         );
+        vocabRef.current = nextList;
         setVocab(nextList);
         await VocabularyService.saveLocalVocab(userId, nextList);
 
@@ -463,6 +575,7 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
               k.normalizedTerm === norm && k.targetLanguage === targetLanguage
             ),
         );
+        knownWordsRef.current = nextKnown;
         setKnownWords(nextKnown);
         await VocabularyService.saveLocalKnownWords(userId, nextKnown);
 
@@ -485,6 +598,7 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
         createdAt: new Date().toISOString(),
       };
       const nextKnown = [optimisticKnown, ...knownWordsRef.current];
+      knownWordsRef.current = nextKnown;
       setKnownWords(nextKnown);
       await VocabularyService.saveLocalKnownWords(userId, nextKnown);
 
@@ -504,6 +618,7 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
       if (!target) return;
 
       const nextList = vocabRef.current.filter((item) => item.id !== id);
+      vocabRef.current = nextList;
       setVocab(nextList);
       await VocabularyService.saveLocalVocab(userId, nextList);
 
@@ -546,6 +661,7 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
       const nextList = vocabRef.current.map((item) =>
         item.id === id ? updatedItem : item,
       );
+      vocabRef.current = nextList;
       setVocab(nextList);
       await VocabularyService.saveLocalVocab(userId, nextList);
 
@@ -602,6 +718,7 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
         (p) => p.songKey !== nextProgress.songKey,
       );
       const nextList = [nextProgress, ...filtered];
+      songProgressRef.current = nextList;
       setSongProgress(nextList);
       await VocabularyService.saveLocalSongProgress(uid, nextList);
 
@@ -699,7 +816,7 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
 
   const refresh = useCallback(async () => {
     if (!userId) return;
-    await syncWithServer(userId);
+    await syncWithServer(userId, { reason: "manual" });
   }, [userId, syncWithServer]);
 
   const dueCards = useMemo(() => sortDueCards(vocab), [vocab]);

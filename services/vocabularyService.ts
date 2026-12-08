@@ -18,6 +18,19 @@ import type {
 } from "../types/learning";
 
 export const FREE_VOCAB_LIMIT = 25;
+export const REMOTE_SYNC_PAGE_SIZE = 1000;
+export const MAX_REMOTE_SYNC_PAGES = 100;
+export const LOCAL_PERSIST_DEBOUNCE_MS = 250;
+export const FULL_SYNC_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+const USER_VOCAB_SELECT_COLUMNS =
+  "id,term,normalized_term,surface_form,reading,phonetic,ipa,part_of_speech,meaning,nuance,is_phrase,manually_known,target_language,song_title,song_artist,lyric_line,lyric_romanised,lyric_translation,srs_state,stability,difficulty,reps,lapses,due_at,last_reviewed_at,created_at,updated_at";
+const USER_KNOWN_WORDS_SELECT_COLUMNS =
+  "id,term,normalized_term,target_language,created_at";
+const USER_SONG_PROGRESS_SELECT_COLUMNS =
+  "id,song_key,track_title,artist_name,target_language,difficulty_label,cefr_level,key_word_terms,best_quiz_score,quiz_total,quiz_attempts,last_studied_at,created_at,updated_at";
+const USER_LEARNING_STATS_SELECT_COLUMNS =
+  "current_streak,longest_streak,last_study_date,total_reviews,today_reviews,today_date,updated_at";
 
 export class VocabLimitError extends Error {
   limit: number;
@@ -80,6 +93,288 @@ function statsCacheKey(userId: string): string {
 
 function queueCacheKey(userId: string): string {
   return `@polytune:vocab_sync_queue:${userId}`;
+}
+
+function syncMetaCacheKey(userId: string): string {
+  return `@polytune:learning_sync_meta:${userId}`;
+}
+
+export type LocalSaveOptions = {
+  immediate?: boolean;
+  debounceMs?: number;
+};
+
+export type LearningSyncMetadata = {
+  vocabUpdatedAt: string | null;
+  knownWordsCreatedAt: string | null;
+  songProgressUpdatedAt: string | null;
+  statsUpdatedAt: string | null;
+  lastFullSyncAt: number | null;
+};
+
+export type RemoteSyncMode = "full" | "delta";
+
+export type FetchRemoteStateOptions = {
+  mode?: RemoteSyncMode;
+  existingState?: LocalLearningState;
+  getCurrentState?: () => LocalLearningState;
+  pageSize?: number;
+};
+
+export type RemoteSyncResult = LocalLearningState & {
+  mode: RemoteSyncMode;
+  changed: {
+    vocab: boolean;
+    knownWords: boolean;
+    songProgress: boolean;
+    stats: boolean;
+  };
+};
+
+type PendingLocalWrite = {
+  userId: string;
+  timer: ReturnType<typeof setTimeout> | null;
+  serialize: () => string;
+  errorLabel: string;
+};
+
+const pendingLocalWrites = new Map<string, PendingLocalWrite>();
+const localWriteChains = new Map<string, Promise<void>>();
+const localWriteUsers = new Map<string, string>();
+const queueWriteChains = new Map<string, Promise<void>>();
+const inFlightQueueFlush = new Map<
+  string,
+  Promise<{ remaining: number; flushed: number }>
+>();
+
+function enqueueLocalWrite(
+  storageKey: string,
+  userId: string,
+  serialize: () => string,
+  errorLabel: string,
+): Promise<void> {
+  const prev = localWriteChains.get(storageKey) ?? Promise.resolve();
+  localWriteUsers.set(storageKey, userId);
+  const next = prev
+    .then(async () => {
+      try {
+        const payload = serialize();
+        await AsyncStorage.setItem(storageKey, payload);
+      } catch (e) {
+        console.warn(errorLabel, e);
+      }
+    })
+    .finally(() => {
+      if (localWriteChains.get(storageKey) === next) {
+        localWriteChains.delete(storageKey);
+        localWriteUsers.delete(storageKey);
+      }
+    });
+  localWriteChains.set(storageKey, next);
+  return next;
+}
+
+function persistLocalJson<T>(
+  storageKey: string,
+  userId: string,
+  getValue: () => T,
+  errorLabel: string,
+  options?: LocalSaveOptions,
+): Promise<void> {
+  const existing = pendingLocalWrites.get(storageKey);
+  if (existing?.timer) {
+    clearTimeout(existing.timer);
+  }
+
+  if (options?.immediate) {
+    pendingLocalWrites.delete(storageKey);
+    return enqueueLocalWrite(
+      storageKey,
+      userId,
+      () => JSON.stringify(getValue()),
+      errorLabel,
+    );
+  }
+
+  const debounceMs = Math.max(
+    0,
+    options?.debounceMs ?? LOCAL_PERSIST_DEBOUNCE_MS,
+  );
+  const serialize = () => JSON.stringify(getValue());
+  const timer = setTimeout(() => {
+    pendingLocalWrites.delete(storageKey);
+    void enqueueLocalWrite(storageKey, userId, serialize, errorLabel);
+  }, debounceMs);
+
+  pendingLocalWrites.set(storageKey, {
+    userId,
+    timer,
+    serialize,
+    errorLabel,
+  });
+  return Promise.resolve();
+}
+
+function withQueueLock<T>(userId: string, fn: () => Promise<T>): Promise<T> {
+  const prev = queueWriteChains.get(userId) ?? Promise.resolve();
+  const run = prev.then(fn, fn);
+  const tail = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  queueWriteChains.set(userId, tail);
+  void tail.finally(() => {
+    if (queueWriteChains.get(userId) === tail) {
+      queueWriteChains.delete(userId);
+    }
+  });
+  return run;
+}
+
+export function parseIsoTimestampParts(
+  value: string | null | undefined,
+): { epochMs: number; subMsMicros: number } | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const epochMs = Date.parse(trimmed);
+  if (!Number.isFinite(epochMs)) return null;
+  const fracMatch = trimmed.match(/\.(\d+)/);
+  const frac = fracMatch ? fracMatch[1]!.padEnd(6, "0") : "000000";
+  const subMsMicros = Number(frac.slice(3, 6)) || 0;
+  return { epochMs, subMsMicros };
+}
+
+export function pickLaterIsoTimestamp(
+  a: string | null | undefined,
+  b: string | null | undefined,
+): string | null {
+  const pa = parseIsoTimestampParts(a);
+  const pb = parseIsoTimestampParts(b);
+  if (!pa && !pb) return null;
+  if (!pa) return b!.trim();
+  if (!pb) return a!.trim();
+  if (pa.epochMs !== pb.epochMs) {
+    return pa.epochMs > pb.epochMs ? a!.trim() : b!.trim();
+  }
+  return pa.subMsMicros >= pb.subMsMicros ? a!.trim() : b!.trim();
+}
+
+function computeMaxIsoTimestamp(
+  values: Array<string | null | undefined>,
+  initial: string | null = null,
+): string | null {
+  let max = initial;
+  for (const val of values) {
+    max = pickLaterIsoTimestamp(max, val);
+  }
+  return max;
+}
+
+function compareIsoDesc(a: string, b: string): number {
+  const pa = parseIsoTimestampParts(a);
+  const pb = parseIsoTimestampParts(b);
+  if (pa && pb) {
+    if (pa.epochMs !== pb.epochMs) return pb.epochMs - pa.epochMs;
+    if (pa.subMsMicros !== pb.subMsMicros) return pb.subMsMicros - pa.subMsMicros;
+    return 0;
+  }
+  if (pb) return 1;
+  if (pa) return -1;
+  return b.localeCompare(a);
+}
+
+export function mergeVocabItems(
+  existing: VocabItem[],
+  incoming: VocabItem[],
+): VocabItem[] {
+  const byKey = new Map<string, VocabItem>();
+  for (const item of existing) {
+    byKey.set(`${item.normalizedTerm}::${item.targetLanguage}`, item);
+  }
+  for (const item of incoming) {
+    byKey.set(`${item.normalizedTerm}::${item.targetLanguage}`, item);
+  }
+  return Array.from(byKey.values()).sort((a, b) => {
+    const cmp = compareIsoDesc(a.createdAt, b.createdAt);
+    return cmp !== 0 ? cmp : b.id.localeCompare(a.id);
+  });
+}
+
+export function mergeKnownWords(
+  existing: KnownWord[],
+  incoming: KnownWord[],
+): KnownWord[] {
+  const byKey = new Map<string, KnownWord>();
+  for (const item of existing) {
+    byKey.set(`${item.normalizedTerm}::${item.targetLanguage}`, item);
+  }
+  for (const item of incoming) {
+    byKey.set(`${item.normalizedTerm}::${item.targetLanguage}`, item);
+  }
+  return Array.from(byKey.values()).sort((a, b) => {
+    const cmp = compareIsoDesc(a.createdAt, b.createdAt);
+    return cmp !== 0 ? cmp : b.id.localeCompare(a.id);
+  });
+}
+
+export function mergeSongProgress(
+  existing: UserSongProgress[],
+  incoming: UserSongProgress[],
+): UserSongProgress[] {
+  const byKey = new Map<string, UserSongProgress>();
+  for (const item of existing) {
+    byKey.set(item.songKey, item);
+  }
+  for (const item of incoming) {
+    byKey.set(item.songKey, item);
+  }
+  return Array.from(byKey.values()).sort((a, b) => {
+    const cmp = compareIsoDesc(a.lastStudiedAt, b.lastStudiedAt);
+    return cmp !== 0 ? cmp : b.id.localeCompare(a.id);
+  });
+}
+
+async function fetchAllPages<T>(
+  fetchPage: (
+    from: number,
+    to: number,
+  ) => PromiseLike<{ data: T[] | null; error: unknown }>,
+  pageSize = REMOTE_SYNC_PAGE_SIZE,
+): Promise<{ data: T[]; error: unknown | null }> {
+  const all: T[] = [];
+  const safePageSize = Math.max(1, Math.floor(pageSize));
+  for (let page = 0; page < MAX_REMOTE_SYNC_PAGES; page++) {
+    const from = page * safePageSize;
+    const to = from + safePageSize - 1;
+    const { data, error } = await fetchPage(from, to);
+    if (error) {
+      return { data: [], error };
+    }
+    const batch = data ?? [];
+    all.push(...batch);
+    if (batch.length < safePageSize) {
+      return { data: all, error: null };
+    }
+  }
+  console.warn(
+    `[VOCAB] Reached max remote sync page cap (${MAX_REMOTE_SYNC_PAGES} pages of ${safePageSize} rows).`,
+  );
+  return { data: all, error: null };
+}
+
+function syncMetaEqual(
+  a: LearningSyncMetadata | null,
+  b: LearningSyncMetadata,
+): boolean {
+  if (!a) return false;
+  return (
+    a.vocabUpdatedAt === b.vocabUpdatedAt &&
+    a.knownWordsCreatedAt === b.knownWordsCreatedAt &&
+    a.songProgressUpdatedAt === b.songProgressUpdatedAt &&
+    a.statsUpdatedAt === b.statsUpdatedAt &&
+    a.lastFullSyncAt === b.lastFullSyncAt
+  );
 }
 
 function sanitizeSrsState(value: unknown): SrsState {
@@ -290,7 +585,81 @@ export type LocalLearningState = {
 };
 
 export const VocabularyService = {
+  async flushLocalWrites(userId?: string): Promise<void> {
+    const toFlush: Array<[string, PendingLocalWrite]> = [];
+    for (const [key, entry] of pendingLocalWrites.entries()) {
+      if (!userId || entry.userId === userId) {
+        toFlush.push([key, entry]);
+      }
+    }
+    for (const [key, entry] of toFlush) {
+      if (entry.timer) {
+        clearTimeout(entry.timer);
+      }
+      pendingLocalWrites.delete(key);
+      void enqueueLocalWrite(key, entry.userId, entry.serialize, entry.errorLabel);
+    }
+
+    const inFlight: Promise<void>[] = [];
+    for (const [key, promise] of localWriteChains.entries()) {
+      if (!userId || localWriteUsers.get(key) === userId) {
+        inFlight.push(promise);
+      }
+    }
+    if (inFlight.length > 0) {
+      await Promise.all(inFlight);
+    }
+  },
+
+  async loadSyncMetadata(userId: string): Promise<LearningSyncMetadata | null> {
+    try {
+      const pending = localWriteChains.get(syncMetaCacheKey(userId));
+      if (pending) {
+        await pending;
+      }
+      const raw = await AsyncStorage.getItem(syncMetaCacheKey(userId));
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as Partial<LearningSyncMetadata> | null;
+      if (!parsed || typeof parsed !== "object") return null;
+      return {
+        vocabUpdatedAt:
+          typeof parsed.vocabUpdatedAt === "string" ? parsed.vocabUpdatedAt : null,
+        knownWordsCreatedAt:
+          typeof parsed.knownWordsCreatedAt === "string"
+            ? parsed.knownWordsCreatedAt
+            : null,
+        songProgressUpdatedAt:
+          typeof parsed.songProgressUpdatedAt === "string"
+            ? parsed.songProgressUpdatedAt
+            : null,
+        statsUpdatedAt:
+          typeof parsed.statsUpdatedAt === "string" ? parsed.statsUpdatedAt : null,
+        lastFullSyncAt:
+          typeof parsed.lastFullSyncAt === "number" &&
+          Number.isFinite(parsed.lastFullSyncAt)
+            ? parsed.lastFullSyncAt
+            : null,
+      };
+    } catch (e) {
+      console.warn("[VOCAB] Failed to read sync metadata:", e);
+      return null;
+    }
+  },
+
+  async saveSyncMetadata(
+    userId: string,
+    meta: LearningSyncMetadata,
+  ): Promise<void> {
+    await enqueueLocalWrite(
+      syncMetaCacheKey(userId),
+      userId,
+      () => JSON.stringify(meta),
+      "[VOCAB] Failed to persist sync metadata:",
+    );
+  },
+
   async loadLocalState(userId: string): Promise<LocalLearningState> {
+    await this.flushLocalWrites(userId);
     try {
       const [rawVocab, rawKnown, rawProgress, rawStats] = await Promise.all([
         AsyncStorage.getItem(vocabCacheKey(userId)),
@@ -330,59 +699,73 @@ export const VocabularyService = {
     }
   },
 
-  async saveLocalVocab(userId: string, vocab: VocabItem[]): Promise<void> {
-    try {
-      await AsyncStorage.setItem(vocabCacheKey(userId), JSON.stringify(vocab));
-    } catch (e) {
-      console.warn("[VOCAB] Failed to persist local vocab cache:", e);
-    }
+  saveLocalVocab(
+    userId: string,
+    vocab: VocabItem[],
+    options?: LocalSaveOptions,
+  ): Promise<void> {
+    return persistLocalJson(
+      vocabCacheKey(userId),
+      userId,
+      () => vocab,
+      "[VOCAB] Failed to persist local vocab cache:",
+      options,
+    );
   },
 
-  async saveLocalKnownWords(
+  saveLocalKnownWords(
     userId: string,
     knownWords: KnownWord[],
+    options?: LocalSaveOptions,
   ): Promise<void> {
-    try {
-      await AsyncStorage.setItem(
-        knownWordsCacheKey(userId),
-        JSON.stringify(knownWords),
-      );
-    } catch (e) {
-      console.warn("[VOCAB] Failed to persist local known words cache:", e);
-    }
+    return persistLocalJson(
+      knownWordsCacheKey(userId),
+      userId,
+      () => knownWords,
+      "[VOCAB] Failed to persist local known words cache:",
+      options,
+    );
   },
 
-  async saveLocalSongProgress(
+  saveLocalSongProgress(
     userId: string,
     songProgress: UserSongProgress[],
+    options?: LocalSaveOptions,
   ): Promise<void> {
-    try {
-      await AsyncStorage.setItem(
-        songProgressCacheKey(userId),
-        JSON.stringify(songProgress),
-      );
-    } catch (e) {
-      console.warn("[VOCAB] Failed to persist local song progress cache:", e);
-    }
+    return persistLocalJson(
+      songProgressCacheKey(userId),
+      userId,
+      () => songProgress,
+      "[VOCAB] Failed to persist local song progress cache:",
+      options,
+    );
   },
 
-  async saveLocalStats(userId: string, stats: LearningStats): Promise<void> {
-    try {
-      await AsyncStorage.setItem(statsCacheKey(userId), JSON.stringify(stats));
-    } catch (e) {
-      console.warn("[VOCAB] Failed to persist local stats cache:", e);
-    }
+  saveLocalStats(
+    userId: string,
+    stats: LearningStats,
+    options?: LocalSaveOptions,
+  ): Promise<void> {
+    return persistLocalJson(
+      statsCacheKey(userId),
+      userId,
+      () => stats,
+      "[VOCAB] Failed to persist local stats cache:",
+      options,
+    );
   },
 
   async enqueueSyncOp(userId: string, op: VocabSyncOp): Promise<void> {
-    try {
-      const raw = await AsyncStorage.getItem(queueCacheKey(userId));
-      const queue: VocabSyncOp[] = raw ? JSON.parse(raw) : [];
-      queue.push(op);
-      await AsyncStorage.setItem(queueCacheKey(userId), JSON.stringify(queue));
-    } catch (e) {
-      console.warn("[VOCAB] Failed to enqueue offline sync op:", e);
-    }
+    await withQueueLock(userId, async () => {
+      try {
+        const raw = await AsyncStorage.getItem(queueCacheKey(userId));
+        const queue: VocabSyncOp[] = raw ? JSON.parse(raw) : [];
+        queue.push(op);
+        await AsyncStorage.setItem(queueCacheKey(userId), JSON.stringify(queue));
+      } catch (e) {
+        console.warn("[VOCAB] Failed to enqueue offline sync op:", e);
+      }
+    });
   },
 
   async executeSyncOp(
@@ -395,7 +778,7 @@ export const VocabularyService = {
         .upsert([vocabItemToDbRow(userId, op.item)], {
           onConflict: "user_id,normalized_term,target_language",
         })
-        .select("*")
+        .select(USER_VOCAB_SELECT_COLUMNS)
         .single();
       if (error) {
         if (isVocabLimitDbError(error)) {
@@ -511,97 +894,329 @@ export const VocabularyService = {
     return null;
   },
 
-  async flushSyncQueue(userId: string): Promise<{ remaining: number }> {
-    let queue: VocabSyncOp[] = [];
-    try {
-      const raw = await AsyncStorage.getItem(queueCacheKey(userId));
-      queue = raw ? JSON.parse(raw) : [];
-    } catch {
-      return { remaining: 0 };
+  flushSyncQueue(
+    userId: string,
+  ): Promise<{ remaining: number; flushed: number }> {
+    const existing = inFlightQueueFlush.get(userId);
+    if (existing) {
+      return existing;
     }
-    if (queue.length === 0) return { remaining: 0 };
 
-    const remaining: VocabSyncOp[] = [];
-    for (let i = 0; i < queue.length; i++) {
-      const op = queue[i]!;
-      try {
-        await this.executeSyncOp(userId, op);
-      } catch (err) {
-        if (err instanceof VocabLimitError) {
-          continue;
+    const run = (async () => {
+      const queue = await withQueueLock(userId, async () => {
+        try {
+          const raw = await AsyncStorage.getItem(queueCacheKey(userId));
+          const parsed = raw ? JSON.parse(raw) : [];
+          return Array.isArray(parsed) ? (parsed as VocabSyncOp[]) : [];
+        } catch {
+          return [] as VocabSyncOp[];
         }
-        if (isLikelyNetworkError(err)) {
-          remaining.push(...queue.slice(i));
-          break;
+      });
+
+      if (queue.length === 0) {
+        return { remaining: 0, flushed: 0 };
+      }
+
+      const remainingFromBatch: VocabSyncOp[] = [];
+      let flushed = 0;
+      for (let i = 0; i < queue.length; i++) {
+        const op = queue[i]!;
+        try {
+          await this.executeSyncOp(userId, op);
+          flushed += 1;
+        } catch (err) {
+          if (err instanceof VocabLimitError) {
+            continue;
+          }
+          if (isLikelyNetworkError(err)) {
+            remainingFromBatch.push(...queue.slice(i));
+            break;
+          }
+          console.warn("[VOCAB] Dropping failed sync op:", err);
         }
-        console.warn("[VOCAB] Dropping failed sync op:", err);
       }
-    }
 
-    try {
-      if (remaining.length === 0) {
-        await AsyncStorage.removeItem(queueCacheKey(userId));
-      } else {
-        await AsyncStorage.setItem(
-          queueCacheKey(userId),
-          JSON.stringify(remaining),
-        );
+      const finalRemaining = await withQueueLock(userId, async () => {
+        try {
+          const latestRaw = await AsyncStorage.getItem(queueCacheKey(userId));
+          const latestParsed = latestRaw ? JSON.parse(latestRaw) : [];
+          const latestQueue = Array.isArray(latestParsed)
+            ? (latestParsed as VocabSyncOp[])
+            : [];
+          const appendedDuringFlush = latestQueue.slice(queue.length);
+          const nextQueue = [...remainingFromBatch, ...appendedDuringFlush];
+
+          if (nextQueue.length === 0) {
+            await AsyncStorage.removeItem(queueCacheKey(userId));
+          } else {
+            await AsyncStorage.setItem(
+              queueCacheKey(userId),
+              JSON.stringify(nextQueue),
+            );
+          }
+          return nextQueue.length;
+        } catch (e) {
+          console.warn("[VOCAB] Failed to update sync queue:", e);
+          return remainingFromBatch.length;
+        }
+      });
+
+      return { remaining: finalRemaining, flushed };
+    })();
+
+    inFlightQueueFlush.set(userId, run);
+    return run.finally(() => {
+      if (inFlightQueueFlush.get(userId) === run) {
+        inFlightQueueFlush.delete(userId);
       }
-    } catch (e) {
-      console.warn("[VOCAB] Failed to update sync queue:", e);
-    }
-
-    return { remaining: remaining.length };
+    });
   },
 
-  async fetchRemoteState(userId: string): Promise<LocalLearningState> {
+  async fetchRemoteState(
+    userId: string,
+    options?: FetchRemoteStateOptions,
+  ): Promise<RemoteSyncResult> {
+    const requestedMode: RemoteSyncMode = options?.mode ?? "full";
+    const pageSize = options?.pageSize ?? REMOTE_SYNC_PAGE_SIZE;
+    const prevMeta = await this.loadSyncMetadata(userId);
+
+    const canDelta =
+      requestedMode === "delta" &&
+      prevMeta?.lastFullSyncAt != null &&
+      Date.now() - prevMeta.lastFullSyncAt < FULL_SYNC_MAX_AGE_MS;
+    const effectiveMode: RemoteSyncMode = canDelta ? "delta" : "full";
+
     const [vocabRes, knownRes, progressRes, statsRes] = await Promise.all([
-      supabase
-        .from("user_vocabulary")
-        .select("*")
-        .eq("user_id", userId)
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("user_known_words")
-        .select("*")
-        .eq("user_id", userId)
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("user_song_progress")
-        .select("*")
-        .eq("user_id", userId)
-        .order("last_studied_at", { ascending: false }),
-      supabase
-        .from("user_learning_stats")
-        .select("*")
-        .eq("user_id", userId)
-        .maybeSingle(),
+      fetchAllPages<Record<string, any>>((from, to) => {
+        const baseQuery = supabase
+          .from("user_vocabulary")
+          .select(USER_VOCAB_SELECT_COLUMNS)
+          .eq("user_id", userId);
+        if (effectiveMode === "delta" && prevMeta?.vocabUpdatedAt) {
+          return baseQuery
+            .gt("updated_at", prevMeta.vocabUpdatedAt)
+            .order("updated_at", { ascending: true })
+            .order("id", { ascending: true })
+            .range(from, to);
+        }
+        return baseQuery
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false })
+          .range(from, to);
+      }, pageSize),
+      fetchAllPages<Record<string, any>>((from, to) => {
+        const baseQuery = supabase
+          .from("user_known_words")
+          .select(USER_KNOWN_WORDS_SELECT_COLUMNS)
+          .eq("user_id", userId);
+        if (effectiveMode === "delta" && prevMeta?.knownWordsCreatedAt) {
+          return baseQuery
+            .gt("created_at", prevMeta.knownWordsCreatedAt)
+            .order("created_at", { ascending: true })
+            .order("id", { ascending: true })
+            .range(from, to);
+        }
+        return baseQuery
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false })
+          .range(from, to);
+      }, pageSize),
+      fetchAllPages<Record<string, any>>((from, to) => {
+        const baseQuery = supabase
+          .from("user_song_progress")
+          .select(USER_SONG_PROGRESS_SELECT_COLUMNS)
+          .eq("user_id", userId);
+        if (effectiveMode === "delta" && prevMeta?.songProgressUpdatedAt) {
+          return baseQuery
+            .gt("updated_at", prevMeta.songProgressUpdatedAt)
+            .order("updated_at", { ascending: true })
+            .order("id", { ascending: true })
+            .range(from, to);
+        }
+        return baseQuery
+          .order("last_studied_at", { ascending: false })
+          .order("id", { ascending: false })
+          .range(from, to);
+      }, pageSize),
+      (() => {
+        const baseQuery = supabase
+          .from("user_learning_stats")
+          .select(USER_LEARNING_STATS_SELECT_COLUMNS)
+          .eq("user_id", userId);
+        if (effectiveMode === "delta" && prevMeta?.statsUpdatedAt) {
+          return baseQuery
+            .gt("updated_at", prevMeta.statsUpdatedAt)
+            .maybeSingle();
+        }
+        return baseQuery.maybeSingle();
+      })(),
     ]);
 
     if (vocabRes.error) throw vocabRes.error;
     if (statsRes.error) throw statsRes.error;
 
-    const vocab = (vocabRes.data ?? []).map((row) => rowToVocabItem(row));
-    // Tolerate Phase 2A tables not yet pushed during rolling deploys.
-    const knownWords = knownRes.error
-      ? []
-      : (knownRes.data ?? []).map((row) => rowToKnownWord(row));
-    const songProgress = progressRes.error
-      ? []
-      : (progressRes.data ?? []).map((row) => rowToSongProgress(row));
-    const stats = statsRes.data
-      ? rowToLearningStats(statsRes.data)
-      : createEmptyLearningStats();
+    const needsBaseState =
+      effectiveMode === "delta" ||
+      Boolean(knownRes.error) ||
+      Boolean(progressRes.error);
 
-    await Promise.all([
-      this.saveLocalVocab(userId, vocab),
-      ...(knownRes.error ? [] : [this.saveLocalKnownWords(userId, knownWords)]),
-      ...(progressRes.error
-        ? []
-        : [this.saveLocalSongProgress(userId, songProgress)]),
-      this.saveLocalStats(userId, stats),
-    ]);
+    const baseState: LocalLearningState = needsBaseState
+      ? (options?.getCurrentState?.() ??
+        options?.existingState ??
+        (await this.loadLocalState(userId)))
+      : {
+          vocab: [],
+          knownWords: [],
+          songProgress: [],
+          stats: createEmptyLearningStats(),
+        };
 
-    return { vocab, knownWords, songProgress, stats };
+    const fetchedVocab = vocabRes.data.map((row) => rowToVocabItem(row));
+    const fetchedKnown = knownRes.error
+      ? []
+      : knownRes.data.map((row) => rowToKnownWord(row));
+    const fetchedProgress = progressRes.error
+      ? []
+      : progressRes.data.map((row) => rowToSongProgress(row));
+    const fetchedStats = statsRes.data
+      ? rowToLearningStats(statsRes.data as Record<string, any>)
+      : null;
+
+    let vocab: VocabItem[];
+    let knownWords: KnownWord[];
+    let songProgress: UserSongProgress[];
+    let stats: LearningStats;
+
+    const changed = {
+      vocab: false,
+      knownWords: false,
+      songProgress: false,
+      stats: false,
+    };
+
+    if (effectiveMode === "full") {
+      vocab = fetchedVocab;
+      changed.vocab = true;
+
+      if (knownRes.error) {
+        knownWords = baseState.knownWords;
+      } else {
+        knownWords = fetchedKnown;
+        changed.knownWords = true;
+      }
+
+      if (progressRes.error) {
+        songProgress = baseState.songProgress;
+      } else {
+        songProgress = fetchedProgress;
+        changed.songProgress = true;
+      }
+
+      stats = fetchedStats ?? createEmptyLearningStats();
+      changed.stats = true;
+    } else {
+      if (fetchedVocab.length > 0) {
+        vocab = mergeVocabItems(baseState.vocab, fetchedVocab);
+        changed.vocab = true;
+      } else {
+        vocab = baseState.vocab;
+      }
+
+      if (!knownRes.error && fetchedKnown.length > 0) {
+        knownWords = mergeKnownWords(baseState.knownWords, fetchedKnown);
+        changed.knownWords = true;
+      } else {
+        knownWords = baseState.knownWords;
+      }
+
+      if (!progressRes.error && fetchedProgress.length > 0) {
+        songProgress = mergeSongProgress(baseState.songProgress, fetchedProgress);
+        changed.songProgress = true;
+      } else {
+        songProgress = baseState.songProgress;
+      }
+
+      if (fetchedStats) {
+        stats = fetchedStats;
+        changed.stats = true;
+      } else {
+        stats = baseState.stats;
+      }
+    }
+
+    const nextMeta: LearningSyncMetadata = {
+      vocabUpdatedAt: computeMaxIsoTimestamp(
+        fetchedVocab.map((v) => v.updatedAt),
+        effectiveMode === "delta" ? (prevMeta?.vocabUpdatedAt ?? null) : null,
+      ),
+      knownWordsCreatedAt: knownRes.error
+        ? (prevMeta?.knownWordsCreatedAt ?? null)
+        : computeMaxIsoTimestamp(
+            fetchedKnown.map((k) => k.createdAt),
+            effectiveMode === "delta"
+              ? (prevMeta?.knownWordsCreatedAt ?? null)
+              : null,
+          ),
+      songProgressUpdatedAt: progressRes.error
+        ? (prevMeta?.songProgressUpdatedAt ?? null)
+        : computeMaxIsoTimestamp(
+            fetchedProgress.map((p) => p.updatedAt),
+            effectiveMode === "delta"
+              ? (prevMeta?.songProgressUpdatedAt ?? null)
+              : null,
+          ),
+      statsUpdatedAt: statsRes.data
+        ? pickLaterIsoTimestamp(
+            effectiveMode === "delta"
+              ? (prevMeta?.statsUpdatedAt ?? null)
+              : null,
+            String((statsRes.data as Record<string, any>).updated_at ?? ""),
+          )
+        : effectiveMode === "delta"
+          ? (prevMeta?.statsUpdatedAt ?? null)
+          : null,
+      lastFullSyncAt:
+        effectiveMode === "full" && !knownRes.error && !progressRes.error
+          ? Date.now()
+          : (prevMeta?.lastFullSyncAt ?? null),
+    };
+
+    const persistPromises: Promise<void>[] = [];
+    if (changed.vocab) {
+      persistPromises.push(
+        this.saveLocalVocab(userId, vocab, { immediate: true }),
+      );
+    }
+    if (changed.knownWords) {
+      persistPromises.push(
+        this.saveLocalKnownWords(userId, knownWords, { immediate: true }),
+      );
+    }
+    if (changed.songProgress) {
+      persistPromises.push(
+        this.saveLocalSongProgress(userId, songProgress, { immediate: true }),
+      );
+    }
+    if (changed.stats) {
+      persistPromises.push(
+        this.saveLocalStats(userId, stats, { immediate: true }),
+      );
+    }
+    if (effectiveMode === "full" || !syncMetaEqual(prevMeta, nextMeta)) {
+      persistPromises.push(this.saveSyncMetadata(userId, nextMeta));
+    }
+
+    if (persistPromises.length > 0) {
+      await Promise.all(persistPromises);
+    }
+
+    return {
+      vocab,
+      knownWords,
+      songProgress,
+      stats,
+      mode: effectiveMode,
+      changed,
+    };
   },
 };

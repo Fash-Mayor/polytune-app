@@ -5,6 +5,7 @@ import {
 } from "expo-audio";
 import { File } from "expo-file-system";
 import { supabase } from "../utils/supabase";
+import { fetchWithTimeout } from "../utils/fetchWithTimeout";
 import {
   DEFAULT_TARGET_LANGUAGE,
   type TargetLanguageCode,
@@ -22,6 +23,10 @@ const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? "";
 export const MAX_RECORDING_MS = 12_000;
 export const MIN_RECORDING_MS = 600;
 export const MAX_AUDIO_BASE64_CHARS = 260_000;
+
+const PRONUNCIATION_FETCH_TIMEOUT_MS = 32_000;
+const PRONUNCIATION_TIMEOUT_MESSAGE =
+  "Pronunciation check timed out. Please check your connection and try again.";
 
 /**
  * Compact mono voice AAC preset (~4 KB/sec -> ~48 KB for max 12s clip).
@@ -124,23 +129,28 @@ export const PronunciationService = {
       throw new Error("Please sign in to use AI Pronunciation Check.");
     }
 
-    const response = await fetch(SCORE_PRONUNCIATION_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        apikey: SUPABASE_ANON_KEY,
-        Authorization: `Bearer ${accessToken}`,
+    const response = await fetchWithTimeout(
+      SCORE_PRONUNCIATION_URL,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({
+          expectedText: input.expectedText,
+          romanisedText: input.romanisedText ?? "",
+          sourceLanguage: input.sourceLanguage ?? "",
+          targetLanguage: input.targetLanguage ?? DEFAULT_TARGET_LANGUAGE,
+          audioBase64: input.audioBase64,
+          mimeType: input.mimeType ?? "audio/mp4",
+          durationMs: input.durationMs ?? 0,
+        }),
+        timeoutMessage: PRONUNCIATION_TIMEOUT_MESSAGE,
       },
-      body: JSON.stringify({
-        expectedText: input.expectedText,
-        romanisedText: input.romanisedText ?? "",
-        sourceLanguage: input.sourceLanguage ?? "",
-        targetLanguage: input.targetLanguage ?? DEFAULT_TARGET_LANGUAGE,
-        audioBase64: input.audioBase64,
-        mimeType: input.mimeType ?? "audio/mp4",
-        durationMs: input.durationMs ?? 0,
-      }),
-    });
+      PRONUNCIATION_FETCH_TIMEOUT_MS,
+    );
 
     let data: any = null;
     try {

@@ -1,12 +1,12 @@
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import "../global.css";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
 import { useFonts } from "expo-font";
-import { PostHogProvider } from "posthog-react-native";
+import { PostHogProvider, usePostHog } from "posthog-react-native";
 import { ThemeProvider } from "../providers/ThemeProvider";
 import { PreferencesProvider } from "../providers/PreferencesProvider";
 import { AuthProvider } from "../providers/AuthProvider";
@@ -14,6 +14,11 @@ import { PurchasesProvider } from "../providers/PurchasesProvider";
 import { LearningProvider } from "../providers/LearningProvider";
 import { useAuth } from "../hooks/useAuth";
 import { SignInScreen } from "../components/SignInScreen";
+import { AppErrorBoundary } from "../components/AppErrorBoundary";
+import {
+  installGlobalErrorHandlers,
+  registerErrorReporter,
+} from "../utils/observability";
 
 SplashScreen.preventAutoHideAsync(); // Prevent the splash screen from auto-hiding
 
@@ -47,7 +52,36 @@ function Gate() {
   );
 }
 
+function ObservabilityBridge() {
+  const posthog = usePostHog();
+
+  useEffect(() => {
+    const unregisterReporter = registerErrorReporter((payload) => {
+      posthog?.capture("App_Error_Captured", {
+        error_name: payload.name,
+        error_message: payload.message,
+        ...(payload.stack ? { stack: payload.stack } : {}),
+        ...(typeof payload.isFatal === "boolean"
+          ? { is_fatal: payload.isFatal }
+          : {}),
+        platform: Platform.OS,
+        ...payload.context,
+      });
+    });
+
+    const uninstallHandlers = installGlobalErrorHandlers();
+    return () => {
+      uninstallHandlers();
+      unregisterReporter();
+    };
+  }, [posthog]);
+
+  return null;
+}
+
 export default function RootLayout() {
+  const posthogKey = (process.env.EXPO_PUBLIC_POSTHOG_KEY ?? "").trim();
+
   const [fontsLoaded] = useFonts({
     Outfit_400Regular: require("../assets/fonts/Outfit-Regular.ttf"),
     Outfit_500Medium: require("../assets/fonts/Outfit-Medium.ttf"),
@@ -63,13 +97,14 @@ export default function RootLayout() {
 
   return (
     <PostHogProvider
-      apiKey={process.env.EXPO_PUBLIC_POSTHOG_KEY!}
+      apiKey={posthogKey || "phc_disabled"}
       options={{
         host: process.env.EXPO_PUBLIC_POSTHOG_HOST,
-        disabled: false,
+        disabled: !posthogKey,
         captureAppLifecycleEvents: true,
       }}
     >
+      <ObservabilityBridge />
       <AuthProvider>
         <PurchasesProvider>
           <ThemeProvider>
@@ -77,7 +112,9 @@ export default function RootLayout() {
               <LearningProvider>
                 <SafeAreaProvider>
                   <StatusBar style="light" />
-                  <Gate />
+                  <AppErrorBoundary>
+                    <Gate />
+                  </AppErrorBoundary>
                 </SafeAreaProvider>
               </LearningProvider>
             </PreferencesProvider>

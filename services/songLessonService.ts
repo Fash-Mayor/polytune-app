@@ -1,5 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { supabase } from "../utils/supabase";
+import { fetchWithTimeout } from "../utils/fetchWithTimeout";
+import { LruCache } from "../utils/lruCache";
 import {
   DEFAULT_TARGET_LANGUAGE,
   type TargetLanguageCode,
@@ -13,6 +15,9 @@ const SUPABASE_FUNCTION_URL =
 const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? "";
 
 const MAX_CACHED_LESSONS_PER_USER = 40;
+const SONG_LESSON_FETCH_TIMEOUT_MS = 30_000;
+const SONG_LESSON_TIMEOUT_MESSAGE =
+  "Song Lesson timed out. Please check your connection and try again.";
 
 function resolveSongLessonUrl(): string {
   if (SUPABASE_FUNCTION_URL.includes("/fetch-lyrics")) {
@@ -63,14 +68,18 @@ type StoredLessonCacheEntry = {
   savedAt: number;
 };
 
-const memoryCache = new Map<string, SongLesson>();
+const memoryCache = new LruCache<string, SongLesson>(MAX_CACHED_LESSONS_PER_USER);
+const inFlightRequests = new Map<string, Promise<FetchSongLessonResult>>();
+let cacheGeneration = 0;
 
 function lessonCacheStorageKey(userId: string): string {
   return `@polytune:song_lessons_cache:${userId}`;
 }
 
 export function clearSongLessonMemoryCache(): void {
+  cacheGeneration += 1;
   memoryCache.clear();
+  inFlightRequests.clear();
 }
 
 async function readUserLessonMap(
@@ -144,106 +153,151 @@ export const SongLessonService = {
       targetLanguage,
     );
 
-    // 1. Instant local hit (0 ms, works offline for revisited Learn -> Songs entries)
-    const localHit = await this.getCachedLesson(input.userId, songKey);
-    if (localHit) {
-      return { songKey, lesson: localHit, cached: true };
+    const memKey = `${input.userId ?? "anon"}::${songKey}`;
+    const memHit = memoryCache.get(memKey);
+    if (memHit) {
+      return { songKey, lesson: memHit, cached: true };
     }
 
-    // 2. Authenticate and call song-lesson Edge Function
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-
-    const accessToken = session?.access_token;
-    if (!accessToken) {
-      throw new Error("Please sign in to open Song Lessons.");
+    const hasLyrics = (input.lyricsLines?.length ?? 0) > 0;
+    const inflightKey = `${memKey}::${hasLyrics ? "1" : "0"}`;
+    const existing = inFlightRequests.get(inflightKey);
+    if (existing) {
+      return existing;
     }
 
-    const payloadBody = JSON.stringify({
-      trackTitle: input.trackTitle,
-      artistName: input.artistName,
-      targetLanguage,
-      lyricsLines: input.lyricsLines ?? [],
-    });
-
-    let data: any = null;
-    let lastStatus = 0;
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const response = await fetch(SONG_LESSON_URL, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          apikey: SUPABASE_ANON_KEY,
-          Authorization: `Bearer ${accessToken}`,
-        },
-        body: payloadBody,
-      });
-      lastStatus = response.status;
-
+    const generation = cacheGeneration;
+    let settled = false;
+    let requestPromise: Promise<FetchSongLessonResult> | null = null;
+    requestPromise = (async (): Promise<FetchSongLessonResult> => {
       try {
-        data = await response.json();
-      } catch {
-        throw new Error(`Song Lesson failed (HTTP ${response.status}).`);
-      }
-
-      if (
-        attempt === 0 &&
-        response.status === 503 &&
-        data?.code === "generation_in_progress"
-      ) {
-        const waitMs = Math.min(
-          5_000,
-          Math.max(1_000, (Number(data?.retryAfterSec) || 3) * 1000),
+        // 1. Instant local hit (0 ms, works offline for revisited Learn -> Songs entries)
+        const localHit = await SongLessonService.getCachedLesson(
+          input.userId,
+          songKey,
         );
-        await new Promise((resolve) => setTimeout(resolve, waitMs));
-        continue;
-      }
+        if (localHit) {
+          return { songKey, lesson: localHit, cached: true };
+        }
 
-      if (
-        response.status === 402 ||
-        data?.code === "song_lesson_quota_exceeded"
-      ) {
-        throw new SongLessonQuotaError(
-          data?.error ||
-            "You've used today's free Song Lesson & Quiz. Upgrade to Pro for unlimited Song Lessons.",
-          data?.quota,
-        );
-      }
+        // 2. Authenticate and call song-lesson Edge Function
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
 
-      if (response.status === 422 || data?.code === "lyrics_required") {
-        throw new SongLessonLyricsRequiredError(data?.error);
-      }
+        const accessToken = session?.access_token;
+        if (!accessToken) {
+          throw new Error("Please sign in to open Song Lessons.");
+        }
 
-      if (!response.ok || data?.error || !data?.lesson) {
-        throw new Error(
-          data?.error || `Song Lesson failed (HTTP ${response.status}).`,
-        );
+        const payloadBody = JSON.stringify({
+          trackTitle: input.trackTitle,
+          artistName: input.artistName,
+          targetLanguage,
+          lyricsLines: input.lyricsLines ?? [],
+        });
+
+        let data: any = null;
+        let lastStatus = 0;
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const response = await fetchWithTimeout(
+            SONG_LESSON_URL,
+            {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                apikey: SUPABASE_ANON_KEY,
+                Authorization: `Bearer ${accessToken}`,
+              },
+              body: payloadBody,
+              timeoutMessage: SONG_LESSON_TIMEOUT_MESSAGE,
+            },
+            SONG_LESSON_FETCH_TIMEOUT_MS,
+          );
+          lastStatus = response.status;
+
+          try {
+            data = await response.json();
+          } catch {
+            throw new Error(`Song Lesson failed (HTTP ${response.status}).`);
+          }
+
+          if (
+            attempt === 0 &&
+            response.status === 503 &&
+            data?.code === "generation_in_progress"
+          ) {
+            const waitMs = Math.min(
+              5_000,
+              Math.max(1_000, (Number(data?.retryAfterSec) || 3) * 1000),
+            );
+            await new Promise((resolve) => setTimeout(resolve, waitMs));
+            continue;
+          }
+
+          if (
+            response.status === 402 ||
+            data?.code === "song_lesson_quota_exceeded"
+          ) {
+            throw new SongLessonQuotaError(
+              data?.error ||
+                "You've used today's free Song Lesson & Quiz. Upgrade to Pro for unlimited Song Lessons.",
+              data?.quota,
+            );
+          }
+
+          if (response.status === 422 || data?.code === "lyrics_required") {
+            throw new SongLessonLyricsRequiredError(data?.error);
+          }
+
+          if (!response.ok || data?.error || !data?.lesson) {
+            throw new Error(
+              data?.error || `Song Lesson failed (HTTP ${response.status}).`,
+            );
+          }
+          break;
+        }
+
+        if (!data?.lesson) {
+          throw new Error(
+            data?.error || `Song Lesson failed (HTTP ${lastStatus}).`,
+          );
+        }
+
+        const resolvedKey =
+          typeof data.songKey === "string" && data.songKey
+            ? data.songKey
+            : songKey;
+        const lesson = data.lesson as SongLesson;
+
+        const uid = input.userId ?? session.user?.id;
+        if (generation === cacheGeneration) {
+          memoryCache.set(`${uid ?? "anon"}::${resolvedKey}`, lesson);
+          if (uid) {
+            void persistLessonToUserCache(uid, resolvedKey, lesson);
+          }
+        }
+
+        return {
+          songKey: resolvedKey,
+          lesson,
+          cached: Boolean(data.cached),
+          quota: data.quota,
+        };
+      } finally {
+        settled = true;
+        if (
+          requestPromise &&
+          inFlightRequests.get(inflightKey) === requestPromise
+        ) {
+          inFlightRequests.delete(inflightKey);
+        }
       }
-      break;
+    })();
+
+    if (!settled) {
+      inFlightRequests.set(inflightKey, requestPromise);
     }
-
-    if (!data?.lesson) {
-      throw new Error(
-        data?.error || `Song Lesson failed (HTTP ${lastStatus}).`,
-      );
-    }
-
-    const resolvedKey =
-      typeof data.songKey === "string" && data.songKey ? data.songKey : songKey;
-    const lesson = data.lesson as SongLesson;
-
-    const uid = input.userId ?? session.user?.id;
-    memoryCache.set(`${uid ?? "anon"}::${resolvedKey}`, lesson);
-    if (uid) {
-      void persistLessonToUserCache(uid, resolvedKey, lesson);
-    }
-
-    return {
-      songKey: resolvedKey,
-      lesson,
-      cached: Boolean(data.cached),
-      quota: data.quota,
-    };
+    return requestPromise;
   },
 };
