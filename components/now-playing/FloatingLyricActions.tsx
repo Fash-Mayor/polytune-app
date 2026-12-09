@@ -19,6 +19,8 @@ type FloatingLyricActionsProps = {
   isLoopPicking?: boolean;
   isPro?: boolean;
   onPressLoop?: () => void;
+  showShareButton?: boolean;
+  onPressShare?: () => void;
 };
 
 const STUDY_MODE_ICONS: Record<
@@ -51,23 +53,25 @@ export function FloatingLyricActions({
   isLoopPicking = false,
   isPro = false,
   onPressLoop,
+  showShareButton = false,
+  onPressShare,
 }: FloatingLyricActionsProps) {
   const { accentColor } = useTheme();
   const loopHighlighted = isLoopActive || isLoopPicking;
   const studyModeActive = studyMode !== "learn";
 
   return (
-    <View className="absolute left-0 right-0 flex-row items-center justify-center gap-2.5 px-4 bottom-6">
+    <View className="absolute left-0 right-0 flex-row items-center justify-center gap-1.5 px-3 bottom-6">
       <TouchableOpacity
         onPress={onToggleRomanize}
-        className="flex-row items-center rounded-pill border border-mine-border bg-mine-card px-4 py-2.5"
+        className="flex-row items-center rounded-pill border border-mine-border bg-mine-card px-3 py-2"
       >
         <MaterialCommunityIcons
           name="translate"
-          size={18}
+          size={17}
           color={accentColor}
         />
-        <Text className="ml-2 text-sm font-outfit-semibold text-mine-white">
+        <Text className="ml-1.5 text-sm font-outfit-semibold text-mine-white">
           {isRomanized ? "Original" : "Romanise"}
         </Text>
       </TouchableOpacity>
@@ -75,7 +79,8 @@ export function FloatingLyricActions({
       {showLoopButton && onPressLoop ? (
         <TouchableOpacity
           onPress={onPressLoop}
-          className="relative items-center justify-center border rounded-full border-mine-border bg-mine-card w-11 h-11"
+          hitSlop={4}
+          className="relative items-center justify-center border rounded-full border-mine-border bg-mine-card w-10 h-10"
           style={
             loopHighlighted
               ? { borderColor: accentColor, backgroundColor: `${accentColor}22` }
@@ -93,7 +98,7 @@ export function FloatingLyricActions({
         >
           <MaterialCommunityIcons
             name={isLoopActive ? "repeat-once" : "repeat"}
-            size={20}
+            size={19}
             color={loopHighlighted ? accentColor : "#FFFFFF"}
           />
           {!isPro ? (
@@ -110,7 +115,8 @@ export function FloatingLyricActions({
       {onPressStudyMode ? (
         <TouchableOpacity
           onPress={onPressStudyMode}
-          className="items-center justify-center border rounded-full border-mine-border bg-mine-card w-11 h-11"
+          hitSlop={4}
+          className="items-center justify-center border rounded-full border-mine-border bg-mine-card w-10 h-10"
           style={
             studyModeActive
               ? { borderColor: accentColor, backgroundColor: `${accentColor}22` }
@@ -120,34 +126,51 @@ export function FloatingLyricActions({
         >
           <MaterialCommunityIcons
             name={STUDY_MODE_ICONS[studyMode]}
-            size={20}
+            size={19}
             color={studyModeActive ? accentColor : "#FFFFFF"}
+          />
+        </TouchableOpacity>
+      ) : null}
+
+      {showShareButton && onPressShare ? (
+        <TouchableOpacity
+          onPress={onPressShare}
+          hitSlop={4}
+          className="items-center justify-center border rounded-full border-mine-border bg-mine-card w-10 h-10"
+          accessibilityLabel="Share lyrics card"
+        >
+          <MaterialCommunityIcons
+            name="share-variant-outline"
+            size={19}
+            color="#FFFFFF"
           />
         </TouchableOpacity>
       ) : null}
 
       <TouchableOpacity
         onPress={onToggleOffline}
-        className="items-center justify-center border rounded-full border-mine-border bg-mine-card w-11 h-11"
+        hitSlop={4}
+        className="items-center justify-center border rounded-full border-mine-border bg-mine-card w-10 h-10"
         accessibilityLabel={
           isOfflineSaved ? "Remove offline lyrics" : "Save lyrics offline"
         }
       >
         <MaterialCommunityIcons
           name={isOfflineSaved ? "check-circle" : "download-outline"}
-          size={20}
+          size={19}
           color={isOfflineSaved ? accentColor : "#FFFFFF"}
         />
       </TouchableOpacity>
 
       <TouchableOpacity
         onPress={onReportSyncIssue}
-        className="items-center justify-center border rounded-full border-mine-border bg-mine-card w-11 h-11"
+        hitSlop={4}
+        className="items-center justify-center border rounded-full border-mine-border bg-mine-card w-10 h-10"
         accessibilityLabel="Report a lyrics or sync issue"
       >
         <MaterialCommunityIcons
           name="alert-circle-outline"
-          size={20}
+          size={19}
           color="#FFFFFF"
         />
       </TouchableOpacity>

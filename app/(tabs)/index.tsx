@@ -20,6 +20,11 @@ import { LyricsList } from "../../components/now-playing/LyricsList";
 import { NowPlayingCard } from "../../components/now-playing/NowPlayingCard";
 import { PrimaryActionButton } from "../../components/now-playing/PrimaryActionButton";
 import {
+  MAX_SHARE_LYRIC_LINES,
+  ShareLyricsCardModal,
+  type ShareLyricsSnapshot,
+} from "../../components/now-playing/ShareLyricsCardModal";
+import {
   SongLessonModal,
   type SongLessonSnapshot,
 } from "../../components/now-playing/SongLessonModal";
@@ -45,6 +50,7 @@ import {
   togglePlayback,
 } from "../../modules/expo-ambient-listener";
 import { estimateDurationMs } from "../../utils/estimateDuration";
+import { findActiveLineIndex } from "../../utils/lyricSync";
 import {
   computeLoopRange,
   DEFAULT_LOOP_SEEK_COOLDOWN_MS,
@@ -118,6 +124,14 @@ export default function NowPlayingScreen() {
   const [loopRange, setLoopRange] = useState<LoopRange | null>(null);
   const [seekToastMessage, setSeekToastMessage] = useState<string | null>(null);
 
+  // Share Lyrics Card inline selection & preview snapshot state
+  const [shareSelectionMode, setShareSelectionMode] = useState(false);
+  const [shareSelectedIndices, setShareSelectedIndices] = useState<number[]>(
+    [],
+  );
+  const [shareCardSnapshot, setShareCardSnapshot] =
+    useState<ShareLyricsSnapshot | null>(null);
+
   const posthog = usePostHog();
   const lastTrackedTitleRef = useRef<string | null>(null);
   const autoPausedByDeepDiveRef = useRef(false);
@@ -152,6 +166,11 @@ export default function NowPlayingScreen() {
     setLoopSelectionMode("idle");
     setLoopAnchorIndex(null);
     setLoopRange(null);
+  }, []);
+
+  const clearShareSelection = useCallback(() => {
+    setShareSelectionMode(false);
+    setShareSelectedIndices([]);
   }, []);
 
   const onlyRomanizedEnabled =
@@ -201,7 +220,8 @@ export default function NowPlayingScreen() {
     autoPausedByDeepDiveRef.current = false;
     autoPausedByLessonRef.current = false;
     clearChorusLoop();
-  }, [trackKey, clearChorusLoop]);
+    clearShareSelection();
+  }, [trackKey, clearChorusLoop, clearShareSelection]);
 
   // Only extract when Karaoke Mode is actually on - no point paying for
   // native color extraction on every track change otherwise.
@@ -427,6 +447,7 @@ export default function NowPlayingScreen() {
       return;
     }
 
+    clearShareSelection();
     setLoopAnchorIndex(null);
     setLoopSelectionMode("pickA");
   }, [
@@ -439,6 +460,7 @@ export default function NowPlayingScreen() {
     loopSelectionMode,
     loopRange,
     clearChorusLoop,
+    clearShareSelection,
   ]);
 
   const handleSelectLoopLine = useCallback(
@@ -513,6 +535,108 @@ export default function NowPlayingScreen() {
     void performSeek(loopRange.startMs, { fromLoop: true, haptic: false });
   }, [loopRange, isPlaying, playbackPositionMs, performSeek]);
 
+  useEffect(() => {
+    if (!lyricsVisible || !lyricsData || lyricsData.length === 0) {
+      clearShareSelection();
+    }
+  }, [lyricsVisible, lyricsData, clearShareSelection]);
+
+  const handlePressShare = useCallback(() => {
+    if (!lyricsData || lyricsData.length === 0) return;
+
+    if (loopSelectionMode !== "idle") {
+      setLoopSelectionMode("idle");
+      setLoopAnchorIndex(null);
+    }
+
+    if (shareSelectionMode) {
+      clearShareSelection();
+      return;
+    }
+
+    void Haptics.selectionAsync().catch(() => {});
+    const activeIdx = isSynced
+      ? findActiveLineIndex(lyricsData, playbackPositionMs)
+      : -1;
+    setShareSelectedIndices(
+      activeIdx >= 0 && activeIdx < lyricsData.length ? [activeIdx] : [],
+    );
+    setShareSelectionMode(true);
+  }, [
+    lyricsData,
+    loopSelectionMode,
+    shareSelectionMode,
+    clearShareSelection,
+    isSynced,
+    playbackPositionMs,
+  ]);
+
+  const handleToggleShareLine = useCallback(
+    (index: number) => {
+      if (!lyricsData || !lyricsData[index]) return;
+
+      if (shareSelectedIndices.includes(index)) {
+        void Haptics.selectionAsync().catch(() => {});
+        setShareSelectedIndices((prev) => prev.filter((item) => item !== index));
+        return;
+      }
+
+      if (shareSelectedIndices.length >= MAX_SHARE_LYRIC_LINES) {
+        void Haptics.notificationAsync(
+          Haptics.NotificationFeedbackType.Warning,
+        ).catch(() => {});
+        showSeekToast(
+          `Select up to ${MAX_SHARE_LYRIC_LINES} lines for a Lyrics Card.`,
+        );
+        return;
+      }
+
+      void Haptics.selectionAsync().catch(() => {});
+      setShareSelectedIndices((prev) =>
+        [...prev, index].sort((a, b) => a - b),
+      );
+    },
+    [lyricsData, shareSelectedIndices, showSeekToast],
+  );
+
+  const handleOpenSharePreview = useCallback(() => {
+    if (!lyricsData || shareSelectedIndices.length === 0) return;
+    const sortedIndices = [...shareSelectedIndices]
+      .filter((idx) => idx >= 0 && idx < lyricsData.length)
+      .sort((a, b) => a - b);
+    if (sortedIndices.length === 0) return;
+
+    const selectedLines = sortedIndices.map((idx) => lyricsData[idx]!);
+    const hasO = lineLayout.includes("o");
+    const mappedLayers = lineLayout.map((kind) => {
+      if (kind === "o") return showingRomanized ? "r" : "o";
+      if (kind === "r") return !hasO && showingRomanized ? "o" : "r";
+      return "tr";
+    });
+    const initialLayers = Array.from(new Set(mappedLayers));
+
+    void Haptics.selectionAsync().catch(() => {});
+    setShareCardSnapshot({
+      trackTitle: track?.title ?? "Unknown track",
+      artistName: track?.artist ?? "Unknown artist",
+      albumArt: track?.albumArt ?? undefined,
+      lines: selectedLines,
+      selectedIndices: sortedIndices,
+      targetLanguage,
+      initialLayers,
+      lineOrder: [...lineLayout],
+    });
+  }, [
+    lyricsData,
+    shareSelectedIndices,
+    lineLayout,
+    showingRomanized,
+    track?.title,
+    track?.artist,
+    track?.albumArt,
+    targetLanguage,
+  ]);
+
   const durationMs = estimateDurationMs(lyricsData, playbackPositionMs);
   const hasTrack = track != null;
 
@@ -566,6 +690,7 @@ export default function NowPlayingScreen() {
 
   const hasLoopBanner = loopSelectionMode !== "idle" || loopRange !== null;
   const showQuizNudge =
+    !shareSelectionMode &&
     !hasLoopBanner &&
     !seekToastMessage &&
     shouldShowPostSongQuizNudge({
@@ -574,7 +699,10 @@ export default function NowPlayingScreen() {
       lyricsData,
       playbackPositionMs,
       lyricsVisible,
-      modalOpen: deepDiveLineIndex !== null || songLessonSnapshot !== null,
+      modalOpen:
+        deepDiveLineIndex !== null ||
+        songLessonSnapshot !== null ||
+        shareCardSnapshot !== null,
       dismissedForSong: Boolean(
         currentSongKey && dismissedQuizNudgeKeys[currentSongKey],
       ),
@@ -883,6 +1011,9 @@ export default function NowPlayingScreen() {
                 loopRange={loopRange}
                 loopAnchorIndex={loopAnchorIndex}
                 onSelectLoopLine={handleSelectLoopLine}
+                shareSelectionMode={shareSelectionMode}
+                shareSelectedIndices={shareSelectedIndices}
+                onToggleShareLine={handleToggleShareLine}
                 onOpenDeepDive={handleOpenDeepDive}
               />
             </View>
@@ -924,12 +1055,12 @@ export default function NowPlayingScreen() {
             </View>
           )}
 
-          {/* Priority 1: Non-intrusive inline toast when seeking isn't supported */}
+          {/* Priority 1: Non-intrusive inline toast when seeking isn't supported or max share lines hit */}
           {seekToastMessage ? (
             <View
               pointerEvents="none"
               className="absolute left-4 right-4 z-30 items-center"
-              style={{ bottom: 84 }}
+              style={{ bottom: shareSelectionMode ? 92 : 84 }}
             >
               <View className="flex-row items-center px-4 py-2.5 border rounded-pill border-mine-border bg-mine-card">
                 <MaterialCommunityIcons
@@ -942,7 +1073,7 @@ export default function NowPlayingScreen() {
                 </Text>
               </View>
             </View>
-          ) : loopSelectionMode !== "idle" ? (
+          ) : shareSelectionMode ? null : loopSelectionMode !== "idle" ? (
             /* Priority 2A: Chorus A/B Loop Picker banner */
             <View
               className="absolute left-4 right-4 z-20 flex-row items-center justify-between px-3.5 py-2.5 border rounded-2xl bg-mine-card"
@@ -1118,20 +1249,72 @@ export default function NowPlayingScreen() {
             </View>
           ) : null}
 
-          <FloatingLyricActions
-            isRomanized={showingRomanized}
-            onToggleRomanize={() => setIsRomanized((prev) => !prev)}
-            onReportSyncIssue={handleSyncIssue}
-            isOfflineSaved={isOfflineSaved}
-            onToggleOffline={handleToggleOffline}
-            studyMode={effectiveStudyMode}
-            onPressStudyMode={() => setShowStudyModePicker(true)}
-            showLoopButton={isSynced && Boolean(lyricsData && lyricsData.length > 0)}
-            isLoopActive={loopRange !== null}
-            isLoopPicking={loopSelectionMode !== "idle"}
-            isPro={isPro}
-            onPressLoop={() => void handlePressLoop()}
-          />
+          {shareSelectionMode ? (
+            <View
+              className="absolute left-4 right-4 z-20 flex-row items-center justify-between px-3.5 py-2.5 border rounded-2xl bg-mine-card"
+              style={{
+                bottom: 24,
+                borderColor: `${accentColor}88`,
+              }}
+            >
+              <TouchableOpacity
+                onPress={clearShareSelection}
+                activeOpacity={0.8}
+                className="px-3 py-2 border rounded-pill border-mine-border bg-mine-input"
+              >
+                <Text className="text-xs font-outfit-semibold text-mine-white">
+                  Cancel
+                </Text>
+              </TouchableOpacity>
+
+              <View className="items-center flex-1 px-2 min-w-0">
+                <Text
+                  className="text-xs font-outfit-bold text-mine-white"
+                  numberOfLines={1}
+                >
+                  {shareSelectedIndices.length}/{MAX_SHARE_LYRIC_LINES} selected
+                </Text>
+                <Text
+                  className="text-[11px] font-sans text-mine-muted"
+                  numberOfLines={1}
+                >
+                  Tap any lines to include
+                </Text>
+              </View>
+
+              <TouchableOpacity
+                onPress={handleOpenSharePreview}
+                disabled={shareSelectedIndices.length === 0}
+                activeOpacity={0.85}
+                className="px-4 py-2 rounded-pill"
+                style={{
+                  backgroundColor: accentColor,
+                  opacity: shareSelectedIndices.length === 0 ? 0.45 : 1,
+                }}
+              >
+                <Text className="text-xs font-outfit-bold text-[#121212]">
+                  Preview
+                </Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <FloatingLyricActions
+              isRomanized={showingRomanized}
+              onToggleRomanize={() => setIsRomanized((prev) => !prev)}
+              onReportSyncIssue={handleSyncIssue}
+              isOfflineSaved={isOfflineSaved}
+              onToggleOffline={handleToggleOffline}
+              studyMode={effectiveStudyMode}
+              onPressStudyMode={() => setShowStudyModePicker(true)}
+              showLoopButton={isSynced && Boolean(lyricsData && lyricsData.length > 0)}
+              isLoopActive={loopRange !== null}
+              isLoopPicking={loopSelectionMode !== "idle"}
+              isPro={isPro}
+              onPressLoop={() => void handlePressLoop()}
+              showShareButton={Boolean(lyricsData && lyricsData.length > 0)}
+              onPressShare={handlePressShare}
+            />
+          )}
         </Animated.View>
       )}
 
@@ -1203,6 +1386,16 @@ export default function NowPlayingScreen() {
         isPlaying={isPlaying}
         onTogglePlayback={handleLessonTogglePlayback}
         onClose={handleCloseSongLesson}
+      />
+
+      <ShareLyricsCardModal
+        visible={shareCardSnapshot !== null}
+        snapshot={shareCardSnapshot}
+        onClose={() => setShareCardSnapshot(null)}
+        onShareComplete={() => {
+          setShareCardSnapshot(null);
+          clearShareSelection();
+        }}
       />
     </View>
   );

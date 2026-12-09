@@ -32,11 +32,15 @@ type LyricLineProps = {
   isInLoop?: boolean;
   isLoopStart?: boolean;
   isLoopEnd?: boolean;
+  shareSelectionMode?: boolean;
+  isShareSelected?: boolean;
+  shareSelectionOrder?: number | null;
   onRowLayout: (index: number, event: LayoutChangeEvent) => void;
   onRowRef?: (index: number, node: View | null) => void;
   onToggleReveal?: (index: number) => void;
   onSeekLine?: (index: number) => void;
   onSelectLoopLine?: (index: number) => void;
+  onToggleShareLine?: (index: number) => void;
   onOpenDeepDive?: (index: number) => void;
 };
 
@@ -65,16 +69,21 @@ export const LyricLine = memo(function LyricLine({
   isInLoop = false,
   isLoopStart = false,
   isLoopEnd = false,
+  shareSelectionMode = false,
+  isShareSelected = false,
+  shareSelectionOrder = null,
   onRowLayout,
   onRowRef,
   onToggleReveal,
   onSeekLine,
   onSelectLoopLine,
+  onToggleShareLine,
   onOpenDeepDive,
 }: LyricLineProps) {
   const lastTapAtRef = useRef(0);
   const pendingSeekTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const isInteractiveStudyMode = studyMode !== "learn";
+  const effectiveStudyMode = shareSelectionMode ? "learn" : studyMode;
+  const isInteractiveStudyMode = effectiveStudyMode !== "learn";
 
   const clearPendingSeek = useCallback(() => {
     if (pendingSeekTimerRef.current) {
@@ -86,7 +95,7 @@ export const LyricLine = memo(function LyricLine({
   useEffect(() => {
     clearPendingSeek();
     return clearPendingSeek;
-  }, [clearPendingSeek, studyMode, isSynced, loopSelectionMode]);
+  }, [clearPendingSeek, studyMode, isSynced, loopSelectionMode, shareSelectionMode]);
 
   const handleRef = useCallback(
     (node: View | null) => {
@@ -103,6 +112,14 @@ export const LyricLine = memo(function LyricLine({
   );
 
   const handlePress = useCallback(() => {
+    // 0. Share Lyrics Card inline selection mode: instant 0ms toggle.
+    if (shareSelectionMode) {
+      clearPendingSeek();
+      lastTapAtRef.current = 0;
+      onToggleShareLine?.(index);
+      return;
+    }
+
     // 1. Chorus A/B Loop selection mode: instant 0ms tap to pick start/end line.
     if (loopSelectionMode !== "idle") {
       clearPendingSeek();
@@ -137,11 +154,13 @@ export const LyricLine = memo(function LyricLine({
       }, SINGLE_TAP_SEEK_DELAY_MS);
     }
   }, [
+    shareSelectionMode,
     loopSelectionMode,
     isInteractiveStudyMode,
     isSynced,
     index,
     clearPendingSeek,
+    onToggleShareLine,
     onSelectLoopLine,
     onToggleReveal,
     onOpenDeepDive,
@@ -149,12 +168,13 @@ export const LyricLine = memo(function LyricLine({
   ]);
 
   const handleLongPress = useCallback(() => {
-    if (loopSelectionMode !== "idle") return;
+    if (shareSelectionMode || loopSelectionMode !== "idle") return;
     if (isInteractiveStudyMode) {
       clearPendingSeek();
       onOpenDeepDive?.(index);
     }
   }, [
+    shareSelectionMode,
     loopSelectionMode,
     isInteractiveStudyMode,
     index,
@@ -171,39 +191,52 @@ export const LyricLine = memo(function LyricLine({
     () => ({
       transform: [
         {
-          scale: withSpring(karaokeMode && isHighlighted ? 1.06 : 1, {
-            damping: 14,
-            stiffness: 180,
-          }),
+          scale: withSpring(
+            karaokeMode && isHighlighted && !shareSelectionMode ? 1.06 : 1,
+            {
+              damping: 14,
+              stiffness: 180,
+            },
+          ),
         },
       ],
     }),
-    [karaokeMode, isHighlighted],
+    [karaokeMode, isHighlighted, shareSelectionMode],
   );
 
   const glowStyle = useAnimatedStyle(
     () => ({
-      backgroundColor:
-        karaokeMode && isHighlighted
+      backgroundColor: shareSelectionMode
+        ? isShareSelected
+          ? `${accentColor}22`
+          : "rgba(255,255,255,0.03)"
+        : karaokeMode && isHighlighted
           ? `${accentColor}26`
           : isInLoop
             ? `${accentColor}14`
             : "transparent",
     }),
-    [karaokeMode, isHighlighted, isInLoop, accentColor],
+    [
+      shareSelectionMode,
+      isShareSelected,
+      karaokeMode,
+      isHighlighted,
+      isInLoop,
+      accentColor,
+    ],
   );
 
   const loopEdgeBadge =
-    isLoopStart && isLoopEnd
+    !shareSelectionMode && isLoopStart && isLoopEnd
       ? "LOOP A·B"
-      : isLoopStart
+      : !shareSelectionMode && isLoopStart
         ? "LOOP A"
-        : isLoopEnd
+        : !shareSelectionMode && isLoopEnd
           ? "LOOP B"
           : null;
 
   const hasClozeMask =
-    studyMode === "cloze" &&
+    effectiveStudyMode === "cloze" &&
     Array.isArray(clozeSegments) &&
     clozeSegments.some((seg) => seg.masked);
 
@@ -223,160 +256,225 @@ export const LyricLine = memo(function LyricLine({
           style={[
             GLOW_PILL_BASE_STYLE,
             glowStyle,
-            isInLoop
+            shareSelectionMode
               ? {
-                  borderLeftWidth: 3,
-                  borderLeftColor: accentColor,
-                  paddingLeft: 13,
+                  borderWidth: isShareSelected ? 1.5 : 1,
+                  borderColor: isShareSelected
+                    ? `${accentColor}99`
+                    : "rgba(255,255,255,0.06)",
+                  paddingVertical: 10,
                 }
-              : undefined,
+              : isInLoop
+                ? {
+                    borderLeftWidth: 3,
+                    borderLeftColor: accentColor,
+                    paddingLeft: 13,
+                  }
+                : undefined,
           ]}
         >
-          <Animated.View style={popStyle}>
-            {loopEdgeBadge ? (
-              <View
-                className="self-start px-2 py-0.5 mb-1 rounded-md"
-                style={{ backgroundColor: `${accentColor}28` }}
-              >
-                <Text
-                  className="text-[10px] tracking-wider font-outfit-bold"
-                  style={{ color: accentColor }}
+          <Animated.View
+            style={popStyle}
+            className={shareSelectionMode ? "flex-row items-start" : undefined}
+          >
+            <View className={shareSelectionMode ? "flex-1 min-w-0" : undefined}>
+              {loopEdgeBadge ? (
+                <View
+                  className="self-start px-2 py-0.5 mb-1 rounded-md"
+                  style={{ backgroundColor: `${accentColor}28` }}
                 >
-                  {loopEdgeBadge}
-                </Text>
-              </View>
-            ) : null}
-
-            {lines.map(({ kind, text }, idx) => {
-              // Blur mode hides translation until tapped
-              if (studyMode === "blur" && kind === "tr" && !isLineRevealed) {
-                return (
-                  <View
-                    key={`${kind}-${idx}`}
-                    className="flex-row items-center self-start px-3 py-1.5 mt-1.5 border rounded-xl border-mine-border bg-mine-card/80"
-                    style={{ opacity: isDimmed ? 0.35 : 0.85 }}
+                  <Text
+                    className="text-[10px] tracking-wider font-outfit-bold"
+                    style={{ color: accentColor }}
                   >
-                    <MaterialCommunityIcons
-                      name="eye-off-outline"
-                      size={14}
-                      color="#A1A1AA"
-                    />
-                    <Text className="ml-1.5 text-xs font-outfit-medium text-mine-muted">
-                      Tap to reveal translation
-                    </Text>
-                  </View>
-                );
-              }
+                    {loopEdgeBadge}
+                  </Text>
+                </View>
+              ) : null}
 
-              // Immersion mode hides romanisation & translation temporarily until peeked
-              if (
-                studyMode === "immersion" &&
-                kind !== "o" &&
-                !isLineRevealed
-              ) {
-                return null;
-              }
+              {lines.map(({ kind, text }, idx) => {
+                // Blur mode hides translation until tapped
+                if (
+                  effectiveStudyMode === "blur" &&
+                  kind === "tr" &&
+                  !isLineRevealed
+                ) {
+                  return (
+                    <View
+                      key={`${kind}-${idx}`}
+                      className="flex-row items-center self-start px-3 py-1.5 mt-1.5 border rounded-xl border-mine-border bg-mine-card/80"
+                      style={{ opacity: isDimmed ? 0.35 : 0.85 }}
+                    >
+                      <MaterialCommunityIcons
+                        name="eye-off-outline"
+                        size={14}
+                        color="#A1A1AA"
+                      />
+                      <Text className="ml-1.5 text-xs font-outfit-medium text-mine-muted">
+                        Tap to reveal translation
+                      </Text>
+                    </View>
+                  );
+                }
 
-              // Smart Cloze masks 1-2 target words inline in the original line
-              const renderTextContent = () => {
-                if (kind === "o" && hasClozeMask && clozeSegments) {
-                  return clozeSegments.map((seg, sIdx) => {
-                    if (!seg.masked) {
-                      return (
-                        <React.Fragment key={`seg-${sIdx}`}>
-                          {seg.text}
-                        </React.Fragment>
-                      );
-                    }
-                    if (isLineRevealed) {
+                // Immersion mode hides romanisation & translation temporarily until peeked
+                if (
+                  effectiveStudyMode === "immersion" &&
+                  kind !== "o" &&
+                  !isLineRevealed
+                ) {
+                  return null;
+                }
+
+                // Smart Cloze masks 1-2 target words inline in the original line
+                const renderTextContent = () => {
+                  if (kind === "o" && hasClozeMask && clozeSegments) {
+                    return clozeSegments.map((seg, sIdx) => {
+                      if (!seg.masked) {
+                        return (
+                          <React.Fragment key={`seg-${sIdx}`}>
+                            {seg.text}
+                          </React.Fragment>
+                        );
+                      }
+                      if (isLineRevealed) {
+                        return (
+                          <Text
+                            key={`seg-${sIdx}`}
+                            style={{
+                              color: accentColor,
+                              textDecorationLine: "underline",
+                            }}
+                          >
+                            {seg.text}
+                          </Text>
+                        );
+                      }
                       return (
                         <Text
                           key={`seg-${sIdx}`}
                           style={{
                             color: accentColor,
+                            backgroundColor: `${accentColor}24`,
                             textDecorationLine: "underline",
                           }}
                         >
-                          {seg.text}
+                          {" ____ "}
                         </Text>
                       );
-                    }
-                    return (
-                      <Text
-                        key={`seg-${sIdx}`}
-                        style={{
-                          color: accentColor,
-                          backgroundColor: `${accentColor}24`,
-                          textDecorationLine: "underline",
-                        }}
-                      >
-                        {" ____ "}
-                      </Text>
-                    );
-                  });
-                }
-                return text;
-              };
+                    });
+                  }
+                  return text;
+                };
 
-              return idx === 0 ? (
-                <Text
-                  key={`${kind}-${idx}`}
-                  className={`text-[25px] font-outfit-semibold leading-9 pb-1 ${
-                    isDimmed
-                      ? "text-mine-muted"
-                      : kind === "r"
+                const primaryOpacity = shareSelectionMode
+                  ? isShareSelected
+                    ? 1.0
+                    : 0.72
+                  : isDimmed && !isInLoop
+                    ? 0.3
+                    : isDimmed
+                      ? 0.62
+                      : 1.0;
+
+                const secondaryOpacity = shareSelectionMode
+                  ? isShareSelected
+                    ? 0.95
+                    : 0.65
+                  : isDimmed && !isInLoop
+                    ? 0.3
+                    : isDimmed
+                      ? 0.55
+                      : 1.0;
+
+                return idx === 0 ? (
+                  <Text
+                    key={`${kind}-${idx}`}
+                    className={`text-[25px] font-outfit-semibold leading-9 pb-1 ${
+                      shareSelectionMode
+                        ? kind === "r"
+                          ? "text-mine-muted"
+                          : "text-mine-white"
+                        : isDimmed
+                          ? "text-mine-muted"
+                          : kind === "r"
+                            ? "text-mine-muted"
+                            : "text-mine-white"
+                    }`}
+                    style={{
+                      opacity: primaryOpacity,
+                      ...(!shareSelectionMode && isHighlighted
+                        ? { color: accentColor }
+                        : {}),
+                    }}
+                  >
+                    {renderTextContent()}
+                  </Text>
+                ) : (
+                  <Text
+                    key={`${kind}-${idx}`}
+                    className={`mt-1 text-[21px] font-outfit-medium leading-7 pb-1 ${
+                      (!shareSelectionMode && isDimmed) || kind === "r"
                         ? "text-mine-muted"
                         : "text-mine-white"
-                  }`}
-                  style={{
-                    opacity: isDimmed && !isInLoop ? 0.3 : isDimmed ? 0.62 : 1.0,
-                    ...(isHighlighted ? { color: accentColor } : {}),
-                  }}
-                >
-                  {renderTextContent()}
-                </Text>
-              ) : (
-                <Text
-                  key={`${kind}-${idx}`}
-                  className={`mt-1 text-[21px] font-outfit-medium leading-7 pb-1 ${
-                    isDimmed || kind === "r"
-                      ? "text-mine-muted"
-                      : "text-mine-white"
-                  }`}
-                  style={{
-                    opacity: isDimmed && !isInLoop ? 0.3 : isDimmed ? 0.55 : 1.0,
-                  }}
-                >
-                  {renderTextContent()}
-                </Text>
-              );
-            })}
+                    }`}
+                    style={{
+                      opacity: secondaryOpacity,
+                    }}
+                  >
+                    {renderTextContent()}
+                  </Text>
+                );
+              })}
 
-            {isInteractiveStudyMode &&
-            isLineRevealed &&
-            onOpenDeepDive &&
-            loopSelectionMode === "idle" ? (
-              <TouchableOpacity
-                onPress={handleOpenExplain}
-                activeOpacity={0.75}
-                className="flex-row items-center self-start px-3 py-1 mt-2 border rounded-pill"
-                style={{
-                  borderColor: `${accentColor}88`,
-                  backgroundColor: `${accentColor}1E`,
-                }}
-              >
-                <MaterialCommunityIcons
-                  name="auto-fix"
-                  size={13}
-                  color={accentColor}
-                />
-                <Text
-                  className="ml-1 text-xs font-outfit-semibold"
-                  style={{ color: accentColor }}
+              {!shareSelectionMode &&
+              isInteractiveStudyMode &&
+              isLineRevealed &&
+              onOpenDeepDive &&
+              loopSelectionMode === "idle" ? (
+                <TouchableOpacity
+                  onPress={handleOpenExplain}
+                  activeOpacity={0.75}
+                  className="flex-row items-center self-start px-3 py-1 mt-2 border rounded-pill"
+                  style={{
+                    borderColor: `${accentColor}88`,
+                    backgroundColor: `${accentColor}1E`,
+                  }}
                 >
-                  Explain
-                </Text>
-              </TouchableOpacity>
+                  <MaterialCommunityIcons
+                    name="auto-fix"
+                    size={13}
+                    color={accentColor}
+                  />
+                  <Text
+                    className="ml-1 text-xs font-outfit-semibold"
+                    style={{ color: accentColor }}
+                  >
+                    Explain
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+
+            {shareSelectionMode ? (
+              <View
+                className="items-center justify-center w-6 h-6 mt-1.5 ml-3 rounded-full"
+                style={
+                  isShareSelected
+                    ? { backgroundColor: accentColor }
+                    : {
+                        borderWidth: 1.5,
+                        borderColor: "#52525B",
+                        backgroundColor: "transparent",
+                      }
+                }
+              >
+                {isShareSelected && shareSelectionOrder !== null ? (
+                  <Text className="text-xs font-outfit-bold text-[#121212]">
+                    {shareSelectionOrder}
+                  </Text>
+                ) : null}
+              </View>
             ) : null}
           </Animated.View>
         </Animated.View>

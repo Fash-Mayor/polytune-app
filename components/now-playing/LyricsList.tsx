@@ -59,6 +59,9 @@ type LyricsListProps = {
   loopRange?: LoopRange | null;
   loopAnchorIndex?: number | null;
   onSelectLoopLine?: (index: number) => void;
+  shareSelectionMode?: boolean;
+  shareSelectedIndices?: readonly number[];
+  onToggleShareLine?: (index: number) => void;
   onOpenDeepDive?: (index: number) => void;
 };
 
@@ -119,6 +122,9 @@ export function LyricsList({
   loopRange = null,
   loopAnchorIndex = null,
   onSelectLoopLine,
+  shareSelectionMode = false,
+  shareSelectedIndices = [],
+  onToggleShareLine,
   onOpenDeepDive,
 }: LyricsListProps) {
   const { accentColor } = useTheme();
@@ -173,6 +179,8 @@ export function LyricsList({
   const isPlayingRef = useRef(isPlaying);
   isPlayingRef.current = isPlaying;
   const prevIsPlayingRef = useRef(isPlaying);
+  const shareSelectionModeRef = useRef(shareSelectionMode);
+  shareSelectionModeRef.current = shareSelectionMode;
 
   const clearUnlockTimer = useCallback(() => {
     if (unlockTimerRef.current) {
@@ -199,6 +207,7 @@ export function LyricsList({
   }, [resetKey, clearUnlockTimer]);
 
   const isAutoScrollBlocked = useCallback(() => {
+    if (shareSelectionModeRef.current) return true;
     const now = Date.now();
     if (now < userScrollLockUntil.current) return true;
     if (!isPlayingRef.current && userScrolledWhilePausedRef.current) return true;
@@ -401,6 +410,14 @@ export function LyricsList({
     );
   }, [studyMode, lyricsData, vocabTermsForCloze, lessonTermsForCloze]);
 
+  const shareOrderMap = useMemo(() => {
+    const map = new Map<number, number>();
+    shareSelectedIndices.forEach((lineIdx, pos) => {
+      map.set(lineIdx, pos + 1);
+    });
+    return map;
+  }, [shareSelectedIndices]);
+
   // Memoize the rendered row elements keyed on `activeIndex` (not
   // `playbackPositionMs`) so 100ms/250ms position ticks do zero row work
   // between lyric transitions, and React.memo on LyricLine updates only the
@@ -424,6 +441,7 @@ export function LyricsList({
             ? index === loopRange.startIndex
             : loopAnchorIndex !== null && index === loopAnchorIndex;
         const isLoopEnd = loopRange !== null && index === loopRange.endIndex;
+        const shareOrder = shareOrderMap.get(index) ?? null;
 
         return (
           <LyricLineRow
@@ -443,9 +461,13 @@ export function LyricsList({
             isInLoop={isInLoop}
             isLoopStart={isLoopStart}
             isLoopEnd={isLoopEnd}
+            shareSelectionMode={shareSelectionMode}
+            isShareSelected={shareOrder !== null}
+            shareSelectionOrder={shareOrder}
             onToggleReveal={handleToggleReveal}
             onSeekLine={onSeekLine}
             onSelectLoopLine={onSelectLoopLine}
+            onToggleShareLine={onToggleShareLine}
             onOpenDeepDive={onOpenDeepDive}
             onRowLayout={handleRowLayout}
           />
@@ -465,9 +487,12 @@ export function LyricsList({
       loopSelectionMode,
       loopRange,
       loopAnchorIndex,
+      shareSelectionMode,
+      shareOrderMap,
       handleToggleReveal,
       onSeekLine,
       onSelectLoopLine,
+      onToggleShareLine,
       onOpenDeepDive,
       handleRowRef,
       handleRowLayout,

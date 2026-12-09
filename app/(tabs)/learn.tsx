@@ -500,7 +500,7 @@ export default function LearnScreen() {
             <View className="mt-3 border-t border-mine-border pt-3 gap-2.5">
               <View className="flex-row items-center justify-between">
                 <Text className="text-[10px] tracking-widest font-outfit-bold text-mine-dim">
-                  ENCORENUNCIATION AUDIO
+                  PRONUNCIATION AUDIO
                 </Text>
                 <PronunciationPlayButtons
                   id={`vb-${item.id}`}
