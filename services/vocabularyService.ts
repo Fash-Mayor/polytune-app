@@ -36,7 +36,7 @@ export class VocabLimitError extends Error {
   limit: number;
 
   constructor(
-    message = `Free accounts can save up to ${FREE_VOCAB_LIMIT} words. Upgrade to Pro for unlimited vocabulary.`,
+    message = `Free accounts can save up to ${FREE_VOCAB_LIMIT} words. Unlock PolyTune Encore for unlimited vocabulary.`,
     limit = FREE_VOCAB_LIMIT,
   ) {
     super(message);
@@ -564,9 +564,13 @@ function extractVocabLimitMessage(error: unknown): string {
       : "";
   const idx = msg.indexOf("VOCAB_LIMIT_REACHED:");
   if (idx !== -1) {
-    return msg.slice(idx + "VOCAB_LIMIT_REACHED:".length).trim();
+    return msg
+      .slice(idx + "VOCAB_LIMIT_REACHED:".length)
+      .trim()
+      .replace(/Upgrade to Pro/gi, "Unlock PolyTune Encore")
+      .replace(/PolyTune Pro/gi, "PolyTune Encore");
   }
-  return `Free accounts can save up to ${FREE_VOCAB_LIMIT} words. Upgrade to Pro for unlimited vocabulary.`;
+  return `Free accounts can save up to ${FREE_VOCAB_LIMIT} words. Unlock PolyTune Encore for unlimited vocabulary.`;
 }
 
 function isLikelyNetworkError(error: unknown): boolean {

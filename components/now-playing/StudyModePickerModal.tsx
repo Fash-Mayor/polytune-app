@@ -170,7 +170,7 @@ export function StudyModePickerModal({
                             className="ml-0.5 text-[10px] font-outfit-bold"
                             style={{ color: accentColor }}
                           >
-                            PRO
+                            ENCORE
                           </Text>
                         </View>
                       ) : null}

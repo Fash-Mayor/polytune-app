@@ -197,9 +197,15 @@ export const DeepDiveService = {
             response.status === 402 ||
             data?.code === "deep_dive_quota_exceeded"
           ) {
+            const normalizedError =
+              typeof data?.error === "string"
+                ? data.error
+                    .replace(/Upgrade to Pro/gi, "Unlock PolyTune Encore")
+                    .replace(/PolyTune Pro/gi, "PolyTune Encore")
+                : "";
             throw new DeepDiveQuotaError(
-              data?.error ||
-                "You've used today's 3 free AI Deep Dives. Upgrade to Pro for unlimited breakdowns.",
+              normalizedError ||
+                "You've used today's 3 free AI Deep Dives. Unlock PolyTune Encore for unlimited breakdowns.",
               data?.quota,
             );
           }

@@ -33,12 +33,12 @@ PolyTune is a native Android **AI musical language learning app** built with Rea
 
 ### 2. Active Listening & Progressive Study Modes
 * **Tap-to-Seek:** Tap any synced lyric line to jump playback directly to that timestamp in your music player.
-* **Chorus A/B Looping *(Pro)*:** Anchor a start line and end line to loop a verse or chorus endlessly while shadowing vocals or dissecting fast bars.
+* **Chorus A/B Looping *(Encore)*:** Anchor a start line and end line to loop a verse or chorus endlessly while shadowing vocals or dissecting fast bars.
 * **4 Progressive Study Modes:**
   * **Learn (Default):** Displays your configured Original, Romanisation, and Translation layers.
   * **Blur Translation:** Hides translations until tapped so you test comprehension first.
-  * **Smart Cloze (Listen & Catch) *(Pro)*:** Masks 1–2 key words per line so you actively listen to catch them—tap to reveal.
-  * **Immersion Mode *(Pro)*:** Shows native script only; tap any line to peek without changing Settings.
+  * **Smart Cloze (Listen & Catch) *(Encore)*:** Masks 1–2 key words per line so you actively listen to catch them—tap to reveal.
+  * **Immersion Mode *(Encore)*:** Shows native script only; tap any line to peek without changing Settings.
 
 ### 3. AI Lyric Deep Dive (Tap Any Line)
 * **Natural & Literal Meaning:** Explains both what the line means naturally in your target language and its word-for-word literal structure.
@@ -63,14 +63,14 @@ PolyTune is a native Android **AI musical language learning app** built with Rea
 * **Multimodal AI Feedback:** Scores accuracy from **0–100**, flags whether speech was intelligible, grades every word/chunk as **`good`**, **`close`**, or **`missed`**, and gives concise mouth-shape, stress, pitch, and rhythm tips.
 
 ### 7. Shareable Learning Recaps & Dynamic Visual Polish
-* **Shareable Learning Recap Cards:** Export clean, branded monthly or all-time progress cards (songs studied, words saved/mastered, streak, quiz accuracy) with selectable visual themes *(including Pro themes)*.
+* **Shareable Learning Recap Cards:** Export clean, branded monthly or all-time progress cards (songs studied, words saved/mastered, streak, quiz accuracy) with selectable visual themes *(including Encore themes)*.
 * **Album-Art Dynamic Theming:** Automatically extracts dominant colors from the current song's cover art, or lets users pick curated theme presets, custom hex swatches, or **Disco Mode**.
 
 ---
 
-## Free vs. Pro Tiers
+## Free vs. PolyTune Encore
 
-| Capability | Free Plan | PolyTune Pro |
+| Capability | Free Plan | PolyTune Encore |
 | :--- | :--- | :--- |
 | **New-Track Synced Translations** | 3 new tracks / day *(cached tracks always free)* | **Unlimited** |
 | **AI Lyric Deep Dives** | 3 unique lines / day *(re-opening unlocked lines free)* | **Unlimited** |
@@ -78,7 +78,7 @@ PolyTune is a native Android **AI musical language learning app** built with Rea
 | **Vocabulary Flashcard Bank** | 25 saved words *(unlimited "Known Words")* | **Unlimited** |
 | **AI Pronunciation Checks** | 2 checks / day | **30 checks / day** |
 | **Study Modes** | Learn, Blur Translation | + **Smart Cloze** & **Immersion Mode** |
-| **Playback & Sharing** | Tap-to-Seek, Signature Recap | + **Chorus A/B Loop** & **Pro Recap Themes** |
+| **Playback & Sharing** | Tap-to-Seek, Signature Recap | + **Chorus A/B Loop** & **Encore Recap Themes** |
 
 ---
 
@@ -125,8 +125,8 @@ Use everything in this section as the creative and product specification for des
    * **FSRS Flashcards & Shareable Recaps:** Show spaced-repetition review card + shareable monthly recap card.
 5. **Privacy & Android Permission Reassurance Block:**
    * Explicitly explain *why* Android Notification Access is requested (solely to read currently playing track metadata so lyrics sync automatically—never reading messages or personal notifications) and *why* Microphone access is optional (only when tapping to practice pronunciation).
-6. **Free vs. Pro Comparison Section:**
-   * Clean 2-column pricing/tier table highlighting generous Free daily usage + unlimited Pro unlocks (cached tracks and unlocked song lessons stay free to revisit).
+6. **Free vs. PolyTune Encore Comparison Section:**
+   * Clean 2-column pricing/tier table highlighting generous Free daily usage + unlimited Encore unlocks (cached tracks and unlocked song lessons stay free to revisit).
 7. **Beta Download & Quick Install Steps:**
    * Direct link to GitHub Releases APK + 3–4 visual mini-steps for Android sideloading (`Download APK → Allow from this source → Install & Play`).
 8. **Footer:**

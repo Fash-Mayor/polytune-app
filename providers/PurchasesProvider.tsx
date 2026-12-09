@@ -97,7 +97,7 @@ export function PurchasesProvider({ children }: { children: React.ReactNode }) {
     // confusing thing to hit while testing a fresh build, vs. a clear
     // "not set up yet" message.
     if (!REVENUECAT_ANDROID_API_KEY) {
-      throw new Error("Subscriptions aren't set up yet - check back once Pro is available.");
+      throw new Error("Subscriptions aren't set up yet - check back once PolyTune Encore is available.");
     }
     const result = await RevenueCatUI.presentPaywallIfNeeded({
       requiredEntitlementIdentifier: PRO_ENTITLEMENT_ID,
@@ -107,7 +107,7 @@ export function PurchasesProvider({ children }: { children: React.ReactNode }) {
 
   const restorePurchases = useCallback(async () => {
     if (!REVENUECAT_ANDROID_API_KEY) {
-      throw new Error("Subscriptions aren't set up yet - check back once Pro is available.");
+      throw new Error("Subscriptions aren't set up yet - check back once PolyTune Encore is available.");
     }
     const info = await Purchases.restorePurchases();
     setCustomerInfo(info);

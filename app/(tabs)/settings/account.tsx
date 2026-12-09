@@ -49,7 +49,7 @@ export default function AccountSettingsScreen() {
     try {
       const becamePro = await presentPaywall();
       if (becamePro) {
-        Alert.alert("You're Pro!", "Unlimited translations are unlocked.");
+        Alert.alert("Welcome to the Encore.", "Unlimited translations and all Encore perks are unlocked.");
       }
     } catch (e: any) {
       Alert.alert(
@@ -68,7 +68,7 @@ export default function AccountSettingsScreen() {
       Alert.alert(
         restored ? "Restored" : "Nothing to restore",
         restored
-          ? "Your Pro subscription is active again."
+          ? "Your PolyTune Encore membership is active again."
           : "No previous purchase was found for this account.",
       );
     } catch (e: any) {
@@ -93,7 +93,7 @@ export default function AccountSettingsScreen() {
     >
       <SettingsSubHeader
         title="Account & Subscription"
-        description="Manage your account, Pro subscription, and legal information."
+        description="Manage your account, PolyTune Encore, and legal information."
       />
 
       <SettingsSection
@@ -169,7 +169,7 @@ export default function AccountSettingsScreen() {
         title="Subscription"
         description={
           isPro
-            ? "You're on Pro — unlimited translations, no daily limit."
+            ? "Encore Member — unlimited translations, no daily limit."
             : "Free plan: 3 new-track translations a day. Cached tracks always stream free."
         }
         accentColor={accentColor}
@@ -180,7 +180,7 @@ export default function AccountSettingsScreen() {
           <View className="flex-row items-center px-4 py-3 border rounded-xl border-mine-border bg-mine-input">
             <MaterialCommunityIcons name="star" size={20} color={accentColor} />
             <Text className="ml-2 text-sm font-outfit-semibold text-mine-white">
-              Pro — active
+              PolyTune Encore — Active
             </Text>
           </View>
         ) : (
@@ -195,7 +195,7 @@ export default function AccountSettingsScreen() {
               }}
             >
               <Text className="text-sm text-center font-outfit-semibold text-mine-bg">
-                {isPaywallBusy ? "Loading..." : "Upgrade to Pro"}
+                {isPaywallBusy ? "Loading..." : "Unlock Encore"}
               </Text>
             </TouchableOpacity>
             <TouchableOpacity

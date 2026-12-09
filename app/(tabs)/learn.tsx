@@ -500,7 +500,7 @@ export default function LearnScreen() {
             <View className="mt-3 border-t border-mine-border pt-3 gap-2.5">
               <View className="flex-row items-center justify-between">
                 <Text className="text-[10px] tracking-widest font-outfit-bold text-mine-dim">
-                  PRONUNCIATION AUDIO
+                  ENCORENUNCIATION AUDIO
                 </Text>
                 <PronunciationPlayButtons
                   id={`vb-${item.id}`}
@@ -770,7 +770,7 @@ export default function LearnScreen() {
                   className="text-xs font-outfit-bold"
                   style={{ color: accentColor }}
                 >
-                  PRO
+                  ENCORE
                 </Text>
               </View>
             ) : (
@@ -786,7 +786,7 @@ export default function LearnScreen() {
                   color={accentColor}
                 />
                 <Text className="text-xs font-outfit-semibold text-mine-white">
-                  {paywallBusy ? "Opening..." : "Go Pro"}
+                  {paywallBusy ? "Opening..." : "Go Encore"}
                 </Text>
               </TouchableOpacity>
             )}
@@ -943,7 +943,7 @@ export default function LearnScreen() {
                     } left`}
               </Text>
               <Text className="mt-0.5 text-xs text-mine-muted">
-                Upgrade to Pro for unlimited vocabulary, Song Lessons & Deep
+                Unlock PolyTune Encore for unlimited vocabulary, Song Lessons & Deep
                 Dives.
               </Text>
             </View>

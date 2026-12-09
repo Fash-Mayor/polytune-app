@@ -88,7 +88,7 @@ export function FloatingLyricActions({
                 ? "Cancel loop line selection"
                 : isPro
                   ? "Loop chorus lines (A/B)"
-                  : "Loop chorus lines (PolyTune Pro)"
+                  : "Loop chorus lines (PolyTune Encore)"
           }
         >
           <MaterialCommunityIcons

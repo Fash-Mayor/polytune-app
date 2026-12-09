@@ -894,7 +894,7 @@ export default function NowPlayingScreen() {
               </Text>
               <Text className="mt-2 text-sm text-center font-sans text-mine-muted">
                 You've used today's 3 free translations for new tracks.
-                Upgrade to Pro for unlimited translations — cached tracks
+                Unlock PolyTune Encore for unlimited translations — cached tracks
                 still stream free.
               </Text>
               <TouchableOpacity
@@ -904,7 +904,7 @@ export default function NowPlayingScreen() {
                 style={{ backgroundColor: accentColor, opacity: isPaywallBusy ? 0.6 : 1 }}
               >
                 <Text className="text-sm font-outfit-semibold text-mine-bg">
-                  {isPaywallBusy ? "Loading..." : "Upgrade to Pro"}
+                  {isPaywallBusy ? "Loading..." : "Unlock Encore"}
                 </Text>
               </TouchableOpacity>
             </View>

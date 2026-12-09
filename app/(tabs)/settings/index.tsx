@@ -125,7 +125,7 @@ export default function SettingsScreen() {
       "Signed in")
     : "Not signed in";
 
-  const planSummary = isPro ? "Pro" : "Free plan";
+  const planSummary = isPro ? "PolyTune Encore" : "Free plan";
 
   const navigateTo = (href: Href) => {
     router.push(href);

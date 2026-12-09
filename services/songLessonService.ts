@@ -239,9 +239,15 @@ export const SongLessonService = {
             response.status === 402 ||
             data?.code === "song_lesson_quota_exceeded"
           ) {
+            const normalizedError =
+              typeof data?.error === "string"
+                ? data.error
+                    .replace(/Upgrade to Pro/gi, "Unlock PolyTune Encore")
+                    .replace(/PolyTune Pro/gi, "PolyTune Encore")
+                : "";
             throw new SongLessonQuotaError(
-              data?.error ||
-                "You've used today's free Song Lesson & Quiz. Upgrade to Pro for unlimited Song Lessons.",
+              normalizedError ||
+                "You've used today's free Song Lesson & Quiz. Unlock PolyTune Encore for unlimited Song Lessons.",
               data?.quota,
             );
           }

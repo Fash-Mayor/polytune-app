@@ -303,7 +303,7 @@ export function SongLessonModal({
           Alert.alert("Vocab Bank Limit Reached", err.message, [
             { text: "Not Now", style: "cancel" },
             {
-              text: "Upgrade to Pro",
+              text: "Unlock Encore",
               onPress: () => void handleUpgrade(false),
             },
           ]);
@@ -363,12 +363,12 @@ export function SongLessonModal({
           Alert.alert(
             "Free Vocab Cap Reached",
             savedCount > 0
-              ? `Saved ${savedCount} ${savedCount === 1 ? "word" : "words"}. Free accounts cap at ${freeVocabLimit} words — upgrade to Pro to save the remaining ${remaining}.`
-              : `Free accounts can save up to ${freeVocabLimit} words. Upgrade to Pro for unlimited vocabulary.`,
+              ? `Saved ${savedCount} ${savedCount === 1 ? "word" : "words"}. Free accounts cap at ${freeVocabLimit} words — unlock PolyTune Encore to save the remaining ${remaining}.`
+              : `Free accounts can save up to ${freeVocabLimit} words. Unlock PolyTune Encore for unlimited vocabulary.`,
             [
               { text: "Not Now", style: "cancel" },
               {
-                text: "Upgrade to Pro",
+                text: "Unlock Encore",
                 onPress: () => void handleUpgrade(false),
               },
             ],
@@ -651,7 +651,7 @@ export function SongLessonModal({
                 </Text>
                 <Text className="mt-1.5 text-sm text-center font-sans text-mine-muted">
                   {errorMessage ??
-                    "Free accounts include 1 new Song Lesson & Quiz per day. Upgrade to Pro for unlimited Song Lessons — already studied songs stay free to revisit."}
+                    "Free accounts include 1 new Song Lesson & Quiz per day. Unlock PolyTune Encore for unlimited Song Lessons — already studied songs stay free to revisit."}
                 </Text>
                 <TouchableOpacity
                   onPress={() => void handleUpgrade(true)}
@@ -663,7 +663,7 @@ export function SongLessonModal({
                   }}
                 >
                   <Text className="text-sm font-outfit-bold text-mine-bg">
-                    {isPaywallBusy ? "Loading..." : "Upgrade to Pro"}
+                    {isPaywallBusy ? "Loading..." : "Unlock Encore"}
                   </Text>
                 </TouchableOpacity>
               </View>

@@ -452,7 +452,7 @@ export function PronunciationCheckModal({
                 />
                 <Text className="mt-3 text-lg text-center font-outfit-bold text-mine-white">
                   {quotaHit.isProCap
-                    ? "Daily Pro Speaking Limit Reached"
+                    ? "Daily Encore Speaking Limit Reached"
                     : "Daily Free Speaking Limit Reached"}
                 </Text>
                 <Text className="mt-1.5 text-sm text-center font-sans text-mine-muted">
@@ -469,7 +469,7 @@ export function PronunciationCheckModal({
                     }}
                   >
                     <Text className="text-sm font-outfit-bold text-[#121212]">
-                      {paywallBusy ? "Loading..." : "Upgrade to Pro (30/day)"}
+                      {paywallBusy ? "Loading..." : "Unlock Encore (30/day)"}
                     </Text>
                   </TouchableOpacity>
                 ) : null}
@@ -658,7 +658,7 @@ export function PronunciationCheckModal({
 
             {quotaInfo ? (
               <Text className="mt-5 text-xs text-center font-sans text-mine-muted">
-                {quotaInfo.isPro ? "Pro" : "Free"} pronunciation checks used
+                {quotaInfo.isPro ? "Encore" : "Free"} pronunciation checks used
                 today: {quotaInfo.used}/{quotaInfo.limit}
               </Text>
             ) : null}

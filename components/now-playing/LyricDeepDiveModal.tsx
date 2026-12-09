@@ -230,7 +230,7 @@ export function LyricDeepDiveModal({
             [
               { text: "Not Now", style: "cancel" },
               {
-                text: "Upgrade to Pro",
+                text: "Unlock Encore",
                 onPress: () => void handleUpgrade(false),
               },
             ],
@@ -303,7 +303,7 @@ export function LyricDeepDiveModal({
         Alert.alert("Vocab Bank Limit Reached", err.message, [
           { text: "Not Now", style: "cancel" },
           {
-            text: "Upgrade to Pro",
+            text: "Unlock Encore",
             onPress: () => void handleUpgrade(false),
           },
         ]);
@@ -563,7 +563,7 @@ export function LyricDeepDiveModal({
                 </Text>
                 <Text className="mt-1.5 text-sm text-center font-sans text-mine-muted">
                   {errorMessage ??
-                    "You've used today's 3 free AI Deep Dives. Upgrade to Pro for unlimited lyric breakdowns & flashcards."}
+                    "You've used today's 3 free AI Deep Dives. Unlock PolyTune Encore for unlimited lyric breakdowns & flashcards."}
                 </Text>
                 <TouchableOpacity
                   onPress={() => void handleUpgrade(true)}
@@ -575,7 +575,7 @@ export function LyricDeepDiveModal({
                   }}
                 >
                   <Text className="text-sm font-outfit-bold text-mine-bg">
-                    {isPaywallBusy ? "Loading..." : "Upgrade to Pro"}
+                    {isPaywallBusy ? "Loading..." : "Unlock Encore"}
                   </Text>
                 </TouchableOpacity>
               </View>

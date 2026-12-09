@@ -165,9 +165,16 @@ export const PronunciationService = {
       data?.code === "pronunciation_pro_cap_reached"
     ) {
       const isProCap = data?.code === "pronunciation_pro_cap_reached";
+      const normalizedError =
+        typeof data?.error === "string"
+          ? data.error
+              .replace(/Upgrade to Pro/gi, "Unlock PolyTune Encore")
+              .replace(/\bPro pronunciation checks\b/gi, "Encore pronunciation checks")
+              .replace(/PolyTune Pro/gi, "PolyTune Encore")
+          : "";
       throw new PronunciationQuotaError(
-        data?.error ||
-          "You've reached today's pronunciation check limit. Upgrade to Pro for 30 daily AI checks.",
+        normalizedError ||
+          "You've reached today's pronunciation check limit. Unlock PolyTune Encore for 30 daily AI checks.",
         data?.quota,
         isProCap,
       );
