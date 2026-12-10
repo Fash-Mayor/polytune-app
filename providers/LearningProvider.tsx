@@ -36,8 +36,16 @@ import {
   getWordMasteryStatus,
   isVocabItemKnown,
 } from "../utils/songMastery";
+import {
+  DEFAULT_LEARNER_LEVEL,
+  normalizeSourceLanguageCode,
+  QUIZ_DRAW_SIZE,
+  QUIZ_PASS_THRESHOLD_PERCENT,
+  sanitizeLearnerLevel,
+} from "../utils/learnerLevel";
 import type {
   KnownWord,
+  LearnerLevel,
   LearningStats,
   SaveVocabInput,
   SongLesson,
@@ -67,8 +75,11 @@ type LearningContextValue = {
   dueCount: number;
   totalKnownCount: number;
   stats: LearningStats;
+  learnerLevel: LearnerLevel;
+  levelQuizPasses: number;
   isLoading: boolean;
   freeVocabLimit: number;
+  setLearnerLevel: (level: LearnerLevel) => Promise<void>;
   isWordSaved: (term: string, targetLanguage: TargetLanguageCode) => boolean;
   isWordKnown: (term: string, targetLanguage: TargetLanguageCode) => boolean;
   getWordStatus: (
@@ -359,6 +370,31 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
     [],
   );
 
+  const setLearnerLevel = useCallback(
+    async (nextLevel: LearnerLevel) => {
+      const sanitized = sanitizeLearnerLevel(nextLevel);
+      if (sanitized === statsRef.current.learnerLevel) return;
+
+      clearDeepDiveSessionCache();
+      const nextStats: LearningStats = {
+        ...statsRef.current,
+        learnerLevel: sanitized,
+        levelQuizPasses: 0,
+        levelPassedKeys: [],
+        updatedAt: new Date().toISOString(),
+      };
+
+      if (!userId) {
+        statsRef.current = nextStats;
+        setStats(nextStats);
+        return;
+      }
+
+      await persistStats(userId, nextStats);
+    },
+    [userId, persistStats],
+  );
+
   const recordStudyActivity = useCallback(async () => {
     if (!userId) return;
     const todayStr = getLocalDateString();
@@ -435,6 +471,7 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
         isPhrase: Boolean(input.isPhrase),
         manuallyKnown: false,
         targetLanguage: input.targetLanguage,
+        sourceLanguage: normalizeSourceLanguageCode(input.sourceLanguage),
         songTitle: input.songTitle.trim(),
         songArtist: input.songArtist.trim(),
         lyricLine: input.lyricLine.trim(),
@@ -749,6 +786,14 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
       );
       const nowIso = new Date().toISOString();
       const keyWordTerms = extractKeyWordTermsFromLesson(input.lesson);
+      const activeLevel = sanitizeLearnerLevel(
+        input.lesson.learnerLevel ?? statsRef.current.learnerLevel,
+      );
+      const resolvedSourceLang =
+        normalizeSourceLanguageCode(input.lesson.sourceLanguage) ||
+        existing?.sourceLanguage ||
+        "";
+      const quizDrawTotal = Math.min(QUIZ_DRAW_SIZE, input.lesson.quiz.length);
 
       const nextProgress: UserSongProgress = {
         id: existing?.id ?? makeTempId(),
@@ -756,12 +801,15 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
         trackTitle: input.trackTitle.trim(),
         artistName: input.artistName.trim(),
         targetLanguage: input.targetLanguage,
+        learnerLevel: activeLevel,
+        sourceLanguage: resolvedSourceLang,
         difficultyLabel: input.lesson.difficulty,
         cefrLevel: input.lesson.cefrLevel,
         keyWordTerms,
         bestQuizScore: existing?.bestQuizScore ?? 0,
-        quizTotal: existing?.quizTotal || input.lesson.quiz.length,
+        quizTotal: existing?.quizTotal || quizDrawTotal,
         quizAttempts: existing?.quizAttempts ?? 0,
+        levelScores: existing?.levelScores ?? {},
         lastStudiedAt: nowIso,
         createdAt: existing?.createdAt ?? nowIso,
         updatedAt: nowIso,
@@ -787,8 +835,26 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
       const existing = songProgressRef.current.find(
         (p) => p.songKey === songKey,
       );
-      const nowIso = new Date().toISOString();
+      const now = new Date();
+      const nowIso = now.toISOString();
       const keyWordTerms = extractKeyWordTermsFromLesson(input.lesson);
+      const activeLevel = sanitizeLearnerLevel(
+        input.lesson.learnerLevel ?? statsRef.current.learnerLevel,
+      );
+      const resolvedSourceLang =
+        normalizeSourceLanguageCode(input.lesson.sourceLanguage) ||
+        existing?.sourceLanguage ||
+        "";
+
+      const prevLevelScore = existing?.levelScores?.[activeLevel];
+      const nextLevelScores = {
+        ...(existing?.levelScores ?? {}),
+        [activeLevel]: {
+          bestScore: Math.max(prevLevelScore?.bestScore ?? 0, input.score),
+          quizTotal: Math.max(input.total, prevLevelScore?.quizTotal ?? 0),
+          attempts: (prevLevelScore?.attempts ?? 0) + 1,
+        },
+      };
 
       const nextProgress: UserSongProgress = {
         id: existing?.id ?? makeTempId(),
@@ -796,22 +862,55 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
         trackTitle: input.trackTitle.trim(),
         artistName: input.artistName.trim(),
         targetLanguage: input.targetLanguage,
+        learnerLevel: activeLevel,
+        sourceLanguage: resolvedSourceLang,
         difficultyLabel: input.lesson.difficulty,
         cefrLevel: input.lesson.cefrLevel,
         keyWordTerms,
         bestQuizScore: Math.max(existing?.bestQuizScore ?? 0, input.score),
         quizTotal: Math.max(input.total, existing?.quizTotal ?? 0),
         quizAttempts: (existing?.quizAttempts ?? 0) + 1,
+        levelScores: nextLevelScores,
         lastStudiedAt: nowIso,
         createdAt: existing?.createdAt ?? nowIso,
         updatedAt: nowIso,
       };
 
       const saved = await saveSongProgressItem(userId, nextProgress);
-      await recordStudyActivity();
+
+      // Update streak AND 0/100 quiz-pass counter in a single atomic persistStats call
+      const todayStr = getLocalDateString(now);
+      let nextStats =
+        statsRef.current.lastStudyDate === todayStr
+          ? statsRef.current
+          : computeUpdatedStreak(statsRef.current, todayStr, false);
+
+      const scorePercent =
+        input.total > 0 ? Math.round((input.score / input.total) * 100) : 0;
+      if (
+        scorePercent >= QUIZ_PASS_THRESHOLD_PERCENT &&
+        nextStats.learnerLevel === activeLevel
+      ) {
+        const passKey = input.lesson.revisionId
+          ? `${songKey}::${activeLevel}::${input.lesson.revisionId}`
+          : `${songKey}::${activeLevel}`;
+        if (!nextStats.levelPassedKeys.includes(passKey)) {
+          nextStats = {
+            ...nextStats,
+            levelQuizPasses: nextStats.levelQuizPasses + 1,
+            levelPassedKeys: [...nextStats.levelPassedKeys, passKey],
+            updatedAt: nowIso,
+          };
+        }
+      }
+
+      if (nextStats !== statsRef.current) {
+        await persistStats(userId, nextStats);
+      }
+
       return saved;
     },
-    [userId, saveSongProgressItem, recordStudyActivity],
+    [userId, saveSongProgressItem, persistStats],
   );
 
   const refresh = useCallback(async () => {
@@ -830,8 +929,11 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
       dueCount: dueCards.length,
       totalKnownCount,
       stats,
+      learnerLevel: stats.learnerLevel ?? DEFAULT_LEARNER_LEVEL,
+      levelQuizPasses: stats.levelQuizPasses ?? 0,
       isLoading,
       freeVocabLimit: FREE_VOCAB_LIMIT,
+      setLearnerLevel,
       isWordSaved,
       isWordKnown,
       getWordStatus,
@@ -853,6 +955,7 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
       totalKnownCount,
       stats,
       isLoading,
+      setLearnerLevel,
       isWordSaved,
       isWordKnown,
       getWordStatus,

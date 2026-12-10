@@ -5,11 +5,17 @@ import { useRouter, type Href } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Constants from "expo-constants";
 import { LanguagePickerModal } from "../../../components/LanguagePickerModal";
+import { LearningLevelModal } from "../../../components/settings/LearningLevelModal";
 import { StudyReminderModal } from "../../../components/settings/StudyReminderModal";
 import { getTargetLanguageMeta } from "../../../constants/languages";
+import {
+  LEARNER_LEVEL_META,
+  LEVEL_UP_QUIZ_PASS_TARGET,
+} from "../../../utils/learnerLevel";
 import { formatReminderTime } from "../../../utils/studyReminder";
 import { useTheme } from "../../../hooks/useTheme";
 import { usePreferences } from "../../../hooks/usePreferences";
+import { useLearning } from "../../../hooks/useLearning";
 import type { LineKind } from "../../../providers/PreferencesProvider";
 import { useAuth } from "../../../hooks/useAuth";
 import { usePurchases } from "../../../hooks/usePurchases";
@@ -98,9 +104,16 @@ export default function SettingsScreen() {
     studyReminder,
   } = usePreferences();
   const [showLanguagePicker, setShowLanguagePicker] = useState(false);
+  const [showLevelModal, setShowLevelModal] = useState(false);
   const [showReminderModal, setShowReminderModal] = useState(false);
   const { user } = useAuth();
   const { isPro } = usePurchases();
+  const { learnerLevel, levelQuizPasses } = useLearning();
+  const levelMeta = LEARNER_LEVEL_META[learnerLevel];
+  const cappedPasses = Math.min(levelQuizPasses, LEVEL_UP_QUIZ_PASS_TARGET);
+  const levelReadyToAdvance =
+    levelMeta.nextLevel !== null &&
+    levelQuizPasses >= LEVEL_UP_QUIZ_PASS_TARGET;
   const targetLangMeta = getTargetLanguageMeta(targetLanguage);
   const activeLanguageLabel =
     targetLangMeta.nativeName !== targetLangMeta.name
@@ -210,6 +223,42 @@ export default function SettingsScreen() {
       />
 
       <SettingsLinkCard
+        icon="stairs-up"
+        title="Learning Level"
+        subtitle={
+          levelMeta.nextLevel
+            ? `${levelMeta.label} (${levelMeta.cefrRange}) • ${cappedPasses}/${LEVEL_UP_QUIZ_PASS_TARGET} quizzes passed (≥80%)`
+            : `${levelMeta.label} (${levelMeta.cefrRange}) • Top tier (${levelQuizPasses} passed)`
+        }
+        accentColor={accentColor}
+        trailingAccessory={
+          levelReadyToAdvance ? (
+            <View
+              className="px-2 py-0.5 rounded-md"
+              style={{ backgroundColor: "#10B98126" }}
+            >
+              <Text className="text-[11px] font-outfit-bold text-emerald-400">
+                LEVEL UP
+              </Text>
+            </View>
+          ) : (
+            <View
+              className="px-2 py-0.5 rounded-md"
+              style={{ backgroundColor: `${accentColor}22` }}
+            >
+              <Text
+                className="text-[11px] font-outfit-bold"
+                style={{ color: accentColor }}
+              >
+                {levelMeta.label.toUpperCase()}
+              </Text>
+            </View>
+          )
+        }
+        onPress={() => setShowLevelModal(true)}
+      />
+
+      <SettingsLinkCard
         icon="bell-ring-outline"
         title="Study Reminders"
         subtitle={
@@ -260,6 +309,11 @@ export default function SettingsScreen() {
       <StudyReminderModal
         visible={showReminderModal}
         onClose={() => setShowReminderModal(false)}
+      />
+
+      <LearningLevelModal
+        visible={showLevelModal}
+        onClose={() => setShowLevelModal(false)}
       />
     </ScrollView>
   );

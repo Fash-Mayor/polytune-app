@@ -43,6 +43,19 @@ export type SrsRating = "again" | "good" | "easy";
 
 export type WordMasteryStatus = "known" | "learning" | "unseen";
 
+export type LearnerLevel = "beginner" | "intermediate" | "advanced";
+
+export type SongLevelScore = {
+  bestScore: number;
+  quizTotal: number;
+  attempts: number;
+};
+
+export type SongLessonRegenQuota = {
+  used: number;
+  limit: number;
+};
+
 export type VocabItem = {
   id: string;
   term: string;
@@ -57,6 +70,7 @@ export type VocabItem = {
   isPhrase: boolean;
   manuallyKnown: boolean;
   targetLanguage: TargetLanguageCode;
+  sourceLanguage: string;
   songTitle: string;
   songArtist: string;
   lyricLine: string;
@@ -84,6 +98,7 @@ export type SaveVocabInput = {
   nuance?: string;
   isPhrase?: boolean;
   targetLanguage: TargetLanguageCode;
+  sourceLanguage?: string;
   songTitle: string;
   songArtist: string;
   lyricLine: string;
@@ -132,6 +147,8 @@ export type SongQuizQuestion = {
 
 export type SongLesson = {
   sourceLanguage?: string;
+  learnerLevel?: LearnerLevel;
+  revisionId?: string;
   difficulty: SongDifficulty;
   cefrLevel: string;
   summary: string;
@@ -152,12 +169,15 @@ export type UserSongProgress = {
   trackTitle: string;
   artistName: string;
   targetLanguage: TargetLanguageCode;
+  learnerLevel: LearnerLevel;
+  sourceLanguage: string;
   difficultyLabel: string;
   cefrLevel: string;
   keyWordTerms: string[];
   bestQuizScore: number;
   quizTotal: number;
   quizAttempts: number;
+  levelScores: Partial<Record<LearnerLevel, SongLevelScore>>;
   lastStudiedAt: string;
   createdAt: string;
   updatedAt: string;
@@ -177,6 +197,9 @@ export type LearningStats = {
   totalReviews: number;
   todayReviews: number;
   todayDate: string | null;
+  learnerLevel: LearnerLevel;
+  levelQuizPasses: number;
+  levelPassedKeys: string[];
   updatedAt: string;
 };
 

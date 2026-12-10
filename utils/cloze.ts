@@ -109,6 +109,9 @@ export function createEmptyLearningStats(): LearningStats {
     totalReviews: 0,
     todayReviews: 0,
     todayDate: null,
+    learnerLevel: "beginner",
+    levelQuizPasses: 0,
+    levelPassedKeys: [],
     updatedAt: new Date().toISOString(),
   };
 }
@@ -149,6 +152,7 @@ export function computeUpdatedStreak(
       : 0;
 
   return {
+    ...stats,
     currentStreak,
     longestStreak,
     lastStudyDate:

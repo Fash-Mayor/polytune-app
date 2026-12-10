@@ -5,7 +5,11 @@ import {
   DEFAULT_TARGET_LANGUAGE,
   type TargetLanguageCode,
 } from "../constants/languages";
-import type { DeepDiveQuota, LyricExplanation } from "../types/learning";
+import type {
+  DeepDiveQuota,
+  LearnerLevel,
+  LyricExplanation,
+} from "../types/learning";
 
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL ?? "";
 const SUPABASE_FUNCTION_URL =
@@ -46,6 +50,7 @@ export type ExplainLyricInput = {
   previousLine?: string;
   nextLine?: string;
   targetLanguage?: TargetLanguageCode;
+  learnerLevel?: LearnerLevel;
 };
 
 export type ExplainLyricResult = {
@@ -63,11 +68,13 @@ let cacheGeneration = 0;
 
 function buildSessionKey(input: ExplainLyricInput): string {
   const lang = input.targetLanguage ?? DEFAULT_TARGET_LANGUAGE;
+  const level = input.learnerLevel ?? "beginner";
   return [
     input.trackTitle.trim().toLowerCase(),
     input.artistName.trim().toLowerCase(),
     input.originalLine.trim().toLowerCase(),
     lang,
+    level,
   ].join("::");
 }
 
@@ -153,6 +160,7 @@ export const DeepDiveService = {
           previousLine: input.previousLine ?? "",
           nextLine: input.nextLine ?? "",
           targetLanguage: input.targetLanguage ?? DEFAULT_TARGET_LANGUAGE,
+          ...(input.learnerLevel ? { learnerLevel: input.learnerLevel } : {}),
         });
 
         let data: any = null;

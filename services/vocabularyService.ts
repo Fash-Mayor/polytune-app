@@ -8,10 +8,16 @@ import {
   createEmptyLearningStats,
   normalizeTerm,
 } from "../utils/cloze";
+import {
+  normalizeSourceLanguageCode,
+  sanitizeLearnerLevel,
+} from "../utils/learnerLevel";
 import type { SrsCardSnapshot } from "../utils/fsrs";
 import type {
   KnownWord,
+  LearnerLevel,
   LearningStats,
+  SongLevelScore,
   SrsState,
   UserSongProgress,
   VocabItem,
@@ -24,13 +30,13 @@ export const LOCAL_PERSIST_DEBOUNCE_MS = 250;
 export const FULL_SYNC_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 const USER_VOCAB_SELECT_COLUMNS =
-  "id,term,normalized_term,surface_form,reading,phonetic,ipa,part_of_speech,meaning,nuance,is_phrase,manually_known,target_language,song_title,song_artist,lyric_line,lyric_romanised,lyric_translation,srs_state,stability,difficulty,reps,lapses,due_at,last_reviewed_at,created_at,updated_at";
+  "id,term,normalized_term,surface_form,reading,phonetic,ipa,part_of_speech,meaning,nuance,is_phrase,manually_known,target_language,source_language,song_title,song_artist,lyric_line,lyric_romanised,lyric_translation,srs_state,stability,difficulty,reps,lapses,due_at,last_reviewed_at,created_at,updated_at";
 const USER_KNOWN_WORDS_SELECT_COLUMNS =
   "id,term,normalized_term,target_language,created_at";
 const USER_SONG_PROGRESS_SELECT_COLUMNS =
-  "id,song_key,track_title,artist_name,target_language,difficulty_label,cefr_level,key_word_terms,best_quiz_score,quiz_total,quiz_attempts,last_studied_at,created_at,updated_at";
+  "id,song_key,track_title,artist_name,target_language,learner_level,source_language,difficulty_label,cefr_level,key_word_terms,best_quiz_score,quiz_total,quiz_attempts,level_scores,last_studied_at,created_at,updated_at";
 const USER_LEARNING_STATS_SELECT_COLUMNS =
-  "current_streak,longest_streak,last_study_date,total_reviews,today_reviews,today_date,updated_at";
+  "current_streak,longest_streak,last_study_date,total_reviews,today_reviews,today_date,learner_level,level_quiz_passes,level_passed_keys,updated_at";
 
 export class VocabLimitError extends Error {
   limit: number;
@@ -405,6 +411,7 @@ function sanitizeLocalVocabItem(raw: Record<string, any>): VocabItem {
     isPhrase: Boolean(raw.isPhrase),
     manuallyKnown: Boolean(raw.manuallyKnown),
     targetLanguage: sanitizeTargetLanguage(raw.targetLanguage),
+    sourceLanguage: normalizeSourceLanguageCode(raw.sourceLanguage),
     songTitle: String(raw.songTitle ?? ""),
     songArtist: String(raw.songArtist ?? ""),
     lyricLine: String(raw.lyricLine ?? ""),
@@ -439,6 +446,7 @@ function rowToVocabItem(row: Record<string, any>): VocabItem {
     isPhrase: Boolean(row.is_phrase),
     manuallyKnown: Boolean(row.manually_known),
     targetLanguage: sanitizeTargetLanguage(row.target_language),
+    sourceLanguage: normalizeSourceLanguageCode(row.source_language),
     songTitle: String(row.song_title ?? ""),
     songArtist: String(row.song_artist ?? ""),
     lyricLine: String(row.lyric_line ?? ""),
@@ -471,6 +479,7 @@ function vocabItemToDbRow(userId: string, item: VocabItem) {
     is_phrase: item.isPhrase,
     manually_known: item.manuallyKnown,
     target_language: item.targetLanguage,
+    source_language: item.sourceLanguage,
     song_title: item.songTitle,
     song_artist: item.songArtist,
     lyric_line: item.lyricLine,
@@ -498,6 +507,47 @@ function rowToKnownWord(row: Record<string, any>): KnownWord {
   };
 }
 
+function sanitizeLevelScores(
+  raw: unknown,
+): Partial<Record<LearnerLevel, SongLevelScore>> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const result: Partial<Record<LearnerLevel, SongLevelScore>> = {};
+  for (const level of ["beginner", "intermediate", "advanced"] as const) {
+    const entry = (raw as Record<string, any>)[level];
+    if (!entry || typeof entry !== "object") continue;
+    result[level] = {
+      bestScore: Number(entry.bestScore ?? 0) || 0,
+      quizTotal: Number(entry.quizTotal ?? 0) || 0,
+      attempts: Number(entry.attempts ?? 0) || 0,
+    };
+  }
+  return result;
+}
+
+function sanitizeLocalSongProgress(raw: Record<string, any>): UserSongProgress {
+  return {
+    id: String(raw.id ?? ""),
+    songKey: String(raw.songKey ?? ""),
+    trackTitle: String(raw.trackTitle ?? ""),
+    artistName: String(raw.artistName ?? ""),
+    targetLanguage: sanitizeTargetLanguage(raw.targetLanguage),
+    learnerLevel: sanitizeLearnerLevel(raw.learnerLevel),
+    sourceLanguage: normalizeSourceLanguageCode(raw.sourceLanguage),
+    difficultyLabel: String(raw.difficultyLabel ?? ""),
+    cefrLevel: String(raw.cefrLevel ?? ""),
+    keyWordTerms: Array.isArray(raw.keyWordTerms)
+      ? raw.keyWordTerms.map((t: unknown) => String(t ?? "")).filter(Boolean)
+      : [],
+    bestQuizScore: Number(raw.bestQuizScore ?? 0) || 0,
+    quizTotal: Number(raw.quizTotal ?? 0) || 0,
+    quizAttempts: Number(raw.quizAttempts ?? 0) || 0,
+    levelScores: sanitizeLevelScores(raw.levelScores),
+    lastStudiedAt: String(raw.lastStudiedAt ?? new Date().toISOString()),
+    createdAt: String(raw.createdAt ?? new Date().toISOString()),
+    updatedAt: String(raw.updatedAt ?? new Date().toISOString()),
+  };
+}
+
 function rowToSongProgress(row: Record<string, any>): UserSongProgress {
   return {
     id: String(row.id),
@@ -505,6 +555,8 @@ function rowToSongProgress(row: Record<string, any>): UserSongProgress {
     trackTitle: String(row.track_title ?? ""),
     artistName: String(row.artist_name ?? ""),
     targetLanguage: sanitizeTargetLanguage(row.target_language),
+    learnerLevel: sanitizeLearnerLevel(row.learner_level),
+    sourceLanguage: normalizeSourceLanguageCode(row.source_language),
     difficultyLabel: String(row.difficulty_label ?? ""),
     cefrLevel: String(row.cefr_level ?? ""),
     keyWordTerms: Array.isArray(row.key_word_terms)
@@ -513,6 +565,7 @@ function rowToSongProgress(row: Record<string, any>): UserSongProgress {
     bestQuizScore: Number(row.best_quiz_score ?? 0) || 0,
     quizTotal: Number(row.quiz_total ?? 0) || 0,
     quizAttempts: Number(row.quiz_attempts ?? 0) || 0,
+    levelScores: sanitizeLevelScores(row.level_scores),
     lastStudiedAt: String(row.last_studied_at ?? new Date().toISOString()),
     createdAt: String(row.created_at ?? new Date().toISOString()),
     updatedAt: String(row.updated_at ?? new Date().toISOString()),
@@ -526,14 +579,35 @@ function songProgressToDbRow(userId: string, progress: UserSongProgress) {
     track_title: progress.trackTitle,
     artist_name: progress.artistName,
     target_language: progress.targetLanguage,
+    learner_level: progress.learnerLevel,
+    source_language: progress.sourceLanguage,
     difficulty_label: progress.difficultyLabel,
     cefr_level: progress.cefrLevel,
     key_word_terms: progress.keyWordTerms,
     best_quiz_score: progress.bestQuizScore,
     quiz_total: progress.quizTotal,
     quiz_attempts: progress.quizAttempts,
+    level_scores: progress.levelScores,
     last_studied_at: progress.lastStudiedAt,
     updated_at: progress.updatedAt,
+  };
+}
+
+function sanitizeLearningStats(raw: Record<string, any>): LearningStats {
+  const base = createEmptyLearningStats();
+  return {
+    currentStreak: Number(raw.currentStreak ?? base.currentStreak) || 0,
+    longestStreak: Number(raw.longestStreak ?? base.longestStreak) || 0,
+    lastStudyDate: raw.lastStudyDate ? String(raw.lastStudyDate) : null,
+    totalReviews: Number(raw.totalReviews ?? base.totalReviews) || 0,
+    todayReviews: Number(raw.todayReviews ?? base.todayReviews) || 0,
+    todayDate: raw.todayDate ? String(raw.todayDate) : null,
+    learnerLevel: sanitizeLearnerLevel(raw.learnerLevel),
+    levelQuizPasses: Math.max(0, Number(raw.levelQuizPasses ?? 0) || 0),
+    levelPassedKeys: Array.isArray(raw.levelPassedKeys)
+      ? raw.levelPassedKeys.map((k: unknown) => String(k ?? "")).filter(Boolean)
+      : [],
+    updatedAt: String(raw.updatedAt ?? base.updatedAt),
   };
 }
 
@@ -545,6 +619,11 @@ function rowToLearningStats(row: Record<string, any>): LearningStats {
     totalReviews: Number(row.total_reviews ?? 0) || 0,
     todayReviews: Number(row.today_reviews ?? 0) || 0,
     todayDate: row.today_date ? String(row.today_date) : null,
+    learnerLevel: sanitizeLearnerLevel(row.learner_level),
+    levelQuizPasses: Math.max(0, Number(row.level_quiz_passes ?? 0) || 0),
+    levelPassedKeys: Array.isArray(row.level_passed_keys)
+      ? row.level_passed_keys.map((k: unknown) => String(k ?? "")).filter(Boolean)
+      : [],
     updatedAt: String(row.updated_at ?? new Date().toISOString()),
   };
 }
@@ -685,11 +764,11 @@ export const VocabularyService = {
           ? (parsedKnown as KnownWord[])
           : [],
         songProgress: Array.isArray(parsedProgress)
-          ? (parsedProgress as UserSongProgress[])
+          ? parsedProgress.map((item) => sanitizeLocalSongProgress(item))
           : [],
         stats:
           parsedStats && typeof parsedStats === "object"
-            ? { ...createEmptyLearningStats(), ...parsedStats }
+            ? sanitizeLearningStats(parsedStats)
             : createEmptyLearningStats(),
       };
     } catch (e) {
@@ -886,6 +965,9 @@ export const VocabularyService = {
             total_reviews: op.stats.totalReviews,
             today_reviews: op.stats.todayReviews,
             today_date: op.stats.todayDate,
+            learner_level: op.stats.learnerLevel,
+            level_quiz_passes: op.stats.levelQuizPasses,
+            level_passed_keys: op.stats.levelPassedKeys,
             updated_at: op.stats.updatedAt,
           },
         ],

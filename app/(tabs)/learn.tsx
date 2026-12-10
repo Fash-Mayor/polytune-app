@@ -19,10 +19,14 @@ import { usePreferences } from "../../hooks/usePreferences";
 import { useTheme } from "../../hooks/useTheme";
 import { usePurchases } from "../../hooks/usePurchases";
 import {
-  SUPPORTED_TARGET_LANGUAGES,
   getTargetLanguageMeta,
   type TargetLanguageCode,
 } from "../../constants/languages";
+import {
+  getSourceLanguageDisplay,
+  LEARNER_LEVEL_META,
+  resolveVocabSourceLanguage,
+} from "../../utils/learnerLevel";
 import { formatInterval, isCardDue, isCardFsrsMastered } from "../../utils/fsrs";
 import {
   buildCanonicalSongKey,
@@ -102,9 +106,7 @@ export default function LearnScreen() {
   } = useLearning();
 
   const [activeSection, setActiveSection] = useState<"vocab" | "songs">("vocab");
-  const [selectedLang, setSelectedLang] = useState<"all" | TargetLanguageCode>(
-    "all",
-  );
+  const [selectedLang, setSelectedLang] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [reviewModalVisible, setReviewModalVisible] = useState(false);
@@ -121,11 +123,22 @@ export default function LearnScreen() {
   const [paywallBusy, setPaywallBusy] = useState(false);
 
   const availableLanguages = useMemo(() => {
-    const present = new Set<TargetLanguageCode>();
+    const counts = new Map<string, number>();
     for (const item of vocab) {
-      present.add(item.targetLanguage);
+      const sourceCode = resolveVocabSourceLanguage(item) || "other";
+      counts.set(sourceCode, (counts.get(sourceCode) ?? 0) + 1);
     }
-    return SUPPORTED_TARGET_LANGUAGES.filter((lang) => present.has(lang.code));
+    return Array.from(counts.entries())
+      .map(([code, count]) => ({
+        ...getSourceLanguageDisplay(code),
+        code,
+        count,
+      }))
+      .sort((a, b) => {
+        if (a.code === "other") return 1;
+        if (b.code === "other") return -1;
+        return b.count - a.count;
+      });
   }, [vocab]);
 
   useEffect(() => {
@@ -146,8 +159,9 @@ export default function LearnScreen() {
   const filteredVocab = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return vocab.filter((item) => {
-      if (selectedLang !== "all" && item.targetLanguage !== selectedLang) {
-        return false;
+      if (selectedLang !== "all") {
+        const itemSource = resolveVocabSourceLanguage(item) || "other";
+        if (itemSource !== selectedLang) return false;
       }
       if (!q) return true;
       return (
@@ -177,6 +191,7 @@ export default function LearnScreen() {
         vocab,
         knownWords,
       );
+      const activeLevelScore = p.levelScores?.[p.learnerLevel];
       models.push({
         songKey: p.songKey,
         trackTitle: p.trackTitle,
@@ -189,9 +204,9 @@ export default function LearnScreen() {
         learningCount: breakdown.learningCount,
         totalTracked: breakdown.totalKeyWords,
         masteryPercent: breakdown.masteryPercent,
-        bestQuizScore: p.bestQuizScore,
-        quizTotal: p.quizTotal,
-        quizAttempts: p.quizAttempts,
+        bestQuizScore: activeLevelScore?.bestScore ?? p.bestQuizScore,
+        quizTotal: activeLevelScore?.quizTotal ?? p.quizTotal,
+        quizAttempts: activeLevelScore?.attempts ?? p.quizAttempts,
         progressRow: p,
       });
     }
@@ -333,6 +348,7 @@ export default function LearnScreen() {
         trackTitle: song.trackTitle,
         artistName: song.artistName,
         targetLanguage: song.targetLanguage,
+        learnerLevel: song.progressRow?.learnerLevel,
       });
     },
     [],
@@ -367,6 +383,10 @@ export default function LearnScreen() {
   const renderVocabItem = useCallback(
     ({ item }: { item: VocabItem }) => {
       const langMeta = getTargetLanguageMeta(item.targetLanguage);
+      const sourceCode = resolveVocabSourceLanguage(item);
+      const sourceDisplay = sourceCode
+        ? getSourceLanguageDisplay(sourceCode)
+        : null;
       const badge = getDueBadge(item);
       const isExpanded = expandedId === item.id;
       const fsrsMastered = isCardFsrsMastered(item);
@@ -459,7 +479,9 @@ export default function LearnScreen() {
           <View className="mt-3 flex-row flex-wrap items-center gap-2">
             <View className="rounded-md bg-mine-card px-2 py-0.5">
               <Text className="text-[11px] font-outfit-semibold text-mine-muted">
-                {langMeta.shortLabel}
+                {sourceDisplay && sourceDisplay.code !== item.targetLanguage
+                  ? `${sourceDisplay.shortLabel} → ${langMeta.shortLabel}`
+                  : langMeta.shortLabel}
               </Text>
             </View>
             {item.isPhrase ? (
@@ -634,10 +656,17 @@ export default function LearnScreen() {
                   {langMeta.shortLabel}
                 </Text>
               </View>
-              {item.cefrLevel ? (
+              {item.progressRow?.learnerLevel || item.cefrLevel ? (
                 <View className="rounded-md bg-mine-card border border-mine-border px-2 py-0.5">
                   <Text className="text-[10px] font-outfit-bold text-mine-muted">
-                    {item.cefrLevel}
+                    {[
+                      item.progressRow?.learnerLevel
+                        ? LEARNER_LEVEL_META[item.progressRow.learnerLevel].label
+                        : "",
+                      item.cefrLevel,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </Text>
                 </View>
               ) : null}

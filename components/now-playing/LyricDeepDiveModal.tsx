@@ -31,6 +31,7 @@ import {
   formatPhoneticDisplay,
   formatPronunciationLines,
 } from "../../utils/songMastery";
+import { LEARNER_LEVEL_META } from "../../utils/learnerLevel";
 import type { LyricLine } from "../../types/lyrics";
 import type {
   DeepDiveQuota,
@@ -73,6 +74,7 @@ export function LyricDeepDiveModal({
     saveVocab,
     toggleWordKnown,
     recordStudyActivity,
+    learnerLevel,
     freeVocabLimit,
     vocab,
   } = useLearning();
@@ -125,6 +127,7 @@ export function LyricDeepDiveModal({
           previousLine,
           nextLine,
           targetLanguage,
+          learnerLevel,
         });
         if (cancelled) return;
         setExplanation(res.explanation);
@@ -132,6 +135,7 @@ export function LyricDeepDiveModal({
         void recordStudyActivity();
         posthog?.capture("Deep_Dive_Opened", {
           targetLanguage,
+          learnerLevel,
           cached: res.cached,
         });
       } catch (err: any) {
@@ -166,6 +170,7 @@ export function LyricDeepDiveModal({
     previousLine,
     nextLine,
     targetLanguage,
+    learnerLevel,
     retryCounter,
     recordStudyActivity,
     posthog,
@@ -211,6 +216,7 @@ export function LyricDeepDiveModal({
           nuance: explanation?.grammarNote ?? "",
           isPhrase: false,
           targetLanguage,
+          sourceLanguage: explanation?.sourceLanguage,
           songTitle: trackTitle,
           songArtist: artistName,
           lyricLine: line.o,
@@ -287,6 +293,7 @@ export function LyricDeepDiveModal({
         nuance: explanation?.grammarNote ?? "",
         isPhrase: true,
         targetLanguage,
+        sourceLanguage: explanation?.sourceLanguage,
         songTitle: trackTitle,
         songArtist: artistName,
         lyricLine: line.o,
@@ -385,6 +392,11 @@ export function LyricDeepDiveModal({
                     style={{ color: accentColor }}
                   >
                     {langMeta.shortLabel}
+                  </Text>
+                </View>
+                <View className="px-2 py-0.5 rounded-md bg-mine-bg border border-mine-border">
+                  <Text className="text-[10px] font-outfit-bold text-mine-muted">
+                    {LEARNER_LEVEL_META[learnerLevel].label}
                   </Text>
                 </View>
               </View>

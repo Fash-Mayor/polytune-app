@@ -7,7 +7,13 @@ import {
   type TargetLanguageCode,
 } from "../constants/languages";
 import { buildCanonicalSongKey } from "../utils/songMastery";
-import type { SongLesson, SongLessonQuota } from "../types/learning";
+import { DEFAULT_LEARNER_LEVEL } from "../utils/learnerLevel";
+import type {
+  LearnerLevel,
+  SongLesson,
+  SongLessonQuota,
+  SongLessonRegenQuota,
+} from "../types/learning";
 
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL ?? "";
 const SUPABASE_FUNCTION_URL =
@@ -48,19 +54,43 @@ export class SongLessonLyricsRequiredError extends Error {
   }
 }
 
+export class SongLessonEncoreRequiredError extends Error {
+  constructor(
+    message = "Generating a fresh Song Lesson & Quiz is a PolyTune Encore perk.",
+  ) {
+    super(message);
+    this.name = "SongLessonEncoreRequiredError";
+  }
+}
+
+export class SongLessonRegenQuotaError extends Error {
+  regenQuota?: SongLessonRegenQuota;
+
+  constructor(message: string, regenQuota?: SongLessonRegenQuota) {
+    super(message);
+    this.name = "SongLessonRegenQuotaError";
+    this.regenQuota = regenQuota;
+  }
+}
+
 export type FetchSongLessonInput = {
   userId?: string | null;
   trackTitle: string;
   artistName: string;
   targetLanguage?: TargetLanguageCode;
+  learnerLevel?: LearnerLevel;
   lyricsLines?: string[];
+  regenerate?: boolean;
+  avoidKeyWords?: string[];
 };
 
 export type FetchSongLessonResult = {
   songKey: string;
   lesson: SongLesson;
   cached: boolean;
+  regenerated?: boolean;
   quota?: SongLessonQuota;
+  regenQuota?: SongLessonRegenQuota;
 };
 
 type StoredLessonCacheEntry = {
@@ -147,20 +177,25 @@ export const SongLessonService = {
     input: FetchSongLessonInput,
   ): Promise<FetchSongLessonResult> {
     const targetLanguage = input.targetLanguage ?? DEFAULT_TARGET_LANGUAGE;
+    const learnerLevel = input.learnerLevel ?? DEFAULT_LEARNER_LEVEL;
+    const regenerate = input.regenerate === true;
     const songKey = buildCanonicalSongKey(
       input.trackTitle,
       input.artistName,
       targetLanguage,
     );
+    const localCacheKey = `${songKey}::${learnerLevel}`;
 
-    const memKey = `${input.userId ?? "anon"}::${songKey}`;
-    const memHit = memoryCache.get(memKey);
-    if (memHit) {
-      return { songKey, lesson: memHit, cached: true };
+    const memKey = `${input.userId ?? "anon"}::${localCacheKey}`;
+    if (!regenerate) {
+      const memHit = memoryCache.get(memKey);
+      if (memHit) {
+        return { songKey, lesson: memHit, cached: true };
+      }
     }
 
     const hasLyrics = (input.lyricsLines?.length ?? 0) > 0;
-    const inflightKey = `${memKey}::${hasLyrics ? "1" : "0"}`;
+    const inflightKey = `${memKey}::${hasLyrics ? "1" : "0"}::${regenerate ? "regen" : "std"}`;
     const existing = inFlightRequests.get(inflightKey);
     if (existing) {
       return existing;
@@ -172,12 +207,14 @@ export const SongLessonService = {
     requestPromise = (async (): Promise<FetchSongLessonResult> => {
       try {
         // 1. Instant local hit (0 ms, works offline for revisited Learn -> Songs entries)
-        const localHit = await SongLessonService.getCachedLesson(
-          input.userId,
-          songKey,
-        );
-        if (localHit) {
-          return { songKey, lesson: localHit, cached: true };
+        if (!regenerate) {
+          const localHit = await SongLessonService.getCachedLesson(
+            input.userId,
+            localCacheKey,
+          );
+          if (localHit) {
+            return { songKey, lesson: localHit, cached: true };
+          }
         }
 
         // 2. Authenticate and call song-lesson Edge Function
@@ -194,7 +231,12 @@ export const SongLessonService = {
           trackTitle: input.trackTitle,
           artistName: input.artistName,
           targetLanguage,
+          learnerLevel,
           lyricsLines: input.lyricsLines ?? [],
+          ...(regenerate ? { regenerate: true } : {}),
+          ...(regenerate && input.avoidKeyWords?.length
+            ? { avoidKeyWords: input.avoidKeyWords }
+            : {}),
         });
 
         let data: any = null;
@@ -233,6 +275,21 @@ export const SongLessonService = {
             );
             await new Promise((resolve) => setTimeout(resolve, waitMs));
             continue;
+          }
+
+          if (data?.code === "encore_required") {
+            throw new SongLessonEncoreRequiredError(data?.error);
+          }
+
+          if (
+            response.status === 429 ||
+            data?.code === "regen_quota_exceeded"
+          ) {
+            throw new SongLessonRegenQuotaError(
+              data?.error ||
+                "You've used today's 5 fresh Song Lesson regenerations. Your daily allowance resets at midnight UTC.",
+              data?.regenQuota,
+            );
           }
 
           if (
@@ -274,13 +331,14 @@ export const SongLessonService = {
           typeof data.songKey === "string" && data.songKey
             ? data.songKey
             : songKey;
+        const resolvedCacheKey = `${resolvedKey}::${learnerLevel}`;
         const lesson = data.lesson as SongLesson;
 
         const uid = input.userId ?? session.user?.id;
         if (generation === cacheGeneration) {
-          memoryCache.set(`${uid ?? "anon"}::${resolvedKey}`, lesson);
+          memoryCache.set(`${uid ?? "anon"}::${resolvedCacheKey}`, lesson);
           if (uid) {
-            void persistLessonToUserCache(uid, resolvedKey, lesson);
+            void persistLessonToUserCache(uid, resolvedCacheKey, lesson);
           }
         }
 
@@ -288,7 +346,9 @@ export const SongLessonService = {
           songKey: resolvedKey,
           lesson,
           cached: Boolean(data.cached),
+          regenerated: Boolean(data.regenerated),
           quota: data.quota,
+          regenQuota: data.regenQuota,
         };
       } finally {
         settled = true;

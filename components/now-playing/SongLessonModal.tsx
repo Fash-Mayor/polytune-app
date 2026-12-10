@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -21,22 +21,28 @@ import {
   type TargetLanguageCode,
 } from "../../constants/languages";
 import {
+  SongLessonEncoreRequiredError,
   SongLessonLyricsRequiredError,
   SongLessonQuotaError,
+  SongLessonRegenQuotaError,
   SongLessonService,
 } from "../../services/songLessonService";
 import { SpeechService } from "../../services/speechService";
 import { VocabLimitError } from "../../services/vocabularyService";
 import { PronunciationPlayButtons } from "../learn/PronunciationPlayButtons";
 import { normalizeTerm } from "../../utils/cloze";
+import { formatPronunciationLines } from "../../utils/songMastery";
 import {
-  formatPronunciationLines,
-  shuffleQuizOptions,
-} from "../../utils/songMastery";
+  LEARNER_LEVEL_META,
+  QUIZ_DRAW_SIZE,
+  sampleQuizQuestions,
+} from "../../utils/learnerLevel";
 import type {
+  LearnerLevel,
   SongLesson,
   SongLessonKeyWord,
   SongLessonQuota,
+  SongLessonRegenQuota,
   SongQuizQuestion,
 } from "../../types/learning";
 
@@ -44,6 +50,7 @@ export type SongLessonSnapshot = {
   trackTitle: string;
   artistName: string;
   targetLanguage: TargetLanguageCode;
+  learnerLevel?: LearnerLevel;
   lyricsLines?: string[];
 };
 
@@ -100,23 +107,29 @@ export function SongLessonModal({
     upsertSongLessonProgress,
     recordSongQuizResult,
     stats,
+    learnerLevel: settingsLearnerLevel,
     vocab,
     freeVocabLimit,
   } = useLearning();
 
   const [activeTab, setActiveTab] = useState<"briefing" | "quiz">(initialTab);
   const [loading, setLoading] = useState(false);
+  const [regenerating, setRegenerating] = useState(false);
   const [lesson, setLesson] = useState<SongLesson | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [quotaHit, setQuotaHit] = useState(false);
   const [quotaInfo, setQuotaInfo] = useState<SongLessonQuota | null>(null);
+  const [regenQuotaInfo, setRegenQuotaInfo] =
+    useState<SongLessonRegenQuota | null>(null);
   const [lyricsMissing, setLyricsMissing] = useState(false);
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [batchSaving, setBatchSaving] = useState(false);
   const [isPaywallBusy, setIsPaywallBusy] = useState(false);
   const [retryCounter, setRetryCounter] = useState(0);
 
-  // Quiz state
+  // Quiz state + per-revision seen/missed tracking for 5-from-10 fresh draws
+  const seenQuestionIdsRef = useRef<Set<string>>(new Set());
+  const missedQuestionIdsRef = useRef<Set<string>>(new Set());
   const [shuffledQuiz, setShuffledQuiz] = useState<SongQuizQuestion[]>([]);
   const [questionIndex, setQuestionIndex] = useState(0);
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
@@ -127,16 +140,33 @@ export function SongLessonModal({
   const trackTitle = snapshot?.trackTitle ?? "";
   const artistName = snapshot?.artistName ?? "";
   const targetLanguage = snapshot?.targetLanguage ?? "en";
+  const activeLearnerLevel = snapshot?.learnerLevel ?? settingsLearnerLevel;
+  const canRegenerate = (snapshot?.lyricsLines?.length ?? 0) > 0;
   const langMeta = getTargetLanguageMeta(targetLanguage);
 
-  const resetQuizFromLesson = useCallback((src: SongLesson) => {
-    setShuffledQuiz(src.quiz.map((q) => shuffleQuizOptions(q)));
-    setQuestionIndex(0);
-    setSelectedOption(null);
-    setScore(0);
-    setMissedFocusTerms([]);
-    setQuizCompleted(false);
-  }, []);
+  const resetQuizFromLesson = useCallback(
+    (src: SongLesson, resetHistory = false) => {
+      if (resetHistory) {
+        seenQuestionIdsRef.current = new Set();
+        missedQuestionIdsRef.current = new Set();
+      }
+      const drawn = sampleQuizQuestions(src.quiz, {
+        count: QUIZ_DRAW_SIZE,
+        previouslySeenIds: seenQuestionIdsRef.current,
+        previouslyMissedIds: missedQuestionIdsRef.current,
+      });
+      for (const q of drawn) {
+        seenQuestionIdsRef.current.add(q.id);
+      }
+      setShuffledQuiz(drawn);
+      setQuestionIndex(0);
+      setSelectedOption(null);
+      setScore(0);
+      setMissedFocusTerms([]);
+      setQuizCompleted(false);
+    },
+    [],
+  );
 
   useEffect(() => {
     if (visible) {
@@ -178,11 +208,12 @@ export function SongLessonModal({
           trackTitle,
           artistName,
           targetLanguage,
+          learnerLevel: activeLearnerLevel,
           lyricsLines: snapshot.lyricsLines,
         });
         if (cancelled) return;
         setLesson(res.lesson);
-        resetQuizFromLesson(res.lesson);
+        resetQuizFromLesson(res.lesson, true);
         if (res.quota) setQuotaInfo(res.quota);
 
         void upsertSongLessonProgress({
@@ -194,6 +225,7 @@ export function SongLessonModal({
 
         posthog?.capture("Song_Lesson_Opened", {
           targetLanguage,
+          learnerLevel: activeLearnerLevel,
           cached: res.cached,
           initialTab,
           difficulty: res.lesson.difficulty,
@@ -230,6 +262,7 @@ export function SongLessonModal({
     trackTitle,
     artistName,
     targetLanguage,
+    activeLearnerLevel,
     user?.id,
     retryCounter,
     initialTab,
@@ -261,6 +294,126 @@ export function SongLessonModal({
     [isPaywallBusy, presentPaywall],
   );
 
+  const performRegenerate = useCallback(async () => {
+    if (!snapshot || !trackTitle || !artistName || regenerating || loading) {
+      return;
+    }
+    setRegenerating(true);
+    try {
+      const avoidKeyWords = lesson
+        ? lesson.keyWords.map((k) => k.lemma || k.surface).filter(Boolean)
+        : [];
+      const res = await SongLessonService.fetchSongLesson({
+        userId: user?.id,
+        trackTitle,
+        artistName,
+        targetLanguage,
+        learnerLevel: activeLearnerLevel,
+        lyricsLines: snapshot.lyricsLines,
+        regenerate: true,
+        avoidKeyWords,
+      });
+
+      setLesson(res.lesson);
+      resetQuizFromLesson(res.lesson, true);
+      if (res.regenQuota) setRegenQuotaInfo(res.regenQuota);
+      setActiveTab("briefing");
+
+      void upsertSongLessonProgress({
+        trackTitle,
+        artistName,
+        targetLanguage,
+        lesson: res.lesson,
+      });
+
+      posthog?.capture("Song_Lesson_Regenerated", {
+        targetLanguage,
+        learnerLevel: activeLearnerLevel,
+        ...(res.regenQuota ? { regenUsed: res.regenQuota.used } : {}),
+      });
+    } catch (err: any) {
+      if (err instanceof SongLessonEncoreRequiredError) {
+        posthog?.capture("Paywall_Hit", {
+          reason: "song_lesson_regenerate",
+          targetLanguage,
+        });
+        try {
+          const becamePro = await presentPaywall();
+          if (becamePro) {
+            setRegenerating(false);
+            void performRegenerate();
+            return;
+          }
+        } catch (paywallErr: any) {
+          Alert.alert(
+            "Upgrade failed",
+            paywallErr?.message ?? "Something went wrong. Please try again.",
+          );
+        }
+      } else if (err instanceof SongLessonRegenQuotaError) {
+        if (err.regenQuota) setRegenQuotaInfo(err.regenQuota);
+        Alert.alert("Daily Fresh Lesson Limit Reached", err.message);
+      } else {
+        Alert.alert(
+          "Could not generate new lesson",
+          err?.message ?? "Please try again in a moment.",
+        );
+      }
+    } finally {
+      setRegenerating(false);
+    }
+  }, [
+    snapshot,
+    trackTitle,
+    artistName,
+    regenerating,
+    loading,
+    lesson,
+    user?.id,
+    targetLanguage,
+    activeLearnerLevel,
+    resetQuizFromLesson,
+    upsertSongLessonProgress,
+    posthog,
+    presentPaywall,
+  ]);
+
+  const handlePressRegenerate = useCallback(async () => {
+    if (!canRegenerate || regenerating || loading) return;
+    if (!isPro) {
+      posthog?.capture("Paywall_Hit", {
+        reason: "song_lesson_regenerate",
+        targetLanguage,
+      });
+      setIsPaywallBusy(true);
+      try {
+        const becamePro = await presentPaywall();
+        if (becamePro) {
+          await performRegenerate();
+        }
+      } catch (e: any) {
+        Alert.alert(
+          "Upgrade failed",
+          e?.message ?? "Something went wrong. Please try again.",
+        );
+      } finally {
+        setIsPaywallBusy(false);
+      }
+      return;
+    }
+
+    await performRegenerate();
+  }, [
+    canRegenerate,
+    regenerating,
+    loading,
+    isPro,
+    posthog,
+    targetLanguage,
+    presentPaywall,
+    performRegenerate,
+  ]);
+
   const saveKeyWord = useCallback(
     async (kw: SongLessonKeyWord) => {
       const term = kw.lemma || kw.surface;
@@ -275,12 +428,20 @@ export function SongLessonModal({
         nuance: lesson?.summary ?? "",
         isPhrase: false,
         targetLanguage,
+        sourceLanguage: lesson?.sourceLanguage,
         songTitle: trackTitle,
         songArtist: artistName,
         lyricLine: kw.lyricLine,
       });
     },
-    [saveVocab, lesson?.summary, targetLanguage, trackTitle, artistName],
+    [
+      saveVocab,
+      lesson?.summary,
+      lesson?.sourceLanguage,
+      targetLanguage,
+      trackTitle,
+      artistName,
+    ],
   );
 
   const handleSaveSingleKeyWord = useCallback(
@@ -438,8 +599,11 @@ export function SongLessonModal({
       setSelectedOption(optionIdx);
       if (optionIdx === currentQuestion.correctIndex) {
         setScore((s) => s + 1);
-      } else if (currentQuestion.focusTerm) {
-        setMissedFocusTerms((prev) => [...prev, currentQuestion.focusTerm]);
+      } else {
+        missedQuestionIdsRef.current.add(currentQuestion.id);
+        if (currentQuestion.focusTerm) {
+          setMissedFocusTerms((prev) => [...prev, currentQuestion.focusTerm]);
+        }
       }
     },
     [currentQuestion, selectedOption],
@@ -546,7 +710,8 @@ export function SongLessonModal({
                   {lesson ? (
                     <View className="px-2 py-0.5 rounded-md bg-mine-bg border border-mine-border">
                       <Text className="text-[10px] font-outfit-bold text-mine-muted">
-                        {lesson.difficulty} · {lesson.cefrLevel}
+                        {LEARNER_LEVEL_META[activeLearnerLevel].label} ·{" "}
+                        {lesson.cefrLevel}
                       </Text>
                     </View>
                   ) : null}
@@ -942,6 +1107,68 @@ export function SongLessonModal({
                   </Text>
                 </TouchableOpacity>
 
+                {canRegenerate ? (
+                  <TouchableOpacity
+                    onPress={() => void handlePressRegenerate()}
+                    disabled={regenerating || isPaywallBusy}
+                    activeOpacity={0.82}
+                    className="flex-row items-center justify-center py-3.5 mt-3 border rounded-2xl border-mine-border bg-mine-input"
+                    style={{
+                      opacity: regenerating || isPaywallBusy ? 0.6 : 1,
+                    }}
+                  >
+                    {regenerating ? (
+                      <>
+                        <ActivityIndicator size="small" color={accentColor} />
+                        <Text className="ml-2 text-xs font-outfit-semibold text-mine-white">
+                          Generating fresh lesson & quiz...
+                        </Text>
+                      </>
+                    ) : (
+                      <>
+                        <MaterialCommunityIcons
+                          name="creation"
+                          size={16}
+                          color={accentColor}
+                        />
+                        <Text className="ml-1.5 text-xs font-outfit-semibold text-mine-white">
+                          New Lesson & Quiz
+                        </Text>
+                        {!isPro ? (
+                          <View
+                            className="flex-row items-center px-1.5 py-0.5 ml-2 rounded-md"
+                            style={{ backgroundColor: `${accentColor}26` }}
+                          >
+                            <MaterialCommunityIcons
+                              name="crown"
+                              size={10}
+                              color={accentColor}
+                            />
+                            <Text
+                              className="ml-0.5 text-[10px] font-outfit-bold"
+                              style={{ color: accentColor }}
+                            >
+                              ENCORE
+                            </Text>
+                          </View>
+                        ) : null}
+                      </>
+                    )}
+                  </TouchableOpacity>
+                ) : (
+                  <Text className="mt-3 text-xs text-center font-sans text-mine-dim">
+                    Play this song in Now Playing to generate a fresh lesson
+                  </Text>
+                )}
+
+                {isPro && regenQuotaInfo ? (
+                  <Text className="mt-2 text-[11px] text-center font-sans text-mine-muted">
+                    Fresh lessons left today:{" "}
+                    {Math.max(0, regenQuotaInfo.limit - regenQuotaInfo.used)}/
+                    {regenQuotaInfo.limit}
+                  </Text>
+                ) : null}
+
                 {!isPro && quotaInfo ? (
                   <Text className="mt-4 text-xs text-center font-sans text-mine-muted">
                     Free new Song Lessons used today: {quotaInfo.used}/
@@ -1069,6 +1296,56 @@ export function SongLessonModal({
                       </Text>
                     </TouchableOpacity>
                   </View>
+
+                  {canRegenerate ? (
+                    <TouchableOpacity
+                      onPress={() => void handlePressRegenerate()}
+                      disabled={regenerating || isPaywallBusy}
+                      activeOpacity={0.82}
+                      className="flex-row items-center justify-center w-full py-3.5 mt-3 border rounded-2xl border-mine-border bg-mine-input"
+                      style={{
+                        opacity: regenerating || isPaywallBusy ? 0.6 : 1,
+                      }}
+                    >
+                      {regenerating ? (
+                        <>
+                          <ActivityIndicator size="small" color={accentColor} />
+                          <Text className="ml-2 text-xs font-outfit-semibold text-mine-white">
+                            Generating fresh lesson & quiz...
+                          </Text>
+                        </>
+                      ) : (
+                        <>
+                          <MaterialCommunityIcons
+                            name="creation"
+                            size={16}
+                            color={accentColor}
+                          />
+                          <Text className="ml-1.5 text-xs font-outfit-semibold text-mine-white">
+                            New Lesson & Quiz
+                          </Text>
+                          {!isPro ? (
+                            <View
+                              className="flex-row items-center px-1.5 py-0.5 ml-2 rounded-md"
+                              style={{ backgroundColor: `${accentColor}26` }}
+                            >
+                              <MaterialCommunityIcons
+                                name="crown"
+                                size={10}
+                                color={accentColor}
+                              />
+                              <Text
+                                className="ml-0.5 text-[10px] font-outfit-bold"
+                                style={{ color: accentColor }}
+                              >
+                                ENCORE
+                              </Text>
+                            </View>
+                          ) : null}
+                        </>
+                      )}
+                    </TouchableOpacity>
+                  ) : null}
                 </View>
               ) : currentQuestion ? (
                 /* Active Quiz Question */
