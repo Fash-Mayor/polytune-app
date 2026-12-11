@@ -23,6 +23,8 @@ type ThemeContextValue = {
   setCustomAccentColor: (color: string) => Promise<void>;
   isDiscoMode: boolean;
   isCustomTheme: boolean;
+  didRevertPremiumTheme: boolean;
+  clearThemeRevertedNotice: () => void;
   resetTheme: () => Promise<void>;
 };
 
@@ -62,6 +64,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [themeMode, setThemeModeState] = useState<ThemeMode>("default");
   const [accentColor, setAccentColor] = useState(DEFAULT_ACCENT);
   const [isLoaded, setIsLoaded] = useState(false);
+  const [didRevertPremiumTheme, setDidRevertPremiumTheme] = useState(false);
+
+  const clearThemeRevertedNotice = useCallback(() => {
+    setDidRevertPremiumTheme(false);
+  }, []);
 
   const persistTheme = useCallback(async (mode: ThemeMode, color: string) => {
     await AsyncStorage.setItem(
@@ -95,6 +102,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  useEffect(() => {
+    if (!user) {
+      setDidRevertPremiumTheme(false);
+    }
+  }, [user]);
+
   // Safely revert Encore-only themes ("custom" / "disco") back to Classic Green
   // when a user's trial or Encore expires — strictly only once entitlement has
   // been verified (from live sync or persisted local snapshot), so offline
@@ -112,6 +125,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     if (!isPro && (themeMode === "custom" || themeMode === "disco")) {
       setThemeModeState("default");
       setAccentColor(DEFAULT_ACCENT);
+      setDidRevertPremiumTheme(true);
       void persistTheme("default", DEFAULT_ACCENT);
     }
   }, [
@@ -195,12 +209,16 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       setCustomAccentColor,
       isDiscoMode,
       isCustomTheme,
+      didRevertPremiumTheme,
+      clearThemeRevertedNotice,
       resetTheme,
     }),
     [
       accentColor,
       isCustomTheme,
       isDiscoMode,
+      didRevertPremiumTheme,
+      clearThemeRevertedNotice,
       resetTheme,
       setCustomAccentColor,
       setThemeMode,

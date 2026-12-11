@@ -7,8 +7,19 @@ export const ENCORE_TRIAL_PRONUNCIATION_PER_DAY = 5;
 export const ENCORE_TRIAL_REGEN_PER_DAY = 2;
 export const ENCORE_PAID_PRONUNCIATION_PER_DAY = 30;
 export const ENCORE_PAID_REGEN_PER_DAY = 5;
+export const MAX_DOWNGRADE_MODAL_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
 export type EntitlementTier = "paid" | "trial" | "free";
+
+export type DowngradeReason = "trial_ended" | "subscription_expired";
+
+export type DowngradeEvent = {
+  reason: DowngradeReason;
+  eventKey: string;
+  endedAt: string;
+  hasBillingIssue: boolean;
+  isWithinModalWindow: boolean;
+};
 
 export type CachedEntitlementSnapshot = {
   isPaidPro: boolean;
@@ -119,4 +130,64 @@ export function formatTrialRemaining(
     return `${hours}h ${minutes}m left`;
   }
   return `${minutes}m left`;
+}
+
+export function detectDowngradeEvent(params: {
+  tier: EntitlementTier;
+  entitlementVerified: boolean;
+  trialEndsAt: string | null;
+  expiredPaidAt: string | null;
+  hasBillingIssue?: boolean;
+  nowMs?: number;
+  maxAgeMs?: number;
+}): DowngradeEvent | null {
+  if (!params.entitlementVerified || params.tier !== "free") {
+    return null;
+  }
+
+  const nowMs = params.nowMs ?? Date.now();
+  const maxAgeMs = params.maxAgeMs ?? MAX_DOWNGRADE_MODAL_AGE_MS;
+
+  const paidMs = params.expiredPaidAt ? Date.parse(params.expiredPaidAt) : Number.NaN;
+  const trialMs = params.trialEndsAt ? Date.parse(params.trialEndsAt) : Number.NaN;
+
+  const paidValid = Number.isFinite(paidMs) && paidMs <= nowMs;
+  const trialValid = Number.isFinite(trialMs) && trialMs <= nowMs;
+
+  if (paidValid && (!trialValid || paidMs >= trialMs)) {
+    return {
+      reason: "subscription_expired",
+      eventKey: `paid:${params.expiredPaidAt!}`,
+      endedAt: params.expiredPaidAt!,
+      hasBillingIssue: Boolean(params.hasBillingIssue),
+      isWithinModalWindow: nowMs - paidMs <= maxAgeMs,
+    };
+  }
+
+  if (trialValid) {
+    return {
+      reason: "trial_ended",
+      eventKey: `trial:${params.trialEndsAt!}`,
+      endedAt: params.trialEndsAt!,
+      hasBillingIssue: false,
+      isWithinModalWindow: nowMs - trialMs <= maxAgeMs,
+    };
+  }
+
+  return null;
+}
+
+export function formatEndedDate(iso: string | null): string | null {
+  if (!iso) return null;
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return null;
+  try {
+    return new Intl.DateTimeFormat("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    }).format(new Date(ms));
+  } catch {
+    return new Date(ms).toISOString().slice(0, 10);
+  }
 }

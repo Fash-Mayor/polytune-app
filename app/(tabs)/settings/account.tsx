@@ -29,7 +29,10 @@ import { AccountLifecycleService } from "../../../services/accountLifecycleServi
 import { clearAllLocalCaches } from "../../../services/localCache";
 import { clearDeepDiveSessionCache } from "../../../services/deepDiveService";
 import { clearSongLessonMemoryCache } from "../../../services/songLessonService";
-import { formatTrialRemaining } from "../../../utils/entitlement";
+import {
+  formatEndedDate,
+  formatTrialRemaining,
+} from "../../../utils/entitlement";
 
 export default function AccountSettingsScreen() {
   const insets = useSafeAreaInsets();
@@ -41,6 +44,7 @@ export default function AccountSettingsScreen() {
     isPaidPro,
     isTrialActive,
     trialEndsAt,
+    lastExpiredEvent,
     isLoading: purchasesLoading,
     trialLoading,
     entitlementVerified,
@@ -56,6 +60,9 @@ export default function AccountSettingsScreen() {
   const [isDeleting, setIsDeleting] = useState(false);
   const trialCountdown = isTrialActive
     ? formatTrialRemaining(trialEndsAt)
+    : null;
+  const expiredEndedDate = lastExpiredEvent
+    ? formatEndedDate(lastExpiredEvent.endedAt)
     : null;
 
   useEffect(() => {
@@ -322,6 +329,50 @@ export default function AccountSettingsScreen() {
                   </View>
                 </View>
               </View>
+            ) : lastExpiredEvent ? (
+              <View
+                className={`flex-row items-start px-4 py-3 mb-3 border rounded-xl ${
+                  lastExpiredEvent.hasBillingIssue
+                    ? "border-amber-500/40 bg-amber-500/10"
+                    : "border-mine-border bg-mine-input"
+                }`}
+              >
+                <MaterialCommunityIcons
+                  name={
+                    lastExpiredEvent.hasBillingIssue
+                      ? "alert-circle-outline"
+                      : lastExpiredEvent.reason === "trial_ended"
+                        ? "timer-sand-empty"
+                        : "crown-outline"
+                  }
+                  size={20}
+                  color={lastExpiredEvent.hasBillingIssue ? "#FBBF24" : "#A1A1AA"}
+                  style={{ marginTop: 1 }}
+                />
+                <View className="flex-1 ml-2.5">
+                  <Text
+                    className={`text-sm font-outfit-semibold ${
+                      lastExpiredEvent.hasBillingIssue
+                        ? "text-amber-200"
+                        : "text-mine-white"
+                    }`}
+                  >
+                    {lastExpiredEvent.hasBillingIssue
+                      ? "Google Play Billing Issue"
+                      : lastExpiredEvent.reason === "trial_ended"
+                        ? "3-Day Encore Trial Ended"
+                        : "PolyTune Encore — Expired"}
+                  </Text>
+                  <Text className="mt-0.5 text-xs font-sans text-mine-muted">
+                    {expiredEndedDate ? `Ended ${expiredEndedDate} • ` : ""}
+                    {lastExpiredEvent.reason === "trial_ended"
+                      ? "Your saved progress is safe. Unlock Encore anytime for unlimited access."
+                      : lastExpiredEvent.hasBillingIssue
+                        ? "Update your Google Play payment method or renew below to restore Encore."
+                        : "Renew anytime to restore all Encore perks."}
+                  </Text>
+                </View>
+              </View>
             ) : null}
 
             <TouchableOpacity
@@ -334,7 +385,12 @@ export default function AccountSettingsScreen() {
               }}
             >
               <Text className="text-sm text-center font-outfit-semibold text-mine-bg">
-                {isPaywallBusy ? "Loading..." : "Unlock Encore"}
+                {isPaywallBusy
+                  ? "Loading..."
+                  : lastExpiredEvent?.reason === "subscription_expired" &&
+                      !isTrialActive
+                    ? "Renew Encore"
+                    : "Unlock Encore"}
               </Text>
             </TouchableOpacity>
             <TouchableOpacity

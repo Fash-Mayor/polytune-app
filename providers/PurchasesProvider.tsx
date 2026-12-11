@@ -18,9 +18,11 @@ import {
   type EncoreFeatureKey,
 } from "../components/EncoreComparisonModal";
 import {
+  detectDowngradeEvent,
   parseCachedEntitlementSnapshot,
   resolveEntitlementState,
   type CachedEntitlementSnapshot,
+  type DowngradeEvent,
 } from "../utils/entitlement";
 
 // Step 5 (Monetization). Entitlement/offering identifiers remain "pro"
@@ -35,6 +37,21 @@ const OFFLINE_RETRY_INTERVAL_MS = 15_000;
 
 function entitlementCacheKey(userId: string): string {
   return `@polytune:entitlement_cache:${userId}`;
+}
+
+function downgradeSeenKey(userId: string): string {
+  return `@polytune:downgrade_seen:${userId}`;
+}
+
+function parseSeenDowngradeKeys(raw: string | null): string[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((item): item is string => typeof item === "string" && item.length > 0);
+  } catch {
+    return [];
+  }
 }
 
 export type PresentPaywallOptions = {
@@ -62,6 +79,11 @@ type PurchasesContextValue = {
   /** True on the session where the user was newly granted the 3-day Reverse Trial. */
   trialNewlyGranted: boolean;
   dismissTrialWelcome: () => void;
+  /** Most recent expired trial or paid subscription event (even if modal already seen). */
+  lastExpiredEvent: DowngradeEvent | null;
+  /** Unseen recent downgrade event (within 30 days) ready to display once. */
+  pendingDowngradeEvent: DowngradeEvent | null;
+  dismissDowngradeModal: () => Promise<void>;
   customerInfo: CustomerInfo | null;
   refreshEntitlements: () => Promise<void>;
   /**
@@ -96,6 +118,26 @@ function derivePaidExpiresAt(info: CustomerInfo | null): string | null {
   return typeof exp === "string" && exp ? exp : null;
 }
 
+function deriveExpiredPaidInfo(info: CustomerInfo | null): {
+  expiredAt: string | null;
+  hasBillingIssue: boolean;
+} {
+  const ent = info?.entitlements.all?.[PRO_ENTITLEMENT_ID];
+  if (!ent || ent.isActive) {
+    return { expiredAt: null, hasBillingIssue: false };
+  }
+  const expiredAt =
+    typeof ent.expirationDate === "string" && ent.expirationDate
+      ? ent.expirationDate
+      : typeof info?.latestExpirationDate === "string" && info.latestExpirationDate
+        ? info.latestExpirationDate
+        : null;
+  return {
+    expiredAt,
+    hasBillingIssue: Boolean(ent.billingIssueDetectedAt),
+  };
+}
+
 export function PurchasesProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const userId = user?.id ?? null;
@@ -110,6 +152,8 @@ export function PurchasesProvider({ children }: { children: React.ReactNode }) {
   const [entitlementVerified, setEntitlementVerified] = useState(false);
   const [trialSynced, setTrialSynced] = useState(false);
   const [trialNewlyGranted, setTrialNewlyGranted] = useState(false);
+  const [seenDowngradeKeys, setSeenDowngradeKeys] = useState<string[]>([]);
+  const [seenDowngradeLoaded, setSeenDowngradeLoaded] = useState(false);
   const [appIsActive, setAppIsActive] = useState(
     () => AppState.currentState === "active",
   );
@@ -324,6 +368,8 @@ export function PurchasesProvider({ children }: { children: React.ReactNode }) {
       setTrialEndsAt(null);
       setTrialSynced(false);
       setTrialNewlyGranted(false);
+      setSeenDowngradeKeys([]);
+      setSeenDowngradeLoaded(false);
       setEntitlementVerified(false);
       setIsLoading(false);
       setTrialLoading(false);
@@ -344,9 +390,14 @@ export function PurchasesProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       let hasCached = false;
       try {
-        const raw = await AsyncStorage.getItem(entitlementCacheKey(userId));
+        const [rawEntitlement, rawSeenKeys] = await Promise.all([
+          AsyncStorage.getItem(entitlementCacheKey(userId)),
+          AsyncStorage.getItem(downgradeSeenKey(userId)),
+        ]);
         if (!isCurrentEffect || activeUserIdRef.current !== userId) return;
-        const parsed = parseCachedEntitlementSnapshot(raw);
+        setSeenDowngradeKeys(parseSeenDowngradeKeys(rawSeenKeys));
+        setSeenDowngradeLoaded(true);
+        const parsed = parseCachedEntitlementSnapshot(rawEntitlement);
         if (parsed) {
           hasCached = true;
           snapshotRef.current = parsed;
@@ -356,7 +407,9 @@ export function PurchasesProvider({ children }: { children: React.ReactNode }) {
           setNowMs(Date.now());
         }
       } catch {
-        // Ignore storage read error and continue with network sync
+        if (isCurrentEffect && activeUserIdRef.current === userId) {
+          setSeenDowngradeLoaded(true);
+        }
       }
 
       if (!isCurrentEffect || activeUserIdRef.current !== userId) return;
@@ -525,6 +578,81 @@ export function PurchasesProvider({ children }: { children: React.ReactNode }) {
     return deriveIsPro(info);
   }, [persistSnapshot]);
 
+  const rcExpiredInfo = deriveExpiredPaidInfo(customerInfo);
+  const expiredPaidAt =
+    customerInfo !== null
+      ? rcExpiredInfo.expiredAt
+      : cachedSnapshot?.isPaidPro && cachedSnapshot.paidExpiresAt
+        ? cachedSnapshot.paidExpiresAt
+        : null;
+  const expiredHasBillingIssue =
+    customerInfo !== null ? rcExpiredInfo.hasBillingIssue : false;
+
+  const lastExpiredEvent = useMemo(
+    () =>
+      detectDowngradeEvent({
+        tier: entitlement.tier,
+        entitlementVerified,
+        trialEndsAt: entitlement.trialEndsAt,
+        expiredPaidAt,
+        hasBillingIssue: expiredHasBillingIssue,
+        nowMs,
+      }),
+    [
+      entitlement.tier,
+      entitlementVerified,
+      entitlement.trialEndsAt,
+      expiredPaidAt,
+      expiredHasBillingIssue,
+      nowMs,
+    ],
+  );
+
+  const pendingDowngradeEvent = useMemo(() => {
+    if (
+      !userId ||
+      !seenDowngradeLoaded ||
+      isLoading ||
+      trialLoading ||
+      comparisonVisible ||
+      !lastExpiredEvent ||
+      !lastExpiredEvent.isWithinModalWindow
+    ) {
+      return null;
+    }
+    if (seenDowngradeKeys.includes(lastExpiredEvent.eventKey)) {
+      return null;
+    }
+    return lastExpiredEvent;
+  }, [
+    userId,
+    seenDowngradeLoaded,
+    isLoading,
+    trialLoading,
+    comparisonVisible,
+    lastExpiredEvent,
+    seenDowngradeKeys,
+  ]);
+
+  const dismissDowngradeModal = useCallback(async () => {
+    const targetUserId = activeUserIdRef.current;
+    const eventKey = lastExpiredEvent?.eventKey;
+    if (!targetUserId || !eventKey) return;
+
+    const nextKeys = Array.from(new Set([...seenDowngradeKeys, eventKey])).slice(
+      -20,
+    );
+    setSeenDowngradeKeys(nextKeys);
+    try {
+      await AsyncStorage.setItem(
+        downgradeSeenKey(targetUserId),
+        JSON.stringify(nextKeys),
+      );
+    } catch {
+      // Non-fatal local storage write warning
+    }
+  }, [lastExpiredEvent?.eventKey, seenDowngradeKeys]);
+
   const value = useMemo<PurchasesContextValue>(
     () => ({
       isPro: entitlement.isPro,
@@ -536,6 +664,9 @@ export function PurchasesProvider({ children }: { children: React.ReactNode }) {
       entitlementVerified,
       trialNewlyGranted,
       dismissTrialWelcome,
+      lastExpiredEvent,
+      pendingDowngradeEvent,
+      dismissDowngradeModal,
       customerInfo,
       refreshEntitlements,
       presentPaywall,
@@ -551,6 +682,9 @@ export function PurchasesProvider({ children }: { children: React.ReactNode }) {
       entitlementVerified,
       trialNewlyGranted,
       dismissTrialWelcome,
+      lastExpiredEvent,
+      pendingDowngradeEvent,
+      dismissDowngradeModal,
       customerInfo,
       refreshEntitlements,
       presentPaywall,

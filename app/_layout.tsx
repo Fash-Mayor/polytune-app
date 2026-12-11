@@ -18,6 +18,7 @@ import { LearningProvider } from "../providers/LearningProvider";
 import { useAuth } from "../hooks/useAuth";
 import { SignInScreen } from "../components/SignInScreen";
 import { AppErrorBoundary } from "../components/AppErrorBoundary";
+import { EncoreDowngradeModalHost } from "../components/EncoreDowngradeModalHost";
 import {
   installGlobalErrorHandlers,
   registerErrorReporter,
@@ -118,6 +119,7 @@ export default function RootLayout() {
                   <AppErrorBoundary>
                     <Gate />
                   </AppErrorBoundary>
+                  <EncoreDowngradeModalHost />
                   <EncoreComparisonModalHost />
                 </SafeAreaProvider>
               </LearningProvider>
