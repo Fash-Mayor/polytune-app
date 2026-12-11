@@ -1,7 +1,10 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { supabase } from "../utils/supabase";
 import { fetchWithTimeout } from "../utils/fetchWithTimeout";
 import { LruCache } from "../utils/lruCache";
+import {
+  SONG_LESSON_LRU_MAX_ENTRIES,
+  songLessonLruCache,
+} from "./localCache";
 import {
   DEFAULT_TARGET_LANGUAGE,
   type TargetLanguageCode,
@@ -20,7 +23,7 @@ const SUPABASE_FUNCTION_URL =
   process.env.EXPO_PUBLIC_SUPABASE_FUNCTION_URL ?? "";
 const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? "";
 
-const MAX_CACHED_LESSONS_PER_USER = 40;
+const MAX_CACHED_LESSONS_PER_USER = SONG_LESSON_LRU_MAX_ENTRIES;
 const SONG_LESSON_FETCH_TIMEOUT_MS = 30_000;
 const SONG_LESSON_TIMEOUT_MESSAGE =
   "Song Lesson timed out. Please check your connection and try again.";
@@ -65,11 +68,17 @@ export class SongLessonEncoreRequiredError extends Error {
 
 export class SongLessonRegenQuotaError extends Error {
   regenQuota?: SongLessonRegenQuota;
+  isTrialCap: boolean;
 
-  constructor(message: string, regenQuota?: SongLessonRegenQuota) {
+  constructor(
+    message: string,
+    regenQuota?: SongLessonRegenQuota,
+    isTrialCap = false,
+  ) {
     super(message);
     this.name = "SongLessonRegenQuotaError";
     this.regenQuota = regenQuota;
+    this.isTrialCap = isTrialCap;
   }
 }
 
@@ -93,65 +102,14 @@ export type FetchSongLessonResult = {
   regenQuota?: SongLessonRegenQuota;
 };
 
-type StoredLessonCacheEntry = {
-  lesson: SongLesson;
-  savedAt: number;
-};
-
 const memoryCache = new LruCache<string, SongLesson>(MAX_CACHED_LESSONS_PER_USER);
 const inFlightRequests = new Map<string, Promise<FetchSongLessonResult>>();
 let cacheGeneration = 0;
-
-function lessonCacheStorageKey(userId: string): string {
-  return `@polytune:song_lessons_cache:${userId}`;
-}
 
 export function clearSongLessonMemoryCache(): void {
   cacheGeneration += 1;
   memoryCache.clear();
   inFlightRequests.clear();
-}
-
-async function readUserLessonMap(
-  userId: string,
-): Promise<Record<string, StoredLessonCacheEntry>> {
-  try {
-    const raw = await AsyncStorage.getItem(lessonCacheStorageKey(userId));
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-      return parsed as Record<string, StoredLessonCacheEntry>;
-    }
-    return {};
-  } catch (e) {
-    console.warn("[SONG-LESSON] Failed to read local lesson cache:", e);
-    return {};
-  }
-}
-
-async function persistLessonToUserCache(
-  userId: string,
-  songKey: string,
-  lesson: SongLesson,
-): Promise<void> {
-  try {
-    const map = await readUserLessonMap(userId);
-    map[songKey] = { lesson, savedAt: Date.now() };
-
-    const entries = Object.entries(map).sort(
-      (a, b) => (b[1]?.savedAt ?? 0) - (a[1]?.savedAt ?? 0),
-    );
-    const trimmed = Object.fromEntries(
-      entries.slice(0, MAX_CACHED_LESSONS_PER_USER),
-    );
-
-    await AsyncStorage.setItem(
-      lessonCacheStorageKey(userId),
-      JSON.stringify(trimmed),
-    );
-  } catch (e) {
-    console.warn("[SONG-LESSON] Failed to persist local lesson cache:", e);
-  }
 }
 
 export const SongLessonService = {
@@ -163,12 +121,10 @@ export const SongLessonService = {
     const memHit = memoryCache.get(memKey);
     if (memHit) return memHit;
 
-    if (!userId) return null;
-    const map = await readUserLessonMap(userId);
-    const entry = map[songKey];
-    if (entry?.lesson) {
-      memoryCache.set(memKey, entry.lesson);
-      return entry.lesson;
+    const persistedHit = await songLessonLruCache.get(memKey);
+    if (persistedHit?.value) {
+      memoryCache.set(memKey, persistedHit.value);
+      return persistedHit.value;
     }
     return null;
   },
@@ -283,12 +239,19 @@ export const SongLessonService = {
 
           if (
             response.status === 429 ||
-            data?.code === "regen_quota_exceeded"
+            data?.code === "regen_quota_exceeded" ||
+            data?.code === "trial_regen_quota_exceeded"
           ) {
+            const isTrialCap =
+              data?.code === "trial_regen_quota_exceeded" ||
+              Boolean(data?.regenQuota?.isTrial);
             throw new SongLessonRegenQuotaError(
               data?.error ||
-                "You've used today's 5 fresh Song Lesson regenerations. Your daily allowance resets at midnight UTC.",
+                (isTrialCap
+                  ? "You've used today's 2 trial Song Lesson regenerations. Unlock full PolyTune Encore for 5 fresh lessons per day."
+                  : "You've used today's 5 fresh Song Lesson regenerations. Your daily allowance resets at midnight UTC."),
               data?.regenQuota,
+              isTrialCap,
             );
           }
 
@@ -304,7 +267,7 @@ export const SongLessonService = {
                 : "";
             throw new SongLessonQuotaError(
               normalizedError ||
-                "You've used today's free Song Lesson & Quiz. Unlock PolyTune Encore for unlimited Song Lessons.",
+                "You've used this week's 2 free Song Lessons & Quizzes. Unlock PolyTune Encore for unlimited Song Lessons.",
               data?.quota,
             );
           }
@@ -336,10 +299,9 @@ export const SongLessonService = {
 
         const uid = input.userId ?? session.user?.id;
         if (generation === cacheGeneration) {
-          memoryCache.set(`${uid ?? "anon"}::${resolvedCacheKey}`, lesson);
-          if (uid) {
-            void persistLessonToUserCache(uid, resolvedCacheKey, lesson);
-          }
+          const storageKey = `${uid ?? "anon"}::${resolvedCacheKey}`;
+          memoryCache.set(storageKey, lesson);
+          void songLessonLruCache.set(storageKey, lesson);
         }
 
         return {

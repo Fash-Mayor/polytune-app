@@ -23,7 +23,7 @@ import type {
   VocabItem,
 } from "../types/learning";
 
-export const FREE_VOCAB_LIMIT = 25;
+export const FREE_VOCAB_LIMIT = 20;
 export const REMOTE_SYNC_PAGE_SIZE = 1000;
 export const MAX_REMOTE_SYNC_PAGES = 100;
 export const LOCAL_PERSIST_DEBOUNCE_MS = 250;

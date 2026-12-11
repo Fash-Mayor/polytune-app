@@ -272,11 +272,14 @@ export function SongLessonModal({
   ]);
 
   const handleUpgrade = useCallback(
-    async (retryLessonAfter: boolean) => {
+    async (
+      retryLessonAfter: boolean,
+      feature: "song_lesson" | "lesson_regen" | "vocab" = "song_lesson",
+    ) => {
       if (isPaywallBusy) return;
       setIsPaywallBusy(true);
       try {
-        const becamePro = await presentPaywall();
+        const becamePro = await presentPaywall({ feature });
         if (becamePro && retryLessonAfter) {
           setQuotaHit(false);
           setErrorMessage(null);
@@ -338,7 +341,7 @@ export function SongLessonModal({
           targetLanguage,
         });
         try {
-          const becamePro = await presentPaywall();
+          const becamePro = await presentPaywall({ feature: "lesson_regen" });
           if (becamePro) {
             setRegenerating(false);
             void performRegenerate();
@@ -352,7 +355,21 @@ export function SongLessonModal({
         }
       } else if (err instanceof SongLessonRegenQuotaError) {
         if (err.regenQuota) setRegenQuotaInfo(err.regenQuota);
-        Alert.alert("Daily Fresh Lesson Limit Reached", err.message);
+        if (err.isTrialCap) {
+          Alert.alert(
+            "Trial Fresh Lesson Limit Reached",
+            err.message,
+            [
+              { text: "Not Now", style: "cancel" },
+              {
+                text: "Unlock Encore",
+                onPress: () => void handleUpgrade(false, "lesson_regen"),
+              },
+            ],
+          );
+        } else {
+          Alert.alert("Daily Fresh Lesson Limit Reached", err.message);
+        }
       } else {
         Alert.alert(
           "Could not generate new lesson",
@@ -387,7 +404,7 @@ export function SongLessonModal({
       });
       setIsPaywallBusy(true);
       try {
-        const becamePro = await presentPaywall();
+        const becamePro = await presentPaywall({ feature: "lesson_regen" });
         if (becamePro) {
           await performRegenerate();
         }
@@ -465,7 +482,7 @@ export function SongLessonModal({
             { text: "Not Now", style: "cancel" },
             {
               text: "Unlock Encore",
-              onPress: () => void handleUpgrade(false),
+              onPress: () => void handleUpgrade(false, "vocab"),
             },
           ]);
         } else {
@@ -530,7 +547,7 @@ export function SongLessonModal({
               { text: "Not Now", style: "cancel" },
               {
                 text: "Unlock Encore",
-                onPress: () => void handleUpgrade(false),
+                onPress: () => void handleUpgrade(false, "vocab"),
               },
             ],
           );
@@ -812,14 +829,14 @@ export function SongLessonModal({
                   color={accentColor}
                 />
                 <Text className="mt-3 text-lg text-center font-outfit-bold text-mine-white">
-                  Daily free Song Lesson used
+                  Weekly free Song Lessons used
                 </Text>
                 <Text className="mt-1.5 text-sm text-center font-sans text-mine-muted">
                   {errorMessage ??
-                    "Free accounts include 1 new Song Lesson & Quiz per day. Unlock PolyTune Encore for unlimited Song Lessons — already studied songs stay free to revisit."}
+                    "Free accounts include 2 new Song Lessons & Quizzes per week. Unlock PolyTune Encore for unlimited Song Lessons — already studied songs stay free to revisit."}
                 </Text>
                 <TouchableOpacity
-                  onPress={() => void handleUpgrade(true)}
+                  onPress={() => void handleUpgrade(true, "song_lesson")}
                   disabled={isPaywallBusy}
                   className="px-6 py-3 mt-5 rounded-pill"
                   style={{
@@ -1171,7 +1188,7 @@ export function SongLessonModal({
 
                 {!isPro && quotaInfo ? (
                   <Text className="mt-4 text-xs text-center font-sans text-mine-muted">
-                    Free new Song Lessons used today: {quotaInfo.used}/
+                    Free new Song Lessons used this week: {quotaInfo.used}/
                     {quotaInfo.limit}
                   </Text>
                 ) : null}

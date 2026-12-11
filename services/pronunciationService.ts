@@ -67,16 +67,24 @@ const SCORE_PRONUNCIATION_URL = resolveScorePronunciationUrl();
 export class PronunciationQuotaError extends Error {
   quota?: PronunciationQuota;
   isProCap: boolean;
+  isTrialCap: boolean;
+  encoreRequired: boolean;
 
   constructor(
     message: string,
     quota?: PronunciationQuota,
-    isProCap = false,
+    options?: {
+      isProCap?: boolean;
+      isTrialCap?: boolean;
+      encoreRequired?: boolean;
+    },
   ) {
     super(message);
     this.name = "PronunciationQuotaError";
     this.quota = quota;
-    this.isProCap = isProCap;
+    this.isProCap = Boolean(options?.isProCap);
+    this.isTrialCap = Boolean(options?.isTrialCap);
+    this.encoreRequired = Boolean(options?.encoreRequired);
   }
 }
 
@@ -161,10 +169,14 @@ export const PronunciationService = {
 
     if (
       response.status === 402 ||
+      data?.code === "pronunciation_encore_required" ||
+      data?.code === "pronunciation_trial_cap_reached" ||
       data?.code === "pronunciation_quota_exceeded" ||
       data?.code === "pronunciation_pro_cap_reached"
     ) {
       const isProCap = data?.code === "pronunciation_pro_cap_reached";
+      const isTrialCap = data?.code === "pronunciation_trial_cap_reached";
+      const encoreRequired = data?.code === "pronunciation_encore_required";
       const normalizedError =
         typeof data?.error === "string"
           ? data.error
@@ -174,9 +186,9 @@ export const PronunciationService = {
           : "";
       throw new PronunciationQuotaError(
         normalizedError ||
-          "You've reached today's pronunciation check limit. Unlock PolyTune Encore for 30 daily AI checks.",
+          "AI Pronunciation Coach is a PolyTune Encore perk. Unlock Encore for 30 daily AI speaking checks.",
         data?.quota,
-        isProCap,
+        { isProCap, isTrialCap, encoreRequired },
       );
     }
 

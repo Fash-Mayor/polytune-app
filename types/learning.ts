@@ -54,6 +54,7 @@ export type SongLevelScore = {
 export type SongLessonRegenQuota = {
   used: number;
   limit: number;
+  isTrial?: boolean;
 };
 
 export type VocabItem = {
@@ -161,6 +162,7 @@ export type SongLessonQuota = {
   used: number;
   limit: number;
   isPro: boolean;
+  period?: "day" | "week";
 };
 
 export type UserSongProgress = {
@@ -225,6 +227,7 @@ export type PronunciationQuota = {
   used: number;
   limit: number;
   isPro: boolean;
+  isTrial?: boolean;
 };
 
 export type RecapTimeframe = "month" | "all";

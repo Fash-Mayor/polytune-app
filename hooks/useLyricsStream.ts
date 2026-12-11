@@ -7,6 +7,7 @@ import {
   removeOfflineLyrics,
   saveOfflineLyrics,
 } from "../services/offlineLyrics";
+import { lyricsLruCache } from "../services/localCache";
 import { LyricsUploadService } from "../services/lyricsUploadService";
 import { useAuth } from "./useAuth";
 import {
@@ -211,12 +212,15 @@ export function useLyricsStream(
     let cancelled = false;
     let busyRetries = 0;
     let receivedAnyLine = false;
+    let streamSynced = true;
+    let streamCollectedLines: LyricLine[] = [];
     let debounceTimer: ReturnType<typeof setTimeout> | null = null;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
     const batcher = createLineBatcher((batch) => {
       if (cancelled) return;
       receivedAnyLine = true;
+      streamCollectedLines = appendLines(streamCollectedLines, batch);
       setFetchingLyrics(false);
       if (
         !isUserUploadRef.current &&
@@ -229,7 +233,7 @@ export function useLyricsStream(
     });
 
     (async () => {
-      // Downloaded-for-offline track (Step 5 premium hook, Reads/me.md):
+      // Downloaded-for-offline track (Step 5 Encore hook):
       // zero network requests, works with no session token at all.
       if (!skipOffline) {
         const offline = await getOfflineLyrics(trackKey, targetLanguage);
@@ -241,6 +245,29 @@ export function useLyricsStream(
           setLyricsSource(offline.lyricsSource ?? "provider");
           setIsOfflineSaved(true);
           setFetchingLyrics(false);
+          return;
+        }
+
+        // Automatic 7-day persisted LRU cache (saves repeat-play Supabase egress
+        // across all users while leaving @offline_lyrics_ exclusive to Encore).
+        const lruHit = await lyricsLruCache.get(streamKey);
+        if (cancelled) return;
+        if (lruHit?.value?.lyricsData?.length) {
+          loadedStreamKeyRef.current = streamKey;
+          const cachedSource = lruHit.value.lyricsSource ?? "provider";
+          isUserUploadRef.current = cachedSource === "user";
+          setLyricsData(lruHit.value.lyricsData);
+          setIsSynced(lruHit.value.isSynced);
+          setLyricsSource(cachedSource);
+          setIsOfflineSaved(false);
+          setFetchingLyrics(false);
+          if (cachedSource === "user" && accessToken) {
+            LyricsUploadService.recheckProvidersInBackground(
+              title,
+              artist,
+              accessToken,
+            );
+          }
           return;
         }
       }
@@ -274,14 +301,20 @@ export function useLyricsStream(
             },
             onMeta: (meta) => {
               if (cancelled) return;
+              streamSynced = meta.synced;
               setIsSynced(meta.synced);
               if (meta.quota) setQuota(meta.quota);
             },
             onDone: () => {
               if (cancelled) return;
               batcher.flush();
-              if (receivedAnyLine) {
+              if (receivedAnyLine && streamCollectedLines.length > 0) {
                 loadedStreamKeyRef.current = streamKey;
+                void lyricsLruCache.set(streamKey, {
+                  lyricsData: streamCollectedLines,
+                  isSynced: streamSynced,
+                  lyricsSource: isUserUploadRef.current ? "user" : "provider",
+                });
               }
               setFetchingLyrics(false);
               if (isUserUploadRef.current) {
@@ -296,6 +329,8 @@ export function useLyricsStream(
               if (cancelled) return;
               if (code === "track_busy_retry" && busyRetries < 1) {
                 busyRetries += 1;
+                streamCollectedLines = [];
+                receivedAnyLine = false;
                 batcher.clear();
                 closeStream();
                 const waitMs = Math.min(

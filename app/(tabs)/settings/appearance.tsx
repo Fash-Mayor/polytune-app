@@ -1,30 +1,43 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Alert,
+  KeyboardAvoidingView,
+  Platform,
   ScrollView,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SettingsSection } from "../../../components/settings/SettingsSection";
 import { SettingsSubHeader } from "../../../components/settings/SettingsSubHeader";
+import { VisualColorPicker } from "../../../components/settings/VisualColorPicker";
 import { useTheme } from "../../../hooks/useTheme";
+import { usePurchases } from "../../../hooks/usePurchases";
 import {
   DISCO_THEME_COLORS,
   THEME_PRESETS,
   type ThemeMode,
 } from "../../../constants/themePresets";
+import { clampAccentForDarkMode } from "../../../utils/color";
 
-const colorSwatches = [
-  "#22C55E",
-  "#38BDF8",
-  "#A78BFA",
-  "#FB7185",
-  "#F59E0B",
-  "#14B8A6",
-];
+function EncorePill({ accentColor }: { accentColor: string }) {
+  return (
+    <View
+      className="flex-row items-center px-2 py-0.5 rounded-md"
+      style={{ backgroundColor: `${accentColor}26` }}
+    >
+      <MaterialCommunityIcons name="crown" size={11} color={accentColor} />
+      <Text
+        className="ml-1 text-[10px] font-outfit-bold"
+        style={{ color: accentColor }}
+      >
+        ENCORE
+      </Text>
+    </View>
+  );
+}
 
 export default function AppearanceSettingsScreen() {
   const insets = useSafeAreaInsets();
@@ -36,158 +49,214 @@ export default function AppearanceSettingsScreen() {
     resetTheme,
     isDiscoMode,
   } = useTheme();
-  const [customColor, setCustomColor] = useState(accentColor.replace("#", ""));
+  const { isPro, presentPaywall } = usePurchases();
+  const [draftAccent, setDraftAccent] = useState(accentColor);
+  const [paywallBusy, setPaywallBusy] = useState(false);
 
-  const handleThemeSelection = async (mode: ThemeMode) => {
-    if (mode === "disco") {
-      await setThemeMode("disco");
-      return;
-    }
+  useEffect(() => {
+    setDraftAccent(accentColor);
+  }, [accentColor]);
 
+  const handlePresetSelection = async (
+    mode: Exclude<ThemeMode, "custom" | "disco">,
+  ) => {
     await setThemeMode(mode);
   };
 
-  const handleCustomApply = async () => {
-    const normalized = customColor.trim().replace(/^#/, "");
-    if (!normalized) {
-      Alert.alert("Theme", "Choose a color first.");
+  const handleDiscoSelection = async () => {
+    if (!isPro) {
+      if (paywallBusy) return;
+      setPaywallBusy(true);
+      try {
+        const becamePro = await presentPaywall({ feature: "themes" });
+        if (becamePro) {
+          await setThemeMode("disco");
+        }
+      } catch (e: any) {
+        Alert.alert(
+          "Upgrade failed",
+          e?.message ?? "Something went wrong. Please try again.",
+        );
+      } finally {
+        setPaywallBusy(false);
+      }
       return;
     }
 
-    await setCustomAccentColor(`#${normalized}`);
+    await setThemeMode("disco");
+  };
+
+  const handleCustomApply = async () => {
+    const safeHex = clampAccentForDarkMode(draftAccent).hex;
+
+    if (!isPro) {
+      if (paywallBusy) return;
+      setPaywallBusy(true);
+      try {
+        const becamePro = await presentPaywall({ feature: "themes" });
+        if (becamePro) {
+          await setCustomAccentColor(safeHex);
+          Alert.alert(
+            "Theme Updated",
+            "Your custom accent color has been saved.",
+          );
+        }
+      } catch (e: any) {
+        Alert.alert(
+          "Upgrade failed",
+          e?.message ?? "Something went wrong. Please try again.",
+        );
+      } finally {
+        setPaywallBusy(false);
+      }
+      return;
+    }
+
+    await setCustomAccentColor(safeHex);
     Alert.alert("Theme Updated", "Your custom accent color has been saved.");
   };
 
   return (
-    <ScrollView
+    <KeyboardAvoidingView
       className="flex-1 bg-mine-bg"
-      contentContainerStyle={{
-        paddingTop: insets.top + 12,
-        paddingBottom: insets.bottom + 24,
-        paddingHorizontal: 20,
-      }}
-      showsVerticalScrollIndicator={false}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
-      <SettingsSubHeader
-        title="Theme"
-        description="Customize your PolyTune accent color and theme preset."
-      />
-
-      <SettingsSection
-        icon="palette-outline"
-        title="Appearance"
-        description="Change the app accent color and save it for later."
-        accentColor={accentColor}
+      <ScrollView
+        className="flex-1 bg-mine-bg"
+        contentContainerStyle={{
+          paddingTop: insets.top + 12,
+          paddingBottom: insets.bottom + 36,
+          paddingHorizontal: 20,
+        }}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
       >
-        <View className="gap-3">
-          {THEME_PRESETS.map((preset) => {
-            const selected = themeMode === preset.id && !isDiscoMode;
-            return (
-              <TouchableOpacity
-                key={preset.id}
-                onPress={() => void handleThemeSelection(preset.id)}
-                className="flex-row items-center justify-between px-4 py-3 border rounded-xl"
-                style={{
-                  borderColor: selected ? accentColor : "#3F3F46",
-                  backgroundColor: selected ? `${accentColor}18` : "#252525",
-                }}
-              >
-                <View className="flex-1">
-                  <Text className="text-sm font-outfit-semibold text-mine-white">
-                    {preset.name}
-                  </Text>
-                  <Text className="mt-1 font-sans text-xs text-mine-muted">
-                    {preset.description}
-                  </Text>
-                </View>
-                <View
-                  className="w-5 h-5 ml-3 border rounded-full border-white/30"
-                  style={{ backgroundColor: preset.accent }}
-                />
-              </TouchableOpacity>
-            );
-          })}
-
-          <TouchableOpacity
-            onPress={() => void handleThemeSelection("disco")}
-            className="flex-row items-center justify-between px-4 py-3 border rounded-xl"
-            style={{
-              borderColor: isDiscoMode ? accentColor : "#3F3F46",
-              backgroundColor: isDiscoMode ? `${accentColor}18` : "#252525",
-            }}
-          >
-            <View className="flex-1">
-              <Text className="text-sm font-outfit-semibold text-mine-white">
-                Disco Mode
-              </Text>
-              <Text className="mt-1 font-sans text-xs text-mine-muted">
-                The accent color shifts through a rainbow.
-              </Text>
-            </View>
-            <View className="flex-row gap-2 ml-3">
-              {DISCO_THEME_COLORS.slice(0, 4).map((color) => (
-                <View
-                  key={color}
-                  className="w-4 h-4 border rounded-full border-white/30"
-                  style={{ backgroundColor: color }}
-                />
-              ))}
-            </View>
-          </TouchableOpacity>
-        </View>
-
-        <View className="h-px my-5 bg-mine-border" />
-
-        <Text className="text-sm font-outfit-semibold text-mine-white">
-          Custom Accent
-        </Text>
-        <Text className="mt-1 font-sans text-xs text-mine-muted">
-          Pick any hex color and make the app feel uniquely yours.
-        </Text>
-
-        <View className="flex-row gap-3 mt-4">
-          {colorSwatches.map((color) => (
-            <TouchableOpacity
-              key={color}
-              onPress={() => {
-                setCustomColor(color.replace("#", ""));
-                void setCustomAccentColor(color);
-              }}
-              className="w-10 h-10 border rounded-full border-white/30"
-              style={{ backgroundColor: color }}
-            />
-          ))}
-        </View>
-
-        <TextInput
-          className="px-4 py-3 mt-4 text-base border rounded-xl border-mine-border bg-mine-input text-mine-white"
-          value={customColor}
-          onChangeText={setCustomColor}
-          placeholder="e.g. 22C55E"
-          placeholderTextColor="#71717A"
-          autoCapitalize="characters"
-          autoCorrect={false}
+        <SettingsSubHeader
+          title="Theme"
+          description="Pick a curated theme preset or dial in your own PolyTune accent color."
         />
 
-        <TouchableOpacity
-          onPress={() => void handleCustomApply()}
-          className="px-4 py-3 mt-4 rounded-pill"
-          style={{ backgroundColor: accentColor }}
+        <SettingsSection
+          icon="palette-outline"
+          title="Presets"
+          description="4 vibrant dark-mode themes included free for everyone."
+          accentColor={accentColor}
         >
-          <Text className="text-sm text-center font-outfit-semibold text-mine-bg">
-            Apply Custom Color
-          </Text>
-        </TouchableOpacity>
+          <View className="gap-3">
+            {THEME_PRESETS.map((preset) => {
+              const selected = themeMode === preset.id && !isDiscoMode;
+              return (
+                <TouchableOpacity
+                  key={preset.id}
+                  onPress={() => void handlePresetSelection(preset.id)}
+                  className="flex-row items-center justify-between px-4 py-3 border rounded-xl"
+                  style={{
+                    borderColor: selected ? accentColor : "#3F3F46",
+                    backgroundColor: selected ? `${accentColor}18` : "#252525",
+                  }}
+                >
+                  <View className="flex-1">
+                    <Text className="text-sm font-outfit-semibold text-mine-white">
+                      {preset.name}
+                    </Text>
+                    <Text className="mt-1 font-sans text-xs text-mine-muted">
+                      {preset.description}
+                    </Text>
+                  </View>
+                  <View
+                    className="w-5 h-5 ml-3 border rounded-full border-white/30"
+                    style={{ backgroundColor: preset.accent }}
+                  />
+                </TouchableOpacity>
+              );
+            })}
 
-        <TouchableOpacity
-          onPress={() => void resetTheme()}
-          className="px-4 py-3 mt-3 border rounded-pill border-mine-border"
+            <TouchableOpacity
+              onPress={() => void handleDiscoSelection()}
+              disabled={paywallBusy}
+              className="flex-row items-center justify-between px-4 py-3 border rounded-xl"
+              style={{
+                borderColor: isDiscoMode ? accentColor : "#3F3F46",
+                backgroundColor: isDiscoMode ? `${accentColor}18` : "#252525",
+              }}
+            >
+              <View className="flex-1 pr-2">
+                <View className="flex-row items-center gap-2">
+                  <Text className="text-sm font-outfit-semibold text-mine-white">
+                    Disco Mode
+                  </Text>
+                  {!isPro ? <EncorePill accentColor={accentColor} /> : null}
+                </View>
+                <Text className="mt-1 font-sans text-xs text-mine-muted">
+                  The accent color shifts through a rainbow.
+                </Text>
+              </View>
+              <View className="flex-row gap-1.5 ml-2">
+                {DISCO_THEME_COLORS.slice(0, 4).map((color) => (
+                  <View
+                    key={color}
+                    className="w-4 h-4 border rounded-full border-white/30"
+                    style={{ backgroundColor: color }}
+                  />
+                ))}
+              </View>
+            </TouchableOpacity>
+          </View>
+        </SettingsSection>
+
+        <SettingsSection
+          icon="eyedropper-variant"
+          title="Custom Color Studio"
+          description="Tap a swatch or slide the rainbow & brightness bars to find your shade."
+          accentColor={accentColor}
         >
-          <Text className="text-sm text-center font-outfit-semibold text-mine-white">
-            Reset to Default
-          </Text>
-        </TouchableOpacity>
-      </SettingsSection>
-    </ScrollView>
+          {!isPro ? (
+            <View className="flex-row items-center justify-between mb-1">
+              <Text className="text-xs font-sans text-mine-muted">
+                Preview freely • Applying custom shades unlocks with Encore
+              </Text>
+              <EncorePill accentColor={accentColor} />
+            </View>
+          ) : null}
+
+          <VisualColorPicker value={draftAccent} onChange={setDraftAccent} />
+
+          <TouchableOpacity
+            onPress={() => void handleCustomApply()}
+            disabled={paywallBusy}
+            className="flex-row items-center justify-center px-4 py-3.5 mt-5 rounded-pill"
+            style={{
+              backgroundColor: clampAccentForDarkMode(draftAccent).hex,
+              opacity: paywallBusy ? 0.65 : 1,
+            }}
+          >
+            {!isPro ? (
+              <MaterialCommunityIcons
+                name="crown"
+                size={16}
+                color="#121212"
+                style={{ marginRight: 6 }}
+              />
+            ) : null}
+            <Text className="text-sm text-center font-outfit-bold text-mine-bg">
+              {paywallBusy
+                ? "Loading..."
+                : isPro
+                  ? "Apply Custom Color"
+                  : "Unlock & Apply Color"}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => void resetTheme()}
+            className="px-4 py-3 mt-3 border rounded-pill border-mine-border"
+          >
+            <Text className="text-sm text-center font-outfit-semibold text-mine-white">
+              Reset to Classic Green
+            </Text>
+          </TouchableOpacity>
+        </SettingsSection>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }

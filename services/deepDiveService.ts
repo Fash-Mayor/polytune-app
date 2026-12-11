@@ -2,6 +2,10 @@ import { supabase } from "../utils/supabase";
 import { fetchWithTimeout } from "../utils/fetchWithTimeout";
 import { LruCache } from "../utils/lruCache";
 import {
+  DEEP_DIVE_LRU_MAX_ENTRIES,
+  deepDiveLruCache,
+} from "./localCache";
+import {
   DEFAULT_TARGET_LANGUAGE,
   type TargetLanguageCode,
 } from "../constants/languages";
@@ -17,7 +21,7 @@ const SUPABASE_FUNCTION_URL =
 const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? "";
 
 const DEEP_DIVE_FETCH_TIMEOUT_MS = 25_000;
-const MAX_SESSION_DEEP_DIVES = 150;
+const MAX_SESSION_DEEP_DIVES = DEEP_DIVE_LRU_MAX_ENTRIES;
 const DEEP_DIVE_TIMEOUT_MESSAGE =
   "AI Deep Dive timed out. Please check your connection and try again.";
 
@@ -142,6 +146,14 @@ export const DeepDiveService = {
     let requestPromise: Promise<ExplainLyricResult> | null = null;
     requestPromise = (async (): Promise<ExplainLyricResult> => {
       try {
+        const persistedHit = await deepDiveLruCache.get(cacheKey);
+        if (persistedHit?.value) {
+          if (generation === cacheGeneration) {
+            sessionCache.set(cacheKey, persistedHit.value);
+          }
+          return { explanation: persistedHit.value, cached: true };
+        }
+
         const {
           data: { session },
         } = await supabase.auth.getSession();
@@ -213,7 +225,7 @@ export const DeepDiveService = {
                 : "";
             throw new DeepDiveQuotaError(
               normalizedError ||
-                "You've used today's 3 free AI Deep Dives. Unlock PolyTune Encore for unlimited breakdowns.",
+                "You've used today's 2 free AI Deep Dives. Unlock PolyTune Encore for unlimited breakdowns.",
               data?.quota,
             );
           }
@@ -235,6 +247,7 @@ export const DeepDiveService = {
         const explanation = normalizeExplanation(data.explanation);
         if (generation === cacheGeneration) {
           sessionCache.set(cacheKey, explanation);
+          void deepDiveLruCache.set(cacheKey, explanation);
         }
 
         return {

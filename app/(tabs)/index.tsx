@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, AppState, Text, TouchableOpacity, View } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import Animated, {
@@ -33,6 +34,10 @@ import { StudyModePickerModal } from "../../components/now-playing/StudyModePick
 import { SqueezedTrackHeader } from "../../components/now-playing/SqueezedTrackHeader";
 import { LanguagePickerModal } from "../../components/LanguagePickerModal";
 import { PrivacyPermissionModal } from "../../components/PrivacyPermissionModal";
+import {
+  QUICK_TOUR_SEEN_KEY,
+  QuickTourModal,
+} from "../../components/QuickTourModal";
 import { SyncIssueModal } from "../../components/SyncIssueModal";
 import { getTargetLanguageMeta } from "../../constants/languages";
 import { useLyricsStream } from "../../hooks/useLyricsStream";
@@ -277,8 +282,28 @@ export default function NowPlayingScreen() {
     }
   }, [isSynced, clearChorusLoop]);
 
-  const { isPro, presentPaywall } = usePurchases();
+  const { isPro, isTrialActive, trialEndsAt, presentPaywall } = usePurchases();
   const [isPaywallBusy, setIsPaywallBusy] = useState(false);
+  const [showQuickTour, setShowQuickTour] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    AsyncStorage.getItem(QUICK_TOUR_SEEN_KEY)
+      .then((seen) => {
+        if (mounted && !seen) {
+          setShowQuickTour(true);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const handleCloseQuickTour = useCallback(() => {
+    setShowQuickTour(false);
+    void AsyncStorage.setItem(QUICK_TOUR_SEEN_KEY, "1").catch(() => {});
+  }, []);
 
   const effectiveStudyMode =
     !isPro && (studyMode === "cloze" || studyMode === "immersion")
@@ -307,7 +332,7 @@ export default function NowPlayingScreen() {
           targetLanguage,
         });
         try {
-          const becamePro = await presentPaywall();
+          const becamePro = await presentPaywall({ feature: "study_mode" });
           if (becamePro) {
             setStudyMode(nextMode);
           }
@@ -334,7 +359,7 @@ export default function NowPlayingScreen() {
   const handleUpgradeFromPaywallHit = async () => {
     setIsPaywallBusy(true);
     try {
-      const becamePro = await presentPaywall();
+      const becamePro = await presentPaywall({ feature: "lyrics_quota" });
       if (becamePro) refetch();
     } catch (e: any) {
       Alert.alert("Upgrade failed", e?.message ?? "Something went wrong. Please try again.");
@@ -348,7 +373,7 @@ export default function NowPlayingScreen() {
     // it is the upsell moment, not a hidden/disabled control.
     if (!isPro) {
       try {
-        await presentPaywall();
+        await presentPaywall({ feature: "offline" });
       } catch (e: any) {
         Alert.alert("Upgrade failed", e?.message ?? "Something went wrong. Please try again.");
       }
@@ -430,7 +455,7 @@ export default function NowPlayingScreen() {
         targetLanguage,
       });
       try {
-        await presentPaywall();
+        await presentPaywall({ feature: "offline" });
       } catch (e: any) {
         Alert.alert(
           "Upgrade failed",
@@ -1396,6 +1421,13 @@ export default function NowPlayingScreen() {
           setShareCardSnapshot(null);
           clearShareSelection();
         }}
+      />
+
+      <QuickTourModal
+        visible={showQuickTour}
+        onClose={handleCloseQuickTour}
+        isTrialActive={isTrialActive}
+        trialEndsAt={trialEndsAt}
       />
     </View>
   );

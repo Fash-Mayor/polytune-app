@@ -6,22 +6,24 @@ import React, {
   useMemo,
   useState,
 } from "react";
-import { Appearance, type ColorValue } from "react-native";
 import {
   DISCO_THEME_COLORS,
   THEME_PRESETS,
   THEME_STORAGE_KEY,
   type ThemeMode,
 } from "../constants/themePresets";
+import { useAuth } from "../hooks/useAuth";
+import { usePurchases } from "../hooks/usePurchases";
+import { clampAccentForDarkMode } from "../utils/color";
 
 type ThemeContextValue = {
   themeMode: ThemeMode;
   accentColor: string;
-  setThemeMode: (mode: ThemeMode) => void;
-  setCustomAccentColor: (color: string) => void;
+  setThemeMode: (mode: ThemeMode) => Promise<void>;
+  setCustomAccentColor: (color: string) => Promise<void>;
   isDiscoMode: boolean;
   isCustomTheme: boolean;
-  resetTheme: () => void;
+  resetTheme: () => Promise<void>;
 };
 
 export const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -38,16 +40,25 @@ function parseStoredTheme(value: string | null): {
 
   try {
     const parsed = JSON.parse(value) as { mode?: ThemeMode; accent?: string };
-    return {
-      mode: parsed.mode ?? "default",
-      accent: parsed.accent ?? DEFAULT_ACCENT,
-    };
+    const mode = parsed.mode ?? "default";
+    const accent =
+      mode === "custom" && parsed.accent
+        ? clampAccentForDarkMode(parsed.accent).hex
+        : (parsed.accent ?? DEFAULT_ACCENT);
+    return { mode, accent };
   } catch {
     return { mode: "default", accent: DEFAULT_ACCENT };
   }
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth();
+  const {
+    isPro,
+    isLoading: purchasesLoading,
+    trialLoading,
+    entitlementVerified,
+  } = usePurchases();
   const [themeMode, setThemeModeState] = useState<ThemeMode>("default");
   const [accentColor, setAccentColor] = useState(DEFAULT_ACCENT);
   const [isLoaded, setIsLoaded] = useState(false);
@@ -84,6 +95,36 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  // Safely revert Encore-only themes ("custom" / "disco") back to Classic Green
+  // when a user's trial or Encore expires — strictly only once entitlement has
+  // been verified (from live sync or persisted local snapshot), so offline
+  // launches never erase a user's saved theme.
+  useEffect(() => {
+    if (
+      !isLoaded ||
+      !user ||
+      purchasesLoading ||
+      trialLoading ||
+      !entitlementVerified
+    ) {
+      return;
+    }
+    if (!isPro && (themeMode === "custom" || themeMode === "disco")) {
+      setThemeModeState("default");
+      setAccentColor(DEFAULT_ACCENT);
+      void persistTheme("default", DEFAULT_ACCENT);
+    }
+  }, [
+    isLoaded,
+    user,
+    purchasesLoading,
+    trialLoading,
+    entitlementVerified,
+    isPro,
+    themeMode,
+    persistTheme,
+  ]);
+
   const setThemeMode = useCallback(
     async (mode: ThemeMode) => {
       if (mode === "custom") {
@@ -104,11 +145,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   const setCustomAccentColor = useCallback(
     async (color: string) => {
-      const normalized = color.startsWith("#") ? color : `#${color}`;
+      const clamped = clampAccentForDarkMode(color).hex;
       setThemeModeState("custom");
-      setAccentColor(normalized);
+      setAccentColor(clamped);
       if (isLoaded) {
-        await persistTheme("custom", normalized);
+        await persistTheme("custom", clamped);
       }
     },
     [isLoaded, persistTheme],
@@ -127,10 +168,6 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!isLoaded) return;
-    // Disco mode randomizes accentColor ~every 900ms (below) - persisting on
-    // every tick would hammer AsyncStorage indefinitely while it's active.
-    // The "disco" mode selection itself is already persisted once, in
-    // setThemeMode, when the user picks it.
     if (themeMode === "disco") return;
     void persistTheme(themeMode, accentColor);
   }, [accentColor, isLoaded, persistTheme, themeMode]);

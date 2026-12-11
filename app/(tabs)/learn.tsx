@@ -88,7 +88,7 @@ export default function LearnScreen() {
   const posthog = usePostHog();
   const { accentColor } = useTheme();
   const { studyReminder, dismissReminderPrompt } = usePreferences();
-  const { isPro, presentPaywall } = usePurchases();
+  const { isPro, isPaidPro, isTrialActive, presentPaywall } = usePurchases();
   const {
     vocab,
     knownWords,
@@ -274,21 +274,24 @@ export default function LearnScreen() {
     }
   }, [refresh]);
 
-  const handleOpenPaywall = useCallback(async () => {
-    if (paywallBusy) return;
-    setPaywallBusy(true);
-    try {
-      await presentPaywall();
-    } catch (err: any) {
-      Alert.alert(
-        "Upgrade unavailable",
-        err?.message ??
-          "Subscriptions are not configured on this build yet. Please try again later.",
-      );
-    } finally {
-      setPaywallBusy(false);
-    }
-  }, [paywallBusy, presentPaywall]);
+  const handleOpenPaywall = useCallback(
+    async (feature: "general" | "vocab" | "pronunciation" = "general") => {
+      if (paywallBusy) return;
+      setPaywallBusy(true);
+      try {
+        await presentPaywall({ feature });
+      } catch (err: any) {
+        Alert.alert(
+          "Upgrade unavailable",
+          err?.message ??
+            "Subscriptions are not configured on this build yet. Please try again later.",
+        );
+      } finally {
+        setPaywallBusy(false);
+      }
+    },
+    [paywallBusy, presentPaywall],
+  );
 
   const handleStartDueReview = useCallback(() => {
     if (dueCards.length === 0) return;
@@ -785,7 +788,7 @@ export default function LearnScreen() {
               </Text>
             </TouchableOpacity>
 
-            {isPro ? (
+            {isPaidPro ? (
               <View
                 className="flex-row items-center gap-1 rounded-full px-3 py-1"
                 style={{ backgroundColor: `${accentColor}24` }}
@@ -802,9 +805,25 @@ export default function LearnScreen() {
                   ENCORE
                 </Text>
               </View>
+            ) : isTrialActive ? (
+              <TouchableOpacity
+                onPress={() => void handleOpenPaywall("general")}
+                disabled={paywallBusy}
+                activeOpacity={0.8}
+                className="flex-row items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5"
+              >
+                <MaterialCommunityIcons
+                  name="crown-outline"
+                  size={14}
+                  color="#34D399"
+                />
+                <Text className="text-xs font-outfit-bold text-emerald-400">
+                  TRIAL
+                </Text>
+              </TouchableOpacity>
             ) : (
               <TouchableOpacity
-                onPress={() => void handleOpenPaywall()}
+                onPress={() => void handleOpenPaywall("general")}
                 disabled={paywallBusy}
                 activeOpacity={0.8}
                 className="flex-row items-center gap-1 rounded-full border border-mine-border bg-mine-surface px-3 py-1.5"
@@ -954,7 +973,7 @@ export default function LearnScreen() {
         {/* Free vocab cap nudge */}
         {showFreeLimitBanner ? (
           <TouchableOpacity
-            onPress={() => void handleOpenPaywall()}
+            onPress={() => void handleOpenPaywall("vocab")}
             disabled={paywallBusy}
             activeOpacity={0.85}
             className="mt-3 flex-row items-center justify-between rounded-2xl border px-4 py-3"
@@ -1184,6 +1203,8 @@ export default function LearnScreen() {
       handleStartDueReview,
       handleStartPracticeAll,
       isPro,
+      isPaidPro,
+      isTrialActive,
       paywallBusy,
       searchQuery,
       selectedLang,

@@ -94,7 +94,7 @@ export function PronunciationCheckModal({
   const { accentColor } = useTheme();
   const insets = useSafeAreaInsets();
   const posthog = usePostHog();
-  const { isPro, presentPaywall } = usePurchases();
+  const { isPro, isPaidPro, presentPaywall } = usePurchases();
   const { recordStudyActivity } = useLearning();
 
   const recorder = useAudioRecorder(VOICE_RECORDING_OPTIONS);
@@ -106,6 +106,8 @@ export function PronunciationCheckModal({
   const [quotaHit, setQuotaHit] = useState<{
     message: string;
     isProCap: boolean;
+    isTrialCap: boolean;
+    encoreRequired: boolean;
   } | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [paywallBusy, setPaywallBusy] = useState(false);
@@ -241,10 +243,14 @@ export function PronunciationCheckModal({
         setQuotaHit({
           message: err.message,
           isProCap: err.isProCap,
+          isTrialCap: err.isTrialCap,
+          encoreRequired: err.encoreRequired,
         });
         if (!err.isProCap) {
           posthog?.capture("Paywall_Hit", {
-            reason: "pronunciation_quota_exceeded",
+            reason: err.isTrialCap
+              ? "pronunciation_trial_cap_reached"
+              : "pronunciation_quota_exceeded",
             targetLanguage,
           });
         }
@@ -272,8 +278,31 @@ export function PronunciationCheckModal({
     posthog,
   ]);
 
+  const handleUpgrade = useCallback(async () => {
+    if (paywallBusy) return;
+    setPaywallBusy(true);
+    try {
+      const becamePro = await presentPaywall({ feature: "pronunciation" });
+      if (becamePro) {
+        setQuotaHit(null);
+        setErrorMessage(null);
+      }
+    } catch (e: any) {
+      Alert.alert(
+        "Upgrade failed",
+        e?.message ?? "Something went wrong. Please try again.",
+      );
+    } finally {
+      setPaywallBusy(false);
+    }
+  }, [paywallBusy, presentPaywall]);
+
   const handleStartRecording = useCallback(async () => {
     if (scoring || recorderState.isRecording) return;
+    if (!isPro) {
+      await handleUpgrade();
+      return;
+    }
     setErrorMessage(null);
     setQuotaHit(null);
 
@@ -323,30 +352,13 @@ export function PronunciationCheckModal({
   }, [
     scoring,
     recorderState.isRecording,
+    isPro,
+    handleUpgrade,
     recorder,
     clearAutoStopTimer,
     stopAndScore,
     restoreAudioRouting,
   ]);
-
-  const handleUpgrade = useCallback(async () => {
-    if (paywallBusy) return;
-    setPaywallBusy(true);
-    try {
-      const becamePro = await presentPaywall();
-      if (becamePro) {
-        setQuotaHit(null);
-        setErrorMessage(null);
-      }
-    } catch (e: any) {
-      Alert.alert(
-        "Upgrade failed",
-        e?.message ?? "Something went wrong. Please try again.",
-      );
-    } finally {
-      setPaywallBusy(false);
-    }
-  }, [paywallBusy, presentPaywall]);
 
   const elapsedSec = Math.min(
     MAX_RECORDING_MS / 1000,
@@ -453,12 +465,14 @@ export function PronunciationCheckModal({
                 <Text className="mt-3 text-lg text-center font-outfit-bold text-mine-white">
                   {quotaHit.isProCap
                     ? "Daily Encore Speaking Limit Reached"
-                    : "Daily Free Speaking Limit Reached"}
+                    : quotaHit.isTrialCap
+                      ? "Daily Trial Speaking Limit Reached"
+                      : "PolyTune Encore Required"}
                 </Text>
                 <Text className="mt-1.5 text-sm text-center font-sans text-mine-muted">
                   {quotaHit.message}
                 </Text>
-                {!quotaHit.isProCap && !isPro ? (
+                {!quotaHit.isProCap && !isPaidPro ? (
                   <TouchableOpacity
                     onPress={() => void handleUpgrade()}
                     disabled={paywallBusy}

@@ -177,10 +177,13 @@ export function LyricDeepDiveModal({
   ]);
 
   const handleUpgrade = useCallback(
-    async (retryDeepDiveAfter: boolean) => {
+    async (
+      retryDeepDiveAfter: boolean,
+      feature: "deep_dive" | "vocab" | "pronunciation" = "deep_dive",
+    ) => {
       setIsPaywallBusy(true);
       try {
-        const becamePro = await presentPaywall();
+        const becamePro = await presentPaywall({ feature });
         if (becamePro && retryDeepDiveAfter) {
           setQuotaHit(false);
           setErrorMessage(null);
@@ -237,7 +240,7 @@ export function LyricDeepDiveModal({
               { text: "Not Now", style: "cancel" },
               {
                 text: "Unlock Encore",
-                onPress: () => void handleUpgrade(false),
+                onPress: () => void handleUpgrade(false, "vocab"),
               },
             ],
           );
@@ -311,7 +314,7 @@ export function LyricDeepDiveModal({
           { text: "Not Now", style: "cancel" },
           {
             text: "Unlock Encore",
-            onPress: () => void handleUpgrade(false),
+            onPress: () => void handleUpgrade(false, "vocab"),
           },
         ]);
       } else {
@@ -454,6 +457,10 @@ export function LyricDeepDiveModal({
                   <TouchableOpacity
                     onPress={() => {
                       void SpeechService.stop();
+                      if (!isPro) {
+                        void handleUpgrade(false, "pronunciation");
+                        return;
+                      }
                       setShowPronunciationCoach(true);
                     }}
                     activeOpacity={0.8}
@@ -575,10 +582,10 @@ export function LyricDeepDiveModal({
                 </Text>
                 <Text className="mt-1.5 text-sm text-center font-sans text-mine-muted">
                   {errorMessage ??
-                    "You've used today's 3 free AI Deep Dives. Unlock PolyTune Encore for unlimited lyric breakdowns & flashcards."}
+                    "You've used today's 2 free AI Deep Dives. Unlock PolyTune Encore for unlimited lyric breakdowns & flashcards."}
                 </Text>
                 <TouchableOpacity
-                  onPress={() => void handleUpgrade(true)}
+                  onPress={() => void handleUpgrade(true, "deep_dive")}
                   disabled={isPaywallBusy}
                   className="px-6 py-3 mt-5 rounded-pill"
                   style={{

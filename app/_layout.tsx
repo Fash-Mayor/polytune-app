@@ -10,7 +10,10 @@ import { PostHogProvider, usePostHog } from "posthog-react-native";
 import { ThemeProvider } from "../providers/ThemeProvider";
 import { PreferencesProvider } from "../providers/PreferencesProvider";
 import { AuthProvider } from "../providers/AuthProvider";
-import { PurchasesProvider } from "../providers/PurchasesProvider";
+import {
+  EncoreComparisonModalHost,
+  PurchasesProvider,
+} from "../providers/PurchasesProvider";
 import { LearningProvider } from "../providers/LearningProvider";
 import { useAuth } from "../hooks/useAuth";
 import { SignInScreen } from "../components/SignInScreen";
@@ -115,6 +118,7 @@ export default function RootLayout() {
                   <AppErrorBoundary>
                     <Gate />
                   </AppErrorBoundary>
+                  <EncoreComparisonModalHost />
                 </SafeAreaProvider>
               </LearningProvider>
             </PreferencesProvider>

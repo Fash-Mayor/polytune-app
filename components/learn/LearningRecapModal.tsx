@@ -135,7 +135,7 @@ export function LearningRecapModal({
           reason: `recap_theme_${palette.id}`,
         });
         try {
-          const becamePro = await presentPaywall();
+          const becamePro = await presentPaywall({ feature: "recap_palette" });
           if (becamePro) {
             setThemeId(palette.id);
           }

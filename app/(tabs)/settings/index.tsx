@@ -107,7 +107,7 @@ export default function SettingsScreen() {
   const [showLevelModal, setShowLevelModal] = useState(false);
   const [showReminderModal, setShowReminderModal] = useState(false);
   const { user } = useAuth();
-  const { isPro } = usePurchases();
+  const { isPaidPro, isTrialActive } = usePurchases();
   const { learnerLevel, levelQuizPasses } = useLearning();
   const levelMeta = LEARNER_LEVEL_META[learnerLevel];
   const cappedPasses = Math.min(levelQuizPasses, LEVEL_UP_QUIZ_PASS_TARGET);
@@ -138,7 +138,11 @@ export default function SettingsScreen() {
       "Signed in")
     : "Not signed in";
 
-  const planSummary = isPro ? "PolyTune Encore" : "Free plan";
+  const planSummary = isPaidPro
+    ? "PolyTune Encore"
+    : isTrialActive
+      ? "Encore Trial"
+      : "Free plan";
 
   const navigateTo = (href: Href) => {
     router.push(href);
@@ -286,6 +290,14 @@ export default function SettingsScreen() {
       />
 
       <SectionHeader label="Account & About" />
+
+      <SettingsLinkCard
+        icon="help-circle-outline"
+        title="Help & How-To"
+        subtitle="Feature guide, shortcuts, plan limits & Quick Tour"
+        accentColor={accentColor}
+        onPress={() => navigateTo("/settings/help")}
+      />
 
       <SettingsLinkCard
         icon="account-circle-outline"

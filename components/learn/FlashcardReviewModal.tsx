@@ -10,6 +10,7 @@ import {
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../../hooks/useTheme";
+import { usePurchases } from "../../hooks/usePurchases";
 import { getTargetLanguageMeta } from "../../constants/languages";
 import { buildClozeLine } from "../../utils/cloze";
 import { previewIntervals, scheduleCard } from "../../utils/fsrs";
@@ -70,6 +71,7 @@ export function FlashcardReviewModal({
   onClose,
 }: FlashcardReviewModalProps) {
   const { accentColor } = useTheme();
+  const { isPro, presentPaywall } = usePurchases();
   const insets = useSafeAreaInsets();
 
   const [queue, setQueue] = useState<VocabItem[]>([]);
@@ -470,6 +472,10 @@ export function FlashcardReviewModal({
                     <TouchableOpacity
                       onPress={() => {
                         void SpeechService.stop();
+                        if (!isPro) {
+                          void presentPaywall({ feature: "pronunciation" });
+                          return;
+                        }
                         setShowPronunciationCoach(true);
                       }}
                       activeOpacity={0.8}
