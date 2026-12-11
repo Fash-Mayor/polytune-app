@@ -38,7 +38,7 @@ const FEATURE_SPOTLIGHTS: Record<EncoreFeatureKey, FeatureSpotlight> = {
   },
   pronunciation: {
     title: "AI Pronunciation Coach",
-    subtitle: "Get instant word-by-word speaking feedback — 30 checks/day with Encore.",
+    subtitle: "Get instant word-by-word AI speaking feedback on any lyric or flashcard.",
     icon: "microphone",
   },
   song_lesson: {
@@ -48,7 +48,7 @@ const FEATURE_SPOTLIGHTS: Record<EncoreFeatureKey, FeatureSpotlight> = {
   },
   lesson_regen: {
     title: "Fresh Lesson & Quiz Generator",
-    subtitle: "Generate up to 5 brand-new lessons and quizzes per day so you never repeat drills.",
+    subtitle: "Generate fresh lessons and quizzes on any song so you never repeat drills.",
     icon: "creation",
   },
   deep_dive: {
@@ -97,18 +97,12 @@ type ComparisonRow = {
 
 const COMPARISON_ROWS: ComparisonRow[] = [
   {
-    feature: "Cached Lyrics Streaming",
-    freeValue: "Unlimited",
-    encoreValue: "Unlimited",
+    feature: "Synced Lyrics",
+    freeValue: "Free",
+    encoreValue: "Free",
   },
   {
-    feature: "New Song Translations",
-    freeValue: "3 / day",
-    encoreValue: "Unlimited",
-    highlightKeys: ["lyrics_quota"],
-  },
-  {
-    feature: "AI Lyric Deep Dives",
+    feature: "AI Deep Dives",
     freeValue: "2 / day",
     encoreValue: "Unlimited",
     highlightKeys: ["deep_dive"],
@@ -116,38 +110,26 @@ const COMPARISON_ROWS: ComparisonRow[] = [
   {
     feature: "Song Lessons & Quizzes",
     freeValue: "2 / week",
-    encoreValue: "Unlimited + 5 fresh/day",
+    encoreValue: "Unlimited",
     highlightKeys: ["song_lesson", "lesson_regen"],
   },
   {
-    feature: "AI Pronunciation Coach",
-    freeValue: "Locked",
-    encoreValue: "30 checks / day",
-    highlightKeys: ["pronunciation"],
-  },
-  {
-    feature: "Saved Flashcards Deck",
+    feature: "Saved Flashcards",
     freeValue: "20 cards",
     encoreValue: "Unlimited",
     highlightKeys: ["vocab"],
   },
   {
-    feature: "Offline Lyrics & A/B Loop",
+    feature: "AI Pronunciation Coach",
     freeValue: "Locked",
-    encoreValue: "Unlocked",
-    highlightKeys: ["offline"],
+    encoreValue: "Included",
+    highlightKeys: ["pronunciation"],
   },
   {
-    feature: "Cloze & Immersion Modes",
+    feature: "Offline, A/B Loop & Pro Modes",
     freeValue: "Locked",
-    encoreValue: "Unlocked",
-    highlightKeys: ["study_mode"],
-  },
-  {
-    feature: "Custom Colors & Disco Mode",
-    freeValue: "4 presets",
-    encoreValue: "Full picker + Disco",
-    highlightKeys: ["themes", "recap_palette"],
+    encoreValue: "Included",
+    highlightKeys: ["offline", "study_mode"],
   },
 ];
 

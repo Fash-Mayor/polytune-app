@@ -98,7 +98,7 @@ export function SongLessonModal({
   const insets = useSafeAreaInsets();
   const posthog = usePostHog();
   const { user } = useAuth();
-  const { isPro, presentPaywall } = usePurchases();
+  const { isPro, isTrialActive, presentPaywall } = usePurchases();
   const {
     isWordSaved,
     isWordKnown,
@@ -672,6 +672,22 @@ export function SongLessonModal({
     return Math.round((score / shuffledQuiz.length) * 100);
   }, [score, shuffledQuiz.length]);
 
+  let regenNotice: string | null = null;
+  if (isPro && regenQuotaInfo && regenQuotaInfo.limit > 0) {
+    const isTrialRegen = regenQuotaInfo.isTrial ?? isTrialActive;
+    const remaining = Math.max(0, regenQuotaInfo.limit - regenQuotaInfo.used);
+    if (remaining <= 1) {
+      regenNotice =
+        remaining === 0
+          ? isTrialRegen
+            ? "No trial fresh lessons left today"
+            : "No fresh lessons left today"
+          : isTrialRegen
+            ? "1 trial fresh lesson left today"
+            : "1 fresh lesson left today";
+    }
+  }
+
   return (
     <Modal
       visible={visible}
@@ -1178,11 +1194,9 @@ export function SongLessonModal({
                   </Text>
                 )}
 
-                {isPro && regenQuotaInfo ? (
+                {regenNotice ? (
                   <Text className="mt-2 text-[11px] text-center font-sans text-mine-muted">
-                    Fresh lessons left today:{" "}
-                    {Math.max(0, regenQuotaInfo.limit - regenQuotaInfo.used)}/
-                    {regenQuotaInfo.limit}
+                    {regenNotice}
                   </Text>
                 ) : null}
 

@@ -177,16 +177,20 @@ export const PronunciationService = {
       const isProCap = data?.code === "pronunciation_pro_cap_reached";
       const isTrialCap = data?.code === "pronunciation_trial_cap_reached";
       const encoreRequired = data?.code === "pronunciation_encore_required";
-      const normalizedError =
-        typeof data?.error === "string"
-          ? data.error
-              .replace(/Upgrade to Pro/gi, "Unlock PolyTune Encore")
-              .replace(/\bPro pronunciation checks\b/gi, "Encore pronunciation checks")
-              .replace(/PolyTune Pro/gi, "PolyTune Encore")
-          : "";
+      const mappedMessage = encoreRequired
+        ? "AI Pronunciation Coach is a PolyTune Encore perk. Unlock Encore for instant AI speaking feedback."
+        : isTrialCap
+          ? "You've reached today's trial speaking check limit. Unlock full PolyTune Encore for higher daily access."
+          : isProCap
+            ? "You've reached today's fair-use speaking check limit. Your allowance resets at midnight UTC."
+            : typeof data?.error === "string" && data.error.trim()
+              ? data.error
+                  .replace(/Upgrade to Pro/gi, "Unlock PolyTune Encore")
+                  .replace(/\bPro pronunciation checks\b/gi, "Encore pronunciation checks")
+                  .replace(/PolyTune Pro/gi, "PolyTune Encore")
+              : "AI Pronunciation Coach is a PolyTune Encore perk. Unlock Encore for instant AI speaking feedback.";
       throw new PronunciationQuotaError(
-        normalizedError ||
-          "AI Pronunciation Coach is a PolyTune Encore perk. Unlock Encore for 30 daily AI speaking checks.",
+        mappedMessage,
         data?.quota,
         { isProCap, isTrialCap, encoreRequired },
       );

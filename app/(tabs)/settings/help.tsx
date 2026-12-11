@@ -57,7 +57,7 @@ const HELP_SECTIONS: HelpSection[] = [
     bullets: [
       "Double-tap or long-press any lyric line for AI Deep Dive: natural + literal meaning, IPA/phonetics, grammar notes, word tokens, and everyday examples.",
       "Tap Lesson / Quiz in Now Playing for a full Song Briefing (5–8 Key Words, 2 Grammar Patterns) and a 5-question quiz drawn from a 10-question bank.",
-      "Encore members can tap New Lesson & Quiz up to 5 times/day (2/day on 3-day trial) to get fresh vocabulary, angles, and questions.",
+      "Encore members can tap New Lesson & Quiz for fresh vocabulary, angles, and questions.",
     ],
   },
   {
@@ -96,12 +96,12 @@ const HELP_SECTIONS: HelpSection[] = [
   {
     id: "encore_quotas",
     icon: "crown-outline",
-    title: "PolyTune Encore, 3-Day Trial & Limits",
-    summary: "Exact daily and weekly allowances across Free, Trial, and Encore.",
+    title: "PolyTune Encore & 3-Day Trial",
+    summary: "What's included on Free, the 3-day trial, and PolyTune Encore.",
     bullets: [
-      "Free Plan: Unlimited cached lyrics, 3 new uncached tracks/day, 2 AI Deep Dives/day, 2 new Song Lessons/week (revisits stay free forever), 20 saved vocab cards, and 4 preset themes.",
-      "3-Day Reverse Trial (New Accounts, 1x per device & account): Unlocks all Encore perks automatically with 5 Pronunciation checks/day & 2 fresh lesson regenerations/day.",
-      "Paid PolyTune Encore: Unlimited new tracks, Deep Dives, Song Lessons & Vocab cards, 30 Pronunciation checks/day, 5 fresh lesson regenerations/day, Offline Downloads, Chorus A/B Loop, Cloze/Immersion modes, Custom Color Studio & Disco Mode.",
+      "Synced Lyrics: Free for every listener.",
+      "Daily Taste on Free: 2 AI Deep Dives/day, 2 new Song Lessons/week (revisits stay free forever), 20 saved flashcards, and 4 preset themes.",
+      "PolyTune Encore (plus automatic 3-Day Trial for new accounts, 1x per device & account): Unlimited lessons, breakdowns & flashcards, AI Pronunciation Coach, Chorus A/B Loop, Smart Cloze & Immersion modes, Offline downloads, and Custom Color Studio / Disco. Fair-use daily caps apply on heavy AI features.",
     ],
   },
 ];

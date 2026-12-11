@@ -94,7 +94,7 @@ export function PronunciationCheckModal({
   const { accentColor } = useTheme();
   const insets = useSafeAreaInsets();
   const posthog = usePostHog();
-  const { isPro, isPaidPro, presentPaywall } = usePurchases();
+  const { isPro, isPaidPro, isTrialActive, presentPaywall } = usePurchases();
   const { recordStudyActivity } = useLearning();
 
   const recorder = useAudioRecorder(VOICE_RECORDING_OPTIONS);
@@ -367,6 +367,23 @@ export function PronunciationCheckModal({
   const recordingProgress = Math.min(1, elapsedSec / (MAX_RECORDING_MS / 1000));
   const scoreColor = result ? getScoreColor(result.overallScore) : accentColor;
 
+  let pronunciationNotice: string | null = null;
+  if (quotaInfo && !quotaHit && quotaInfo.limit > 0) {
+    const isTrialQuota = quotaInfo.isTrial ?? isTrialActive;
+    const remaining = Math.max(0, quotaInfo.limit - quotaInfo.used);
+    const nearLimitThreshold = isTrialQuota ? 2 : 5;
+    if (remaining <= nearLimitThreshold) {
+      pronunciationNotice =
+        remaining === 0
+          ? isTrialQuota
+            ? "No trial pronunciation checks left today"
+            : "No pronunciation checks left today"
+          : `${remaining} ${isTrialQuota ? "trial " : ""}pronunciation ${
+              remaining === 1 ? "check" : "checks"
+            } left today`;
+    }
+  }
+
   return (
     <Modal
       visible={visible}
@@ -483,7 +500,7 @@ export function PronunciationCheckModal({
                     }}
                   >
                     <Text className="text-sm font-outfit-bold text-[#121212]">
-                      {paywallBusy ? "Loading..." : "Unlock Encore (30/day)"}
+                      {paywallBusy ? "Loading..." : "Unlock Encore"}
                     </Text>
                   </TouchableOpacity>
                 ) : null}
@@ -670,10 +687,9 @@ export function PronunciationCheckModal({
               </View>
             ) : null}
 
-            {quotaInfo ? (
+            {pronunciationNotice ? (
               <Text className="mt-5 text-xs text-center font-sans text-mine-muted">
-                {quotaInfo.isPro ? "Encore" : "Free"} pronunciation checks used
-                today: {quotaInfo.used}/{quotaInfo.limit}
+                {pronunciationNotice}
               </Text>
             ) : null}
           </ScrollView>

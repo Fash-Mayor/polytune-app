@@ -238,18 +238,17 @@ export const SongLessonService = {
           }
 
           if (
-            response.status === 429 ||
             data?.code === "regen_quota_exceeded" ||
-            data?.code === "trial_regen_quota_exceeded"
+            data?.code === "trial_regen_quota_exceeded" ||
+            (response.status === 429 && data?.code !== "rate_limit_exceeded")
           ) {
             const isTrialCap =
               data?.code === "trial_regen_quota_exceeded" ||
               Boolean(data?.regenQuota?.isTrial);
             throw new SongLessonRegenQuotaError(
-              data?.error ||
-                (isTrialCap
-                  ? "You've used today's 2 trial Song Lesson regenerations. Unlock full PolyTune Encore for 5 fresh lessons per day."
-                  : "You've used today's 5 fresh Song Lesson regenerations. Your daily allowance resets at midnight UTC."),
+              isTrialCap
+                ? "You've reached today's trial fresh lesson limit. Unlock full PolyTune Encore for higher daily access."
+                : "You've reached today's fair-use fresh lesson limit. Your allowance resets at midnight UTC.",
               data?.regenQuota,
               isTrialCap,
             );

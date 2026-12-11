@@ -266,7 +266,7 @@ export default function AccountSettingsScreen() {
             ? "Encore Member — unlimited translations, Deep Dives, Lessons & Pronunciation."
             : isTrialActive
               ? "Your 3-day PolyTune Encore trial is active. Subscribe before it ends to keep all perks."
-              : "Free plan: Unlimited cached tracks, 3 new songs/day, 2 Deep Dives/day, 2 Song Lessons/week."
+              : "Free plan: Synced lyrics, 2 AI Deep Dives/day, 2 Song Lessons/week, and 20 saved flashcards."
         }
         accentColor={accentColor}
       >
@@ -324,7 +324,7 @@ export default function AccountSettingsScreen() {
                       Encore Trial Active
                     </Text>
                     <Text className="text-xs font-sans text-mine-muted">
-                      {trialCountdown ?? "Less than 1 minute left"} • 5 pronunciation checks/day
+                      {trialCountdown ?? "Less than 1 minute left"} • Full Encore access
                     </Text>
                   </View>
                 </View>

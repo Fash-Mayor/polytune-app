@@ -11,7 +11,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../hooks/useTheme";
 import {
   ENCORE_FREE_DEEP_DIVE_PER_DAY,
-  ENCORE_FREE_NEW_LYRICS_PER_DAY,
   ENCORE_FREE_SONG_LESSONS_PER_WEEK,
   ENCORE_FREE_VOCAB_LIMIT,
   formatEndedDate,
@@ -90,7 +89,6 @@ export function EncoreDowngradeModal({
     ...(didRevertPremiumTheme
       ? ["Your Custom / Disco accent theme switched back to Classic Green."]
       : []),
-    `New uncached tracks: ${ENCORE_FREE_NEW_LYRICS_PER_DAY}/day (cached songs always stream unlimited).`,
     `AI Lyric Deep Dives: ${ENCORE_FREE_DEEP_DIVE_PER_DAY} unique lines/day.`,
     `Song Lessons & Quizzes: ${ENCORE_FREE_SONG_LESSONS_PER_WEEK} new songs/week.`,
     `Saved Vocab Deck cap: ${ENCORE_FREE_VOCAB_LIMIT} new card slots.`,
@@ -228,7 +226,7 @@ export function EncoreDowngradeModal({
                     style={{ marginTop: 2 }}
                   />
                   <Text className="flex-1 ml-2 text-xs leading-4 font-sans text-zinc-200">
-                    Your Learning Level progress ({cappedPasses}/{LEVEL_UP_QUIZ_PASS_TARGET} quizzes passed) and unlimited cached lyrics remain intact.
+                    Your Learning Level progress ({cappedPasses}/{LEVEL_UP_QUIZ_PASS_TARGET} quizzes passed) and free synced lyrics remain intact.
                   </Text>
                 </View>
               </View>
