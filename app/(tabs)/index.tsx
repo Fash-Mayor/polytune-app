@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, AppState, Text, TouchableOpacity, View } from "react-native";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import Animated, {
@@ -33,11 +32,6 @@ import { SongStudyBar } from "../../components/now-playing/SongStudyBar";
 import { StudyModePickerModal } from "../../components/now-playing/StudyModePickerModal";
 import { SqueezedTrackHeader } from "../../components/now-playing/SqueezedTrackHeader";
 import { LanguagePickerModal } from "../../components/LanguagePickerModal";
-import { PrivacyPermissionModal } from "../../components/PrivacyPermissionModal";
-import {
-  QUICK_TOUR_SEEN_KEY,
-  QuickTourModal,
-} from "../../components/QuickTourModal";
 import { SyncIssueModal } from "../../components/SyncIssueModal";
 import { getTargetLanguageMeta } from "../../constants/languages";
 import { useLyricsStream } from "../../hooks/useLyricsStream";
@@ -46,7 +40,6 @@ import { usePlaybackPosition } from "../../hooks/usePlaybackPosition";
 import { useResponsiveLayout } from "../../hooks/useResponsiveLayout";
 import {
   isNotificationAccessEnabled,
-  openNotificationAccessSettings,
   pause,
   play,
   seekTo,
@@ -54,6 +47,7 @@ import {
   skipToPrevious,
   togglePlayback,
 } from "../../modules/expo-ambient-listener";
+import { formatTrialRemaining } from "../../utils/entitlement";
 import { estimateDurationMs } from "../../utils/estimateDuration";
 import { findActiveLineIndex } from "../../utils/lyricSync";
 import {
@@ -103,7 +97,6 @@ export default function NowPlayingScreen() {
   const [listeningEnabled, setListeningEnabled] = useState(false);
   const [isRomanized, setIsRomanized] = useState(false);
   const [resyncing, setResyncing] = useState(false);
-  const [showPrivacyModal, setShowPrivacyModal] = useState(false);
   const [showSyncIssueModal, setShowSyncIssueModal] = useState(false);
   const [showLanguagePicker, setShowLanguagePicker] = useState(false);
   const [showStudyModePicker, setShowStudyModePicker] = useState(false);
@@ -282,28 +275,18 @@ export default function NowPlayingScreen() {
     }
   }, [isSynced, clearChorusLoop]);
 
-  const { isPro, isTrialActive, trialEndsAt, presentPaywall } = usePurchases();
+  const {
+    isPro,
+    isTrialActive,
+    trialEndsAt,
+    trialNewlyGranted,
+    dismissTrialWelcome,
+    presentPaywall,
+  } = usePurchases();
   const [isPaywallBusy, setIsPaywallBusy] = useState(false);
-  const [showQuickTour, setShowQuickTour] = useState(false);
-
-  useEffect(() => {
-    let mounted = true;
-    AsyncStorage.getItem(QUICK_TOUR_SEEN_KEY)
-      .then((seen) => {
-        if (mounted && !seen) {
-          setShowQuickTour(true);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      mounted = false;
-    };
-  }, []);
-
-  const handleCloseQuickTour = useCallback(() => {
-    setShowQuickTour(false);
-    void AsyncStorage.setItem(QUICK_TOUR_SEEN_KEY, "1").catch(() => {});
-  }, []);
+  const trialRemainingLabel = isTrialActive
+    ? formatTrialRemaining(trialEndsAt)
+    : null;
 
   const effectiveStudyMode =
     !isPro && (studyMode === "cloze" || studyMode === "immersion")
@@ -765,7 +748,7 @@ export default function NowPlayingScreen() {
     try {
       const hasAccess = await isNotificationAccessEnabled();
       if (!hasAccess) {
-        setShowPrivacyModal(true);
+        router.replace("/");
         return;
       }
       await refresh();
@@ -949,6 +932,38 @@ export default function NowPlayingScreen() {
       </Animated.View>
 
       <Animated.View style={[dashboardAnimatedStyle, { flex: 1 }]}>
+        {trialNewlyGranted && isTrialActive ? (
+          <View
+            className="flex-row items-center justify-between px-3.5 py-2.5 mx-4 mt-2 mb-1 border rounded-2xl"
+            style={{
+              borderColor: `${accentColor}55`,
+              backgroundColor: `${accentColor}16`,
+            }}
+          >
+            <View className="flex-row items-center flex-1 pr-2">
+              <MaterialCommunityIcons
+                name="crown"
+                size={16}
+                color={accentColor}
+              />
+              <Text
+                className="flex-1 ml-2 text-xs font-outfit-semibold text-mine-white"
+                numberOfLines={1}
+              >
+                3-day Encore trial active
+                {trialRemainingLabel ? ` • ${trialRemainingLabel}` : ""}
+              </Text>
+            </View>
+            <TouchableOpacity
+              onPress={dismissTrialWelcome}
+              hitSlop={10}
+              accessibilityLabel="Dismiss trial notice"
+            >
+              <MaterialCommunityIcons name="close" size={16} color="#A1A1AA" />
+            </TouchableOpacity>
+          </View>
+        ) : null}
+
         <View
           className="justify-center flex-1 min-h-0"
           style={{ paddingTop: 4 }}
@@ -1343,15 +1358,6 @@ export default function NowPlayingScreen() {
         </Animated.View>
       )}
 
-      <PrivacyPermissionModal
-        visible={showPrivacyModal}
-        onClose={() => setShowPrivacyModal(false)}
-        onConfirm={async () => {
-          setShowPrivacyModal(false);
-          await openNotificationAccessSettings();
-        }}
-      />
-
       <SyncIssueModal
         visible={showSyncIssueModal}
         trackTitle={track?.title ?? "Unknown track"}
@@ -1421,13 +1427,6 @@ export default function NowPlayingScreen() {
           setShareCardSnapshot(null);
           clearShareSelection();
         }}
-      />
-
-      <QuickTourModal
-        visible={showQuickTour}
-        onClose={handleCloseQuickTour}
-        isTrialActive={isTrialActive}
-        trialEndsAt={trialEndsAt}
       />
     </View>
   );

@@ -24,7 +24,7 @@ import {
   registerErrorReporter,
 } from "../utils/observability";
 
-SplashScreen.preventAutoHideAsync(); // Prevent the splash screen from auto-hiding
+SplashScreen.preventAutoHideAsync(); 
 
 // Auth is the outermost gate for the entire app: nothing under
 // app/index.tsx (the permission flow) or app/(tabs) is reachable without a
@@ -86,7 +86,7 @@ function ObservabilityBridge() {
 export default function RootLayout() {
   const posthogKey = (process.env.EXPO_PUBLIC_POSTHOG_KEY ?? "").trim();
 
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     Outfit_400Regular: require("../assets/fonts/Outfit-Regular.ttf"),
     Outfit_500Medium: require("../assets/fonts/Outfit-Medium.ttf"),
     Outfit_600SemiBold: require("../assets/fonts/Outfit-SemiBold.ttf"),
@@ -94,10 +94,14 @@ export default function RootLayout() {
   });
 
   useEffect(() => {
-    if (fontsLoaded) {
+    if (fontsLoaded || fontError) {
       void SplashScreen.hideAsync();
     }
-  }, [fontsLoaded]);
+  }, [fontsLoaded, fontError]);
+
+  if (!fontsLoaded && !fontError) {
+    return null;
+  }
 
   return (
     <PostHogProvider

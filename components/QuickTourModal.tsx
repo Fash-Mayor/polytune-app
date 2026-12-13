@@ -5,8 +5,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../hooks/useTheme";
 import { formatTrialRemaining } from "../utils/entitlement";
 
-export const QUICK_TOUR_SEEN_KEY = "@polytune:quick_tour_seen_v1";
-
 type TourSlide = {
   icon: keyof typeof MaterialCommunityIcons.glyphMap;
   eyebrow: string;
@@ -21,7 +19,7 @@ const TOUR_SLIDES: TourSlide[] = [
     eyebrow: "Step 1 of 3 • Listen Together",
     title: "Live Synced Lyrics & Sync Fix",
     description:
-      "Play any song in Spotify, YouTube Music, or your favorite player, then tap Start Translation on the Now Playing tab.",
+      "Play any song in Spotify, YouTube Music, or your favorite player, then tap View Lyrics on the Now Playing tab.",
     highlights: [
       "Show Original, Romanised, and Translation lines together",
       "Switch Target Translation Language anytime in Settings",

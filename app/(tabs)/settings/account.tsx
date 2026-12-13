@@ -14,7 +14,7 @@ import {
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { GoogleSigninButton } from "@react-native-google-signin/google-signin";
+import { PolyTuneGoogleButton } from "../../../components/PolyTuneGoogleButton";
 import { useIsFocused } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as WebBrowser from "expo-web-browser";
@@ -248,12 +248,9 @@ export default function AccountSettingsScreen() {
             </TouchableOpacity>
           </>
         ) : (
-          <GoogleSigninButton
-            size={GoogleSigninButton.Size.Wide}
-            color={GoogleSigninButton.Color.Dark}
-            disabled={isSigningIn}
+          <PolyTuneGoogleButton
             onPress={() => void handleGoogleSignIn()}
-            style={{ width: "100%", height: 48 }}
+            loading={isSigningIn}
           />
         )}
       </SettingsSection>

@@ -24,7 +24,7 @@ const HELP_SECTIONS: HelpSection[] = [
     bullets: [
       "PolyTune reads your active media session locally via Android Notification Access — it never intercepts passwords or notifications from chats.",
       "Start playing a song in Spotify, YouTube Music, Apple Music, or any media app, then open PolyTune.",
-      "Tap Start Translation on the Now Playing screen when you want lyrics fetched for the current song.",
+      "Tap View Lyrics on the Now Playing screen when you want lyrics fetched for the current song.",
     ],
   },
   {

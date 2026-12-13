@@ -1,6 +1,6 @@
 import { Alert, Image, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { GoogleSigninButton } from "@react-native-google-signin/google-signin";
+import { PolyTuneGoogleButton } from "./PolyTuneGoogleButton";
 import { useResponsiveLayout } from "../hooks/useResponsiveLayout";
 import { useTheme } from "../hooks/useTheme";
 import { useAuth } from "../hooks/useAuth";
@@ -63,34 +63,54 @@ export function SignInScreen() {
         />
 
         <Text
-          className="text-center font-outfit-bold text-mine-white"
-          style={{ fontSize: isCompact ? 36 : 42, letterSpacing: 0.5 }}
+          className="w-full text-center font-outfit-bold text-mine-white"
+          style={{
+            fontFamily: "Outfit_700Bold",
+            includeFontPadding: false,
+            fontSize: isCompact ? 36 : 42,
+            letterSpacing: 0.5,
+          }}
         >
           PolyTune
         </Text>
 
         <Text
-          className="max-w-xs mt-3 italic text-center font-outfit-medium text-mine-white/90"
+          className="w-full max-w-xs mt-3 text-center font-outfit-medium text-mine-white/90"
           style={{
-            fontSize: isCompact ? 16 : 18,
+            fontFamily: "Outfit_500Medium",
+            includeFontPadding: false,
+            fontSize: isCompact ? 15 : 17,
             lineHeight: isCompact ? 24 : 28,
           }}
         >
-          Instantly Translate Your Music
+          Turn Every Song Into a Language Lesson
+        </Text>
+
+        <Text
+          className="w-full max-w-xs mt-2.5 text-xs text-center font-sans text-mine-muted"
+          style={{
+            fontFamily: "Outfit_400Regular",
+            includeFontPadding: false,
+          }}
+        >
+          Synced Lyrics • AI Breakdowns • Flashcards • Quizzes
         </Text>
       </View>
 
       <View className="flex-shrink-0 px-6">
-        <GoogleSigninButton
-          size={GoogleSigninButton.Size.Wide}
-          color={GoogleSigninButton.Color.Dark}
-          disabled={isSigningIn}
+        <PolyTuneGoogleButton
           onPress={() => void handleGoogleSignIn()}
-          style={{ width: "100%", height: 48 }}
+          loading={isSigningIn}
         />
 
-        <Text className="mt-4 text-center text-[10px] font-outfit-semibold uppercase tracking-[1.5px] text-mine-dim">
-          Sign in to start translating lyrics
+        <Text
+          className="w-full mt-4 text-center text-[10px] font-outfit-semibold uppercase tracking-[1.5px] text-mine-dim"
+          style={{
+            fontFamily: "Outfit_600SemiBold",
+            includeFontPadding: false,
+          }}
+        >
+          Sign in to track mastery
         </Text>
       </View>
     </View>
