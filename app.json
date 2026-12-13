@@ -38,7 +38,15 @@
           "color": "#22C55E"
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "@sentry/react-native/expo",
+        {
+          "url": "https://sentry.io/",
+          "project": "polytune",
+          "organization": "cloudix-z4"
+        }
+      ]
     ],
     "extra": {
       "router": {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Alert, AppState, Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Alert, AppState, Linking, Text, TouchableOpacity, View } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import Animated, {
@@ -17,6 +17,7 @@ import { FloatingLyricActions } from "../../components/now-playing/FloatingLyric
 import { LyricDeepDiveModal } from "../../components/now-playing/LyricDeepDiveModal";
 import type { LoopSelectionMode } from "../../components/now-playing/LyricLine";
 import { LyricsList } from "../../components/now-playing/LyricsList";
+import { MusicDetectionHelpModal } from "../../components/now-playing/MusicDetectionHelpModal";
 import { NowPlayingCard } from "../../components/now-playing/NowPlayingCard";
 import { PrimaryActionButton } from "../../components/now-playing/PrimaryActionButton";
 import {
@@ -40,6 +41,7 @@ import { usePlaybackPosition } from "../../hooks/usePlaybackPosition";
 import { useResponsiveLayout } from "../../hooks/useResponsiveLayout";
 import {
   isNotificationAccessEnabled,
+  openNotificationAccessSettings,
   pause,
   play,
   seekTo,
@@ -97,6 +99,7 @@ export default function NowPlayingScreen() {
   const [listeningEnabled, setListeningEnabled] = useState(false);
   const [isRomanized, setIsRomanized] = useState(false);
   const [resyncing, setResyncing] = useState(false);
+  const [showDetectionHelp, setShowDetectionHelp] = useState(false);
   const [showSyncIssueModal, setShowSyncIssueModal] = useState(false);
   const [showLanguagePicker, setShowLanguagePicker] = useState(false);
   const [showStudyModePicker, setShowStudyModePicker] = useState(false);
@@ -136,6 +139,7 @@ export default function NowPlayingScreen() {
   const autoPausedByLessonRef = useRef(false);
   const lastLoopSeekAtRef = useRef(0);
   const seekToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const emptySyncCountRef = useRef(0);
 
   useEffect(() => {
     setIsRomanized(false);
@@ -648,6 +652,12 @@ export default function NowPlayingScreen() {
   const durationMs = estimateDurationMs(lyricsData, playbackPositionMs);
   const hasTrack = track != null;
 
+  useEffect(() => {
+    if (hasTrack) {
+      emptySyncCountRef.current = 0;
+    }
+  }, [hasTrack]);
+
   const currentSongKey = useMemo(
     () =>
       track?.title
@@ -737,7 +747,21 @@ export default function NowPlayingScreen() {
 
   const handlePrimaryAction = async () => {
     if (!hasTrack) {
-      await refresh();
+      const hasAccess = await isNotificationAccessEnabled();
+      if (!hasAccess) {
+        router.replace("/");
+        return;
+      }
+      const event = await refresh();
+      if (event.title?.trim()) {
+        emptySyncCountRef.current = 0;
+      } else {
+        emptySyncCountRef.current += 1;
+        if (emptySyncCountRef.current >= 2) {
+          emptySyncCountRef.current = 0;
+          setShowDetectionHelp(true);
+        }
+      }
       return;
     }
     openLyrics();
@@ -751,7 +775,16 @@ export default function NowPlayingScreen() {
         router.replace("/");
         return;
       }
-      await refresh();
+      const event = await refresh();
+      if (event.title?.trim()) {
+        emptySyncCountRef.current = 0;
+      } else if (!hasTrack) {
+        emptySyncCountRef.current += 1;
+        if (emptySyncCountRef.current >= 2) {
+          emptySyncCountRef.current = 0;
+          setShowDetectionHelp(true);
+        }
+      }
       await resync();
       refetch();
     } finally {
@@ -992,6 +1025,25 @@ export default function NowPlayingScreen() {
             onPress={handlePrimaryAction}
             compact={isCompact}
           />
+          {!hasTrack ? (
+            <TouchableOpacity
+              onPress={() => setShowDetectionHelp(true)}
+              activeOpacity={0.7}
+              hitSlop={{ top: 8, bottom: 8, left: 16, right: 16 }}
+              className="flex-row items-center justify-center mt-2.5"
+              accessibilityRole="button"
+              accessibilityLabel="Not detecting your music?"
+            >
+              <MaterialCommunityIcons
+                name="help-circle-outline"
+                size={14}
+                color="#A1A1AA"
+              />
+              <Text className="ml-1.5 text-xs underline font-outfit-medium text-mine-muted">
+                Not detecting your music?
+              </Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
       </Animated.View>
 
@@ -1357,6 +1409,19 @@ export default function NowPlayingScreen() {
           )}
         </Animated.View>
       )}
+
+      <MusicDetectionHelpModal
+        visible={showDetectionHelp}
+        onClose={() => setShowDetectionHelp(false)}
+        onOpenBatterySettings={() => {
+          setShowDetectionHelp(false);
+          void Linking.openSettings();
+        }}
+        onOpenNotificationAccess={() => {
+          setShowDetectionHelp(false);
+          void openNotificationAccessSettings();
+        }}
+      />
 
       <SyncIssueModal
         visible={showSyncIssueModal}

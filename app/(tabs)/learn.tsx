@@ -1328,7 +1328,9 @@ export default function LearnScreen() {
               <Text className="text-xs font-outfit-bold text-mine-white">2</Text>
             </View>
             <Text className="flex-1 text-xs leading-5 text-zinc-200">
-              <Text className="font-outfit-bold">Double-tap any lyric line</Text>{" "}
+              <Text className="font-outfit-bold">
+                Tap ✦ or long-press any lyric line
+              </Text>{" "}
               for AI Deep Dive, or tap{" "}
               <Text className="font-outfit-bold">Lesson</Text> for a full Song
               Lesson & Quiz.

@@ -33,7 +33,7 @@ const TOUR_SLIDES: TourSlide[] = [
     description:
       "Every song becomes an interactive study session — explore grammar right inside the lyrics or share your favorite lines.",
     highlights: [
-      "Double-tap any lyric line for AI Deep Dive & word breakdowns",
+      "Tap ✦ or long-press any lyric line for AI Deep Dive & word breakdowns",
       "Open Song Lesson for Key Words, Grammar Patterns & 5-question Quizzes",
       "Tap the Share icon to select any 1–4 lines as a themed Lyrics Card",
     ],

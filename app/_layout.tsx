@@ -6,6 +6,7 @@ import "../global.css";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
 import { useFonts } from "expo-font";
+import * as Sentry from "@sentry/react-native";
 import { PostHogProvider, usePostHog } from "posthog-react-native";
 import { ThemeProvider } from "../providers/ThemeProvider";
 import { PreferencesProvider } from "../providers/PreferencesProvider";
@@ -24,7 +25,18 @@ import {
   registerErrorReporter,
 } from "../utils/observability";
 
-SplashScreen.preventAutoHideAsync(); 
+SplashScreen.preventAutoHideAsync();
+
+const SENTRY_DSN = (process.env.EXPO_PUBLIC_SENTRY_DSN ?? "").trim();
+
+if (SENTRY_DSN) {
+  Sentry.init({
+    dsn: SENTRY_DSN,
+    enabled: !__DEV__,
+    sendDefaultPii: false,
+    tracesSampleRate: 0.1,
+  });
+}
 
 // Auth is the outermost gate for the entire app: nothing under
 // app/index.tsx (the permission flow) or app/(tabs) is reachable without a
@@ -71,6 +83,18 @@ function ObservabilityBridge() {
         platform: Platform.OS,
         ...payload.context,
       });
+
+      if (SENTRY_DSN && !__DEV__) {
+        Sentry.captureException(payload.error, {
+          extra: {
+            error_name: payload.name,
+            safe_message: payload.message,
+            is_fatal: payload.isFatal,
+            platform: Platform.OS,
+            ...payload.context,
+          },
+        });
+      }
     });
 
     const uninstallHandlers = installGlobalErrorHandlers();
@@ -83,7 +107,7 @@ function ObservabilityBridge() {
   return null;
 }
 
-export default function RootLayout() {
+function RootLayout() {
   const posthogKey = (process.env.EXPO_PUBLIC_POSTHOG_KEY ?? "").trim();
 
   const [fontsLoaded, fontError] = useFonts({
@@ -134,3 +158,5 @@ export default function RootLayout() {
     </PostHogProvider>
   );
 }
+
+export default Sentry.wrap(RootLayout);

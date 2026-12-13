@@ -9,6 +9,8 @@ import android.media.session.MediaSessionManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import android.service.notification.NotificationListenerService
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
@@ -18,6 +20,7 @@ class ExpoAmbientListenerModule : Module() {
   private var positionPollRunnable: Runnable? = null
   private var sessionsListener: MediaSessionManager.OnActiveSessionsChangedListener? = null
   private var emitMediaEvent: ((Map<String, Any?>) -> Unit)? = null
+  private var lastRebindRequestMs: Long = 0L
 
   override fun definition() = ModuleDefinition {
     Name("ExpoAmbientListener")
@@ -81,7 +84,13 @@ class ExpoAmbientListenerModule : Module() {
       if (context == null) {
         emptyMap<String, Any?>()
       } else {
+        if (sessionsListener == null && MediaSessionUtils.isNotificationAccessEnabled(context)) {
+          registerActiveSessionsListener()
+        }
         MediaSessionUtils.refreshActiveSessions(context)
+        if (MediaSessionStateHolder.title.isNullOrBlank()) {
+          requestListenerRebindIfNeeded(context)
+        }
         emitCurrentState()
         MediaSessionStateHolder.toEventMap()
       }
@@ -120,6 +129,23 @@ class ExpoAmbientListenerModule : Module() {
       receiver = null
       emitMediaEvent = null
       MediaEventDispatcher.setEmitCallback { }
+    }
+  }
+
+  private fun requestListenerRebindIfNeeded(context: Context) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return
+    if (!MediaSessionUtils.isNotificationAccessEnabled(context)) return
+
+    val now = SystemClock.elapsedRealtime()
+    if (now - lastRebindRequestMs < REBIND_COOLDOWN_MS) return
+    lastRebindRequestMs = now
+
+    try {
+      NotificationListenerService.requestRebind(
+        ComponentName(context, AmbientNotificationListenerService::class.java)
+      )
+    } catch (_: Exception) {
+      // Ignore OEM-specific errors when requesting listener rebind.
     }
   }
 
@@ -253,5 +279,6 @@ class ExpoAmbientListenerModule : Module() {
 
   companion object {
     private const val POSITION_POLL_MS = 250L
+    private const val REBIND_COOLDOWN_MS = 10_000L
   }
 }

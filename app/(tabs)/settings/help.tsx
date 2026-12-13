@@ -55,7 +55,7 @@ const HELP_SECTIONS: HelpSection[] = [
     title: "AI Deep Dive & Song Lessons",
     summary: "Word-by-word breakdowns, grammar notes, and post-song quizzes.",
     bullets: [
-      "Double-tap or long-press any lyric line for AI Deep Dive: natural + literal meaning, IPA/phonetics, grammar notes, word tokens, and everyday examples.",
+      "Tap ✦ or long-press any lyric line for AI Deep Dive: natural + literal meaning, IPA/phonetics, grammar notes, word tokens, and everyday examples.",
       "Tap Lesson / Quiz in Now Playing for a full Song Briefing (5–8 Key Words, 2 Grammar Patterns) and a 5-question quiz drawn from a 10-question bank.",
       "Encore members can tap New Lesson & Quiz for fresh vocabulary, angles, and questions.",
     ],

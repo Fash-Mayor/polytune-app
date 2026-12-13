@@ -49,7 +49,7 @@ type LyricsListProps = {
   vocabTermsForCloze?: readonly string[];
   /** Current song's unlocked Song Lesson key words (tier 2 in Smart Cloze mode). */
   lessonTermsForCloze?: readonly string[];
-  /** One-time dismissible hint teaching the Tap-to-Seek & double-tap AI Deep Dive gestures. */
+  /** One-time dismissible hint teaching the Tap-to-Seek & AI Deep Dive gestures. */
   showDeepDiveHint?: boolean;
   onDismissDeepDiveHint?: () => void;
   onSeekLine?: (index: number) => void;
@@ -130,6 +130,9 @@ export function LyricsList({
   const { accentColor } = useTheme();
   const { lineLayout } = usePreferences();
   const [revealedMap, setRevealedMap] = useState<Record<number, boolean>>({});
+  const [selectedLineIndex, setSelectedLineIndex] = useState<number | null>(
+    null,
+  );
   const scrollViewRef = useRef<ScrollView>(null);
   const contentContainerRef = useRef<View>(null);
   const scrollViewHeight = useRef(0);
@@ -385,9 +388,30 @@ export function LyricsList({
     setRevealedMap({});
   }, [resetKey, studyMode]);
 
+  useEffect(() => {
+    setSelectedLineIndex(null);
+  }, [resetKey, studyMode, shareSelectionMode, loopSelectionMode]);
+
+  useEffect(() => {
+    if (isSynced) {
+      setSelectedLineIndex(null);
+    }
+  }, [activeIndex, isSynced]);
+
   const handleToggleReveal = useCallback((index: number) => {
     setRevealedMap((prev) => ({ ...prev, [index]: !prev[index] }));
   }, []);
+
+  const handleSelectLine = useCallback(
+    (index: number) => {
+      if (isSynced) {
+        setSelectedLineIndex(index);
+      } else {
+        setSelectedLineIndex((prev) => (prev === index ? null : index));
+      }
+    },
+    [isSynced],
+  );
 
   // Resolve display sub-lines only when lyrics or layout settings actually
   // change — never on every 100ms playback position tick.
@@ -456,6 +480,7 @@ export function LyricsList({
             accentColor={accentColor}
             studyMode={studyMode}
             isLineRevealed={Boolean(revealedMap[index])}
+            isLineSelected={selectedLineIndex === index}
             clozeSegments={smartClozeRows ? smartClozeRows[index] : undefined}
             loopSelectionMode={loopSelectionMode}
             isInLoop={isInLoop}
@@ -465,6 +490,7 @@ export function LyricsList({
             isShareSelected={shareOrder !== null}
             shareSelectionOrder={shareOrder}
             onToggleReveal={handleToggleReveal}
+            onSelectLine={handleSelectLine}
             onSeekLine={onSeekLine}
             onSelectLoopLine={onSelectLoopLine}
             onToggleShareLine={onToggleShareLine}
@@ -484,12 +510,14 @@ export function LyricsList({
       accentColor,
       studyMode,
       revealedMap,
+      selectedLineIndex,
       loopSelectionMode,
       loopRange,
       loopAnchorIndex,
       shareSelectionMode,
       shareOrderMap,
       handleToggleReveal,
+      handleSelectLine,
       onSeekLine,
       onSelectLoopLine,
       onToggleShareLine,
@@ -605,14 +633,14 @@ export function LyricsList({
                 />
                 <Text className="ml-2 text-xs font-sans text-mine-muted">
                   {studyMode === "blur"
-                    ? "Tap a line to reveal translation • Long-press for AI Deep Dive"
+                    ? "Tap a line to reveal translation • Tap ✦ or long-press for AI Deep Dive"
                     : studyMode === "cloze"
-                      ? "Smart Cloze active — tap a line to reveal hidden words • Long-press for Deep Dive"
+                      ? "Smart Cloze active — tap a line to reveal hidden words • Tap ✦ or long-press for Deep Dive"
                       : studyMode === "immersion"
-                        ? "Immersion active — tap any line to peek • Long-press for AI Deep Dive"
+                        ? "Immersion active — tap any line to peek • Tap ✦ or long-press for AI Deep Dive"
                         : isSynced
-                          ? "Tap a line to seek • Double-tap for AI Deep Dive"
-                          : "Double-tap any lyric line for AI word & grammar breakdown"}
+                          ? "Tap any line to seek • Tap ✦ or long-press for AI Deep Dive"
+                          : "Tap a line to select • Tap ✦ or long-press for AI Deep Dive"}
                 </Text>
               </View>
               {onDismissDeepDiveHint ? (

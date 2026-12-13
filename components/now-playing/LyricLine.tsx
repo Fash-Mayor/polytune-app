@@ -1,6 +1,7 @@
-import React, { memo, useCallback, useEffect, useRef } from "react";
+import React, { memo, useCallback } from "react";
 import { Pressable, Text, TouchableOpacity, View } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
 import Animated, {
   useAnimatedStyle,
   withSpring,
@@ -27,6 +28,7 @@ type LyricLineProps = {
   accentColor: string;
   studyMode?: StudyMode;
   isLineRevealed?: boolean;
+  isLineSelected?: boolean;
   clozeSegments?: readonly ClozeSegment[];
   loopSelectionMode?: LoopSelectionMode;
   isInLoop?: boolean;
@@ -38,14 +40,12 @@ type LyricLineProps = {
   onRowLayout: (index: number, event: LayoutChangeEvent) => void;
   onRowRef?: (index: number, node: View | null) => void;
   onToggleReveal?: (index: number) => void;
+  onSelectLine?: (index: number) => void;
   onSeekLine?: (index: number) => void;
   onSelectLoopLine?: (index: number) => void;
   onToggleShareLine?: (index: number) => void;
   onOpenDeepDive?: (index: number) => void;
 };
-
-const DOUBLE_TAP_WINDOW_MS = 320;
-const SINGLE_TAP_SEEK_DELAY_MS = 260;
 
 const GLOW_PILL_BASE_STYLE = {
   paddingHorizontal: 16,
@@ -64,6 +64,7 @@ export const LyricLine = memo(function LyricLine({
   accentColor,
   studyMode = "learn",
   isLineRevealed = false,
+  isLineSelected = false,
   clozeSegments,
   loopSelectionMode = "idle",
   isInLoop = false,
@@ -75,27 +76,14 @@ export const LyricLine = memo(function LyricLine({
   onRowLayout,
   onRowRef,
   onToggleReveal,
+  onSelectLine,
   onSeekLine,
   onSelectLoopLine,
   onToggleShareLine,
   onOpenDeepDive,
 }: LyricLineProps) {
-  const lastTapAtRef = useRef(0);
-  const pendingSeekTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const effectiveStudyMode = shareSelectionMode ? "learn" : studyMode;
   const isInteractiveStudyMode = effectiveStudyMode !== "learn";
-
-  const clearPendingSeek = useCallback(() => {
-    if (pendingSeekTimerRef.current) {
-      clearTimeout(pendingSeekTimerRef.current);
-      pendingSeekTimerRef.current = null;
-    }
-  }, []);
-
-  useEffect(() => {
-    clearPendingSeek();
-    return clearPendingSeek;
-  }, [clearPendingSeek, studyMode, isSynced, loopSelectionMode, shareSelectionMode]);
 
   const handleRef = useCallback(
     (node: View | null) => {
@@ -114,44 +102,26 @@ export const LyricLine = memo(function LyricLine({
   const handlePress = useCallback(() => {
     // 0. Share Lyrics Card inline selection mode: instant 0ms toggle.
     if (shareSelectionMode) {
-      clearPendingSeek();
-      lastTapAtRef.current = 0;
       onToggleShareLine?.(index);
       return;
     }
 
     // 1. Chorus A/B Loop selection mode: instant 0ms tap to pick start/end line.
     if (loopSelectionMode !== "idle") {
-      clearPendingSeek();
-      lastTapAtRef.current = 0;
       onSelectLoopLine?.(index);
       return;
     }
 
-    // 2. Active Study Modes (Blur / Smart Cloze / Immersion): single tap peeks/reveals line.
+    // 2. Active Study Modes (Blur / Smart Cloze / Immersion): instant 0ms peek/reveal toggle.
     if (isInteractiveStudyMode) {
-      clearPendingSeek();
       onToggleReveal?.(index);
       return;
     }
 
-    // 3. Normal Learn mode: double-tap (<= 320ms) opens AI Deep Dive; single-tap waits
-    // 260ms before seeking so double-tap never causes an accidental audio jump.
-    const now = Date.now();
-    if (now - lastTapAtRef.current <= DOUBLE_TAP_WINDOW_MS) {
-      lastTapAtRef.current = 0;
-      clearPendingSeek();
-      onOpenDeepDive?.(index);
-      return;
-    }
-
-    lastTapAtRef.current = now;
+    // 3. Normal Learn mode: 0ms primary action (seek when synced, select line to show ✦).
+    onSelectLine?.(index);
     if (isSynced && onSeekLine) {
-      clearPendingSeek();
-      pendingSeekTimerRef.current = setTimeout(() => {
-        pendingSeekTimerRef.current = null;
-        onSeekLine(index);
-      }, SINGLE_TAP_SEEK_DELAY_MS);
+      onSeekLine(index);
     }
   }, [
     shareSelectionMode,
@@ -159,33 +129,24 @@ export const LyricLine = memo(function LyricLine({
     isInteractiveStudyMode,
     isSynced,
     index,
-    clearPendingSeek,
     onToggleShareLine,
     onSelectLoopLine,
     onToggleReveal,
-    onOpenDeepDive,
+    onSelectLine,
     onSeekLine,
   ]);
 
   const handleLongPress = useCallback(() => {
-    if (shareSelectionMode || loopSelectionMode !== "idle") return;
-    if (isInteractiveStudyMode) {
-      clearPendingSeek();
-      onOpenDeepDive?.(index);
+    if (shareSelectionMode || loopSelectionMode !== "idle" || !onOpenDeepDive) {
+      return;
     }
-  }, [
-    shareSelectionMode,
-    loopSelectionMode,
-    isInteractiveStudyMode,
-    index,
-    clearPendingSeek,
-    onOpenDeepDive,
-  ]);
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    onOpenDeepDive(index);
+  }, [shareSelectionMode, loopSelectionMode, index, onOpenDeepDive]);
 
   const handleOpenExplain = useCallback(() => {
-    clearPendingSeek();
     onOpenDeepDive?.(index);
-  }, [index, clearPendingSeek, onOpenDeepDive]);
+  }, [index, onOpenDeepDive]);
 
   const popStyle = useAnimatedStyle(
     () => ({
@@ -214,7 +175,9 @@ export const LyricLine = memo(function LyricLine({
           ? `${accentColor}26`
           : isInLoop
             ? `${accentColor}14`
-            : "transparent",
+            : !isSynced && isLineSelected
+              ? `${accentColor}16`
+              : "transparent",
     }),
     [
       shareSelectionMode,
@@ -222,6 +185,8 @@ export const LyricLine = memo(function LyricLine({
       karaokeMode,
       isHighlighted,
       isInLoop,
+      isSynced,
+      isLineSelected,
       accentColor,
     ],
   );
@@ -240,6 +205,14 @@ export const LyricLine = memo(function LyricLine({
     Array.isArray(clozeSegments) &&
     clozeSegments.some((seg) => seg.masked);
 
+  const showExplainButton =
+    !shareSelectionMode &&
+    loopSelectionMode === "idle" &&
+    Boolean(onOpenDeepDive) &&
+    (isHighlighted ||
+      isLineSelected ||
+      (isInteractiveStudyMode && isLineRevealed));
+
   return (
     <View
       ref={handleRef}
@@ -247,238 +220,231 @@ export const LyricLine = memo(function LyricLine({
       className="mb-8"
       onLayout={handleLayout}
     >
-      <Pressable
-        onPress={handlePress}
-        onLongPress={handleLongPress}
-        delayLongPress={420}
-      >
-        <Animated.View
-          style={[
-            GLOW_PILL_BASE_STYLE,
-            glowStyle,
-            shareSelectionMode
+      <Animated.View
+        style={[
+          GLOW_PILL_BASE_STYLE,
+          glowStyle,
+          shareSelectionMode
+            ? {
+                borderWidth: isShareSelected ? 1.5 : 1,
+                borderColor: isShareSelected
+                  ? `${accentColor}99`
+                  : "rgba(255,255,255,0.06)",
+                paddingVertical: 10,
+              }
+            : isInLoop
               ? {
-                  borderWidth: isShareSelected ? 1.5 : 1,
-                  borderColor: isShareSelected
-                    ? `${accentColor}99`
-                    : "rgba(255,255,255,0.06)",
-                  paddingVertical: 10,
+                  borderLeftWidth: 3,
+                  borderLeftColor: accentColor,
+                  paddingLeft: 13,
                 }
-              : isInLoop
-                ? {
-                    borderLeftWidth: 3,
-                    borderLeftColor: accentColor,
-                    paddingLeft: 13,
-                  }
-                : undefined,
-          ]}
-        >
-          <Animated.View
-            style={popStyle}
-            className={shareSelectionMode ? "flex-row items-start" : undefined}
+              : undefined,
+        ]}
+      >
+        <Animated.View style={popStyle} className="flex-row items-start">
+          <Pressable
+            onPress={handlePress}
+            onLongPress={handleLongPress}
+            delayLongPress={350}
+            className="flex-1 min-w-0"
           >
-            <View className={shareSelectionMode ? "flex-1 min-w-0" : undefined}>
-              {loopEdgeBadge ? (
-                <View
-                  className="self-start px-2 py-0.5 mb-1 rounded-md"
-                  style={{ backgroundColor: `${accentColor}28` }}
+            {loopEdgeBadge ? (
+              <View
+                className="self-start px-2 py-0.5 mb-1 rounded-md"
+                style={{ backgroundColor: `${accentColor}28` }}
+              >
+                <Text
+                  className="text-[10px] tracking-wider font-outfit-bold"
+                  style={{ color: accentColor }}
                 >
-                  <Text
-                    className="text-[10px] tracking-wider font-outfit-bold"
-                    style={{ color: accentColor }}
+                  {loopEdgeBadge}
+                </Text>
+              </View>
+            ) : null}
+
+            {lines.map(({ kind, text }, idx) => {
+              // Blur mode hides translation until tapped
+              if (
+                effectiveStudyMode === "blur" &&
+                kind === "tr" &&
+                !isLineRevealed
+              ) {
+                return (
+                  <View
+                    key={`${kind}-${idx}`}
+                    className="flex-row items-center self-start px-3 py-1.5 mt-1.5 border rounded-xl border-mine-border bg-mine-card/80"
+                    style={{ opacity: isDimmed ? 0.35 : 0.85 }}
                   >
-                    {loopEdgeBadge}
-                  </Text>
-                </View>
-              ) : null}
+                    <MaterialCommunityIcons
+                      name="eye-off-outline"
+                      size={14}
+                      color="#A1A1AA"
+                    />
+                    <Text className="ml-1.5 text-xs font-outfit-medium text-mine-muted">
+                      Tap to reveal translation
+                    </Text>
+                  </View>
+                );
+              }
 
-              {lines.map(({ kind, text }, idx) => {
-                // Blur mode hides translation until tapped
-                if (
-                  effectiveStudyMode === "blur" &&
-                  kind === "tr" &&
-                  !isLineRevealed
-                ) {
-                  return (
-                    <View
-                      key={`${kind}-${idx}`}
-                      className="flex-row items-center self-start px-3 py-1.5 mt-1.5 border rounded-xl border-mine-border bg-mine-card/80"
-                      style={{ opacity: isDimmed ? 0.35 : 0.85 }}
-                    >
-                      <MaterialCommunityIcons
-                        name="eye-off-outline"
-                        size={14}
-                        color="#A1A1AA"
-                      />
-                      <Text className="ml-1.5 text-xs font-outfit-medium text-mine-muted">
-                        Tap to reveal translation
-                      </Text>
-                    </View>
-                  );
-                }
+              // Immersion mode hides romanisation & translation temporarily until peeked
+              if (
+                effectiveStudyMode === "immersion" &&
+                kind !== "o" &&
+                !isLineRevealed
+              ) {
+                return null;
+              }
 
-                // Immersion mode hides romanisation & translation temporarily until peeked
-                if (
-                  effectiveStudyMode === "immersion" &&
-                  kind !== "o" &&
-                  !isLineRevealed
-                ) {
-                  return null;
-                }
-
-                // Smart Cloze masks 1-2 target words inline in the original line
-                const renderTextContent = () => {
-                  if (kind === "o" && hasClozeMask && clozeSegments) {
-                    return clozeSegments.map((seg, sIdx) => {
-                      if (!seg.masked) {
-                        return (
-                          <React.Fragment key={`seg-${sIdx}`}>
-                            {seg.text}
-                          </React.Fragment>
-                        );
-                      }
-                      if (isLineRevealed) {
-                        return (
-                          <Text
-                            key={`seg-${sIdx}`}
-                            style={{
-                              color: accentColor,
-                              textDecorationLine: "underline",
-                            }}
-                          >
-                            {seg.text}
-                          </Text>
-                        );
-                      }
+              // Smart Cloze masks 1-2 target words inline in the original line
+              const renderTextContent = () => {
+                if (kind === "o" && hasClozeMask && clozeSegments) {
+                  return clozeSegments.map((seg, sIdx) => {
+                    if (!seg.masked) {
+                      return (
+                        <React.Fragment key={`seg-${sIdx}`}>
+                          {seg.text}
+                        </React.Fragment>
+                      );
+                    }
+                    if (isLineRevealed) {
                       return (
                         <Text
                           key={`seg-${sIdx}`}
                           style={{
                             color: accentColor,
-                            backgroundColor: `${accentColor}24`,
                             textDecorationLine: "underline",
                           }}
                         >
-                          {" ____ "}
+                          {seg.text}
                         </Text>
                       );
-                    });
-                  }
-                  return text;
-                };
+                    }
+                    return (
+                      <Text
+                        key={`seg-${sIdx}`}
+                        style={{
+                          color: accentColor,
+                          backgroundColor: `${accentColor}24`,
+                          textDecorationLine: "underline",
+                        }}
+                      >
+                        {" ____ "}
+                      </Text>
+                    );
+                  });
+                }
+                return text;
+              };
 
-                const primaryOpacity = shareSelectionMode
-                  ? isShareSelected
-                    ? 1.0
-                    : 0.72
-                  : isDimmed && !isInLoop
-                    ? 0.3
-                    : isDimmed
-                      ? 0.62
-                      : 1.0;
+              const primaryOpacity = shareSelectionMode
+                ? isShareSelected
+                  ? 1.0
+                  : 0.72
+                : isDimmed && !isInLoop
+                  ? 0.3
+                  : isDimmed
+                    ? 0.62
+                    : 1.0;
 
-                const secondaryOpacity = shareSelectionMode
-                  ? isShareSelected
-                    ? 0.95
-                    : 0.65
-                  : isDimmed && !isInLoop
-                    ? 0.3
-                    : isDimmed
-                      ? 0.55
-                      : 1.0;
+              const secondaryOpacity = shareSelectionMode
+                ? isShareSelected
+                  ? 0.95
+                  : 0.65
+                : isDimmed && !isInLoop
+                  ? 0.3
+                  : isDimmed
+                    ? 0.55
+                    : 1.0;
 
-                return idx === 0 ? (
-                  <Text
-                    key={`${kind}-${idx}`}
-                    className={`text-[25px] font-outfit-semibold leading-9 pb-1 ${
-                      shareSelectionMode
-                        ? kind === "r"
-                          ? "text-mine-muted"
-                          : "text-mine-white"
-                        : isDimmed
-                          ? "text-mine-muted"
-                          : kind === "r"
-                            ? "text-mine-muted"
-                            : "text-mine-white"
-                    }`}
-                    style={{
-                      opacity: primaryOpacity,
-                      ...(!shareSelectionMode && isHighlighted
-                        ? { color: accentColor }
-                        : {}),
-                    }}
-                  >
-                    {renderTextContent()}
-                  </Text>
-                ) : (
-                  <Text
-                    key={`${kind}-${idx}`}
-                    className={`mt-1 text-[21px] font-outfit-medium leading-7 pb-1 ${
-                      (!shareSelectionMode && isDimmed) || kind === "r"
+              return idx === 0 ? (
+                <Text
+                  key={`${kind}-${idx}`}
+                  className={`text-[25px] font-outfit-semibold leading-9 pb-1 ${
+                    shareSelectionMode
+                      ? kind === "r"
                         ? "text-mine-muted"
                         : "text-mine-white"
-                    }`}
-                    style={{
-                      opacity: secondaryOpacity,
-                    }}
-                  >
-                    {renderTextContent()}
-                  </Text>
-                );
-              })}
+                      : isDimmed
+                        ? "text-mine-muted"
+                        : kind === "r"
+                          ? "text-mine-muted"
+                          : "text-mine-white"
+                  }`}
+                  style={{
+                    opacity: primaryOpacity,
+                    ...(!shareSelectionMode && isHighlighted
+                      ? { color: accentColor }
+                      : {}),
+                  }}
+                >
+                  {renderTextContent()}
+                </Text>
+              ) : (
+                <Text
+                  key={`${kind}-${idx}`}
+                  className={`mt-1 text-[21px] font-outfit-medium leading-7 pb-1 ${
+                    (!shareSelectionMode && isDimmed) || kind === "r"
+                      ? "text-mine-muted"
+                      : "text-mine-white"
+                  }`}
+                  style={{
+                    opacity: secondaryOpacity,
+                  }}
+                >
+                  {renderTextContent()}
+                </Text>
+              );
+            })}
+          </Pressable>
 
-              {!shareSelectionMode &&
-              isInteractiveStudyMode &&
-              isLineRevealed &&
-              onOpenDeepDive &&
-              loopSelectionMode === "idle" ? (
+          {shareSelectionMode ? (
+            <Pressable
+              onPress={handlePress}
+              hitSlop={8}
+              className="items-center justify-center w-6 h-6 mt-1.5 ml-3 rounded-full"
+              style={
+                isShareSelected
+                  ? { backgroundColor: accentColor }
+                  : {
+                      borderWidth: 1.5,
+                      borderColor: "#52525B",
+                      backgroundColor: "transparent",
+                    }
+              }
+            >
+              {isShareSelected && shareSelectionOrder !== null ? (
+                <Text className="text-xs font-outfit-bold text-[#121212]">
+                  {shareSelectionOrder}
+                </Text>
+              ) : null}
+            </Pressable>
+          ) : loopSelectionMode === "idle" && onOpenDeepDive ? (
+            <View className="items-center w-8 pt-1 ml-2.5">
+              {showExplainButton ? (
                 <TouchableOpacity
                   onPress={handleOpenExplain}
                   activeOpacity={0.75}
-                  className="flex-row items-center self-start px-3 py-1 mt-2 border rounded-pill"
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Explain lyric line"
+                  className="items-center justify-center w-8 h-8 border rounded-full"
                   style={{
-                    borderColor: `${accentColor}88`,
+                    borderColor: `${accentColor}66`,
                     backgroundColor: `${accentColor}1E`,
                   }}
                 >
                   <MaterialCommunityIcons
-                    name="auto-fix"
-                    size={13}
+                    name="star-four-points"
+                    size={16}
                     color={accentColor}
                   />
-                  <Text
-                    className="ml-1 text-xs font-outfit-semibold"
-                    style={{ color: accentColor }}
-                  >
-                    Explain
-                  </Text>
                 </TouchableOpacity>
               ) : null}
             </View>
-
-            {shareSelectionMode ? (
-              <View
-                className="items-center justify-center w-6 h-6 mt-1.5 ml-3 rounded-full"
-                style={
-                  isShareSelected
-                    ? { backgroundColor: accentColor }
-                    : {
-                        borderWidth: 1.5,
-                        borderColor: "#52525B",
-                        backgroundColor: "transparent",
-                      }
-                }
-              >
-                {isShareSelected && shareSelectionOrder !== null ? (
-                  <Text className="text-xs font-outfit-bold text-[#121212]">
-                    {shareSelectionOrder}
-                  </Text>
-                ) : null}
-              </View>
-            ) : null}
-          </Animated.View>
+          ) : null}
         </Animated.View>
-      </Pressable>
+      </Animated.View>
     </View>
   );
 });

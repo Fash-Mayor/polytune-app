@@ -54,3 +54,4 @@ Reads/
 # local module build output
 modules/**/android/build/
 modules/**/ios/build/
+.env.local
