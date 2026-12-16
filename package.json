@@ -1,6 +1,6 @@
 {
   "name": "PolyTune",
-  "version": "1.3.2",
+  "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo/metro-runtime": "~56.0.13",
@@ -67,7 +67,8 @@
     "web": "expo start --web"
   },
   "allowScripts": {
-    "all": true
+    "all": true,
+    "@sentry/cli@2.58.4": true
   },
   "private": true
 }

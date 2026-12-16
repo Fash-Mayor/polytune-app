@@ -3,7 +3,7 @@
     "name": "PolyTune",
     "slug": "lyricsmine",
     "scheme": "polytune",
-    "version": "1.3.2",
+    "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/PolyTuneLogo2.png",
     "userInterfaceStyle": "dark",
