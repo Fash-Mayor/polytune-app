@@ -103,6 +103,7 @@ export function SongLessonModal({
     isWordSaved,
     isWordKnown,
     saveVocab,
+    saveVocabBatch,
     toggleWordKnown,
     upsertSongLessonProgress,
     recordSongQuizResult,
@@ -508,21 +509,25 @@ export function SongLessonModal({
       if (unsaved.length === 0) return;
 
       setBatchSaving(true);
-      let savedCount = 0;
-      let hitLimit = false;
       try {
-        for (const kw of unsaved) {
-          try {
-            await saveKeyWord(kw);
-            savedCount += 1;
-          } catch (err) {
-            if (err instanceof VocabLimitError) {
-              hitLimit = true;
-              break;
-            }
-            throw err;
-          }
-        }
+        const { savedCount, hitLimit } = await saveVocabBatch(
+          unsaved.map((kw) => ({
+            term: kw.lemma || kw.surface,
+            surfaceForm: kw.surface,
+            reading: kw.reading,
+            phonetic: kw.phonetic,
+            ipa: kw.ipa,
+            partOfSpeech: kw.partOfSpeech,
+            meaning: kw.meaning,
+            nuance: lesson?.summary ?? "",
+            isPhrase: false,
+            targetLanguage,
+            sourceLanguage: lesson?.sourceLanguage,
+            songTitle: trackTitle,
+            songArtist: artistName,
+            lyricLine: kw.lyricLine,
+          })),
+        );
 
         if (savedCount > 0) {
           posthog?.capture("Vocab_Batch_Saved", {
@@ -566,7 +571,11 @@ export function SongLessonModal({
       isWordSaved,
       isWordKnown,
       targetLanguage,
-      saveKeyWord,
+      saveVocabBatch,
+      lesson?.summary,
+      lesson?.sourceLanguage,
+      trackTitle,
+      artistName,
       posthog,
       freeVocabLimit,
       handleUpgrade,

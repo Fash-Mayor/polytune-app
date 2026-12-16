@@ -79,8 +79,8 @@ export const ReportingService = {
           user_id: userId,
           song_id: song.id,
           bug_description: cleanNote
-            ? `Sync/translation deviation flagged by user via the NowPlaying overlay panel. User note: ${cleanNote}`
-            : "Sync/translation deviation flagged by user via the NowPlaying overlay panel.",
+            ? `Issue Report: ${cleanNote}`
+            : "Issue Report.",
         },
       ]);
 

@@ -80,7 +80,6 @@ export function FlashcardReviewModal({
   const [againCount, setAgainCount] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [showReading, setShowReading] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
   const [showPronunciationCoach, setShowPronunciationCoach] = useState(false);
 
   // Snapshot the session queue whenever the modal opens so live provider updates
@@ -93,7 +92,6 @@ export function FlashcardReviewModal({
       setAgainCount(0);
       setFlipped(false);
       setShowReading(false);
-      setSubmitting(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
@@ -136,52 +134,49 @@ export function FlashcardReviewModal({
   }, [completedCount, initialTotal]);
 
   const handleRate = useCallback(
-    async (rating: SrsRating) => {
-      if (!currentCard || submitting) return;
-      setSubmitting(true);
-      try {
-        await onRateCard(currentCard, rating);
+    (rating: SrsRating) => {
+      if (!currentCard) return;
+      const ratedCard = currentCard;
 
-        const nextSchedule = scheduleCard(currentCard, rating);
-        const updatedCard: VocabItem = {
-          ...currentCard,
-          srsState: nextSchedule.srsState,
-          stability: nextSchedule.stability,
-          difficulty: nextSchedule.difficulty,
-          reps: nextSchedule.reps,
-          lapses: nextSchedule.lapses,
-          dueAt: nextSchedule.dueAt,
-          lastReviewedAt: nextSchedule.lastReviewedAt,
-        };
+      const nextSchedule = scheduleCard(ratedCard, rating);
+      const updatedCard: VocabItem = {
+        ...ratedCard,
+        srsState: nextSchedule.srsState,
+        stability: nextSchedule.stability,
+        difficulty: nextSchedule.difficulty,
+        reps: nextSchedule.reps,
+        lapses: nextSchedule.lapses,
+        dueAt: nextSchedule.dueAt,
+        lastReviewedAt: nextSchedule.lastReviewedAt,
+      };
 
-        setQueue((prev) => {
-          const rest = prev.slice(1);
-          if (rating === "again") {
-            const insertAt = Math.min(2, rest.length);
-            return [
-              ...rest.slice(0, insertAt),
-              updatedCard,
-              ...rest.slice(insertAt),
-            ];
-          }
-          return rest;
-        });
-
+      setQueue((prev) => {
+        const rest = prev.slice(1);
         if (rating === "again") {
-          setAgainCount((n) => n + 1);
-        } else {
-          setCompletedCount((n) => n + 1);
+          const insertAt = Math.min(2, rest.length);
+          return [
+            ...rest.slice(0, insertAt),
+            updatedCard,
+            ...rest.slice(insertAt),
+          ];
         }
+        return rest;
+      });
 
-        setFlipped(false);
-        setShowReading(false);
-      } catch (err) {
-        console.warn("[FLASHCARD] Failed to rate card:", err);
-      } finally {
-        setSubmitting(false);
+      if (rating === "again") {
+        setAgainCount((n) => n + 1);
+      } else {
+        setCompletedCount((n) => n + 1);
       }
+
+      setFlipped(false);
+      setShowReading(false);
+
+      void onRateCard(ratedCard, rating).catch((err) => {
+        console.warn("[FLASHCARD] Failed to rate card:", err);
+      });
     },
-    [currentCard, onRateCard, submitting],
+    [currentCard, onRateCard],
   );
 
   const pronunciation = useMemo(() => {
@@ -331,7 +326,14 @@ export function FlashcardReviewModal({
               className="mt-8 w-full items-center rounded-2xl py-4"
               style={{ backgroundColor: accentColor }}
             >
-              <Text className="text-base font-outfit-bold text-[#121212]">
+              <Text
+                numberOfLines={1}
+                textBreakStrategy="simple"
+                ellipsizeMode="clip"
+                maxFontSizeMultiplier={1.2}
+                className="w-full text-center text-base font-outfit-bold text-[#121212]"
+                style={{ fontFamily: "Outfit_700Bold", includeFontPadding: false }}
+              >
                 Done
               </Text>
             </TouchableOpacity>
@@ -617,27 +619,44 @@ export function FlashcardReviewModal({
                 <TouchableOpacity
                   onPress={() => setFlipped(true)}
                   activeOpacity={0.85}
-                  className="w-full items-center rounded-2xl py-4"
+                  className="w-full items-center justify-center px-4 rounded-2xl py-4"
                   style={{ backgroundColor: accentColor }}
                 >
-                  <Text className="text-base font-outfit-bold text-[#121212]">
+                  <Text
+                    numberOfLines={1}
+                    textBreakStrategy="simple"
+                    ellipsizeMode="clip"
+                    maxFontSizeMultiplier={1.2}
+                    className="w-full text-center text-base font-outfit-bold text-[#121212]"
+                    style={{
+                      fontFamily: "Outfit_700Bold",
+                      includeFontPadding: false,
+                    }}
+                  >
                     Show Answer
                   </Text>
                 </TouchableOpacity>
               ) : (
                 <View className="flex-row gap-3">
                   <TouchableOpacity
-                    disabled={submitting}
-                    onPress={() => void handleRate("again")}
+                    onPress={() => handleRate("again")}
                     activeOpacity={0.8}
-                    className="flex-1 items-center rounded-2xl border py-3.5"
+                    className="flex-1 items-center rounded-2xl border py-3.5 px-1"
                     style={{
                       borderColor: "#EF444480",
                       backgroundColor: "#EF44441A",
-                      opacity: submitting ? 0.6 : 1,
                     }}
                   >
-                    <Text className="text-sm font-outfit-bold text-red-400">
+                    <Text
+                      numberOfLines={1}
+                      textBreakStrategy="simple"
+                      maxFontSizeMultiplier={1.2}
+                      className="text-sm font-outfit-bold text-red-400"
+                      style={{
+                        fontFamily: "Outfit_700Bold",
+                        includeFontPadding: false,
+                      }}
+                    >
                       Again
                     </Text>
                     <Text className="mt-0.5 text-xs text-red-300/80">
@@ -646,19 +665,24 @@ export function FlashcardReviewModal({
                   </TouchableOpacity>
 
                   <TouchableOpacity
-                    disabled={submitting}
-                    onPress={() => void handleRate("good")}
+                    onPress={() => handleRate("good")}
                     activeOpacity={0.8}
-                    className="flex-1 items-center rounded-2xl border py-3.5"
+                    className="flex-1 items-center rounded-2xl border py-3.5 px-1"
                     style={{
                       borderColor: accentColor,
                       backgroundColor: `${accentColor}24`,
-                      opacity: submitting ? 0.6 : 1,
                     }}
                   >
                     <Text
+                      numberOfLines={1}
+                      textBreakStrategy="simple"
+                      maxFontSizeMultiplier={1.2}
                       className="text-sm font-outfit-bold"
-                      style={{ color: accentColor }}
+                      style={{
+                        color: accentColor,
+                        fontFamily: "Outfit_700Bold",
+                        includeFontPadding: false,
+                      }}
                     >
                       Good
                     </Text>
@@ -668,17 +692,24 @@ export function FlashcardReviewModal({
                   </TouchableOpacity>
 
                   <TouchableOpacity
-                    disabled={submitting}
-                    onPress={() => void handleRate("easy")}
+                    onPress={() => handleRate("easy")}
                     activeOpacity={0.8}
-                    className="flex-1 items-center rounded-2xl border py-3.5"
+                    className="flex-1 items-center rounded-2xl border py-3.5 px-1"
                     style={{
                       borderColor: "#10B98180",
                       backgroundColor: "#10B9811A",
-                      opacity: submitting ? 0.6 : 1,
                     }}
                   >
-                    <Text className="text-sm font-outfit-bold text-emerald-400">
+                    <Text
+                      numberOfLines={1}
+                      textBreakStrategy="simple"
+                      maxFontSizeMultiplier={1.2}
+                      className="text-sm font-outfit-bold text-emerald-400"
+                      style={{
+                        fontFamily: "Outfit_700Bold",
+                        includeFontPadding: false,
+                      }}
+                    >
                       Easy
                     </Text>
                     <Text className="mt-0.5 text-xs text-emerald-300/80">

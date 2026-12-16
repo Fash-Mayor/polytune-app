@@ -10,8 +10,10 @@ import type {
 } from "../types/learning";
 import {
   buildCanonicalSongKey,
+  buildWordMasteryIndex,
   computeSongMasteryFromKeyWords,
   isVocabItemKnown,
+  type WordMasteryIndex,
 } from "./songMastery";
 
 const MONTH_NAMES = [
@@ -45,6 +47,7 @@ export type ComputeLearningRecapInput = {
   knownWords: readonly KnownWord[];
   songProgress: readonly UserSongProgress[];
   stats: LearningStats;
+  wordMasteryIndex?: WordMasteryIndex;
   now?: Date;
 };
 
@@ -112,6 +115,9 @@ export function computeLearningRecap(
   );
 
   // Pick top mastered track from scoped songProgress (falling back to vocab-only tracks)
+  const masteryIndex =
+    input.wordMasteryIndex ??
+    buildWordMasteryIndex(input.vocab, input.knownWords);
   let topTrack: RecapTopTrack | null = null;
   let bestRank = -1;
 
@@ -121,6 +127,7 @@ export function computeLearningRecap(
       p.targetLanguage,
       input.vocab,
       input.knownWords,
+      masteryIndex,
     );
     const quizPct =
       p.quizTotal > 0 ? Math.round((p.bestQuizScore / p.quizTotal) * 100) : 0;

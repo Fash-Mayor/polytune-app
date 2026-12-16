@@ -85,6 +85,51 @@ export function isVocabItemKnown(
   return Boolean(item.manuallyKnown) || isCardFsrsMastered(item);
 }
 
+export type WordMasteryIndex = Map<string, WordMasteryStatus>;
+
+/**
+ * Builds an O(V + K) lookup map for instant O(1) word mastery queries.
+ * Matches `getWordMasteryStatus` precedence: `vocab` entries override `knownWords`,
+ * and earlier `vocab` entries take precedence when surface forms collide.
+ */
+export function buildWordMasteryIndex(
+  vocab: readonly VocabItem[],
+  knownWords: readonly KnownWord[],
+): WordMasteryIndex {
+  const index: WordMasteryIndex = new Map();
+
+  for (const kw of knownWords) {
+    if (!kw.normalizedTerm) continue;
+    index.set(`${kw.normalizedTerm}::${kw.targetLanguage}`, "known");
+  }
+
+  for (let i = vocab.length - 1; i >= 0; i--) {
+    const v = vocab[i]!;
+    const status: WordMasteryStatus = isVocabItemKnown(v) ? "known" : "learning";
+    if (v.normalizedTerm) {
+      index.set(`${v.normalizedTerm}::${v.targetLanguage}`, status);
+    }
+    if (v.surfaceForm) {
+      const normSurface = normalizeTerm(v.surfaceForm);
+      if (normSurface && normSurface !== v.normalizedTerm) {
+        index.set(`${normSurface}::${v.targetLanguage}`, status);
+      }
+    }
+  }
+
+  return index;
+}
+
+export function getWordMasteryStatusFromIndex(
+  term: string,
+  targetLanguage: TargetLanguageCode,
+  index: WordMasteryIndex,
+): WordMasteryStatus {
+  const norm = normalizeTerm(term);
+  if (!norm) return "unseen";
+  return index.get(`${norm}::${targetLanguage}`) ?? "unseen";
+}
+
 export function getWordMasteryStatus(
   term: string,
   targetLanguage: TargetLanguageCode,
@@ -125,6 +170,7 @@ export function computeSongMasteryFromKeyWords(
   targetLanguage: TargetLanguageCode,
   vocab: readonly VocabItem[],
   knownWords: readonly KnownWord[],
+  masteryIndex?: WordMasteryIndex,
 ): SongMasteryBreakdown {
   const uniqueTerms = Array.from(
     new Set(keyWordTerms.map((t) => normalizeTerm(t)).filter(Boolean)),
@@ -139,11 +185,12 @@ export function computeSongMasteryFromKeyWords(
     };
   }
 
+  const index = masteryIndex ?? buildWordMasteryIndex(vocab, knownWords);
   let knownCount = 0;
   let learningCount = 0;
 
   for (const term of uniqueTerms) {
-    const status = getWordMasteryStatus(term, targetLanguage, vocab, knownWords);
+    const status = index.get(`${term}::${targetLanguage}`) ?? "unseen";
     if (status === "known") {
       knownCount += 1;
     } else if (status === "learning") {

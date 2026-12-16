@@ -67,20 +67,411 @@ type StudiedSongCardModel = {
   progressRow: UserSongProgress | null;
 };
 
-function getDueBadge(item: VocabItem): {
+function getDueBadge(
+  item: VocabItem,
+  nowMs: number,
+): {
   label: string;
   tone: "due" | "known" | "later";
 } {
   if (isVocabItemKnown(item)) {
     return { label: "Known", tone: "known" };
   }
-  const now = new Date();
-  if (isCardDue(item, now)) {
+  const dueMs = Date.parse(item.dueAt);
+  if (!Number.isFinite(dueMs) || dueMs <= nowMs) {
     return { label: "Due", tone: "due" };
   }
-  const remainingMs = Math.max(0, Date.parse(item.dueAt) - now.getTime());
+  const remainingMs = Math.max(0, dueMs - nowMs);
   return { label: `in ${formatInterval(remainingMs)}`, tone: "later" };
 }
+
+type VocabCardRowProps = {
+  item: VocabItem;
+  isExpanded: boolean;
+  accentColor: string;
+  nowMs: number;
+  onToggleExpand: (id: string) => void;
+  onDelete: (item: VocabItem) => void;
+  onToggleKnown: (item: VocabItem) => void;
+};
+
+const VocabCardRow = React.memo(function VocabCardRow({
+  item,
+  isExpanded,
+  accentColor,
+  nowMs,
+  onToggleExpand,
+  onDelete,
+  onToggleKnown,
+}: VocabCardRowProps) {
+  const langMeta = getTargetLanguageMeta(item.targetLanguage);
+  const sourceCode = resolveVocabSourceLanguage(item);
+  const sourceDisplay = sourceCode ? getSourceLanguageDisplay(sourceCode) : null;
+  const badge = getDueBadge(item, nowMs);
+  const fsrsMastered = isCardFsrsMastered(item);
+  const pron = formatPronunciationLines({
+    reading: item.reading,
+    phonetic: item.phonetic,
+    ipa: item.ipa,
+  });
+
+  return (
+    <TouchableOpacity
+      activeOpacity={0.85}
+      onPress={() => onToggleExpand(item.id)}
+      className="mb-3 rounded-2xl border border-mine-border bg-mine-surface p-4"
+    >
+      <View className="flex-row items-start justify-between gap-3">
+        <View className="flex-1">
+          <View className="flex-row flex-wrap items-baseline gap-2">
+            <Text className="text-lg font-outfit-bold text-mine-white">
+              {item.term}
+            </Text>
+            {pron.readingLine ? (
+              <Text className="text-xs font-sans text-mine-muted">
+                {pron.readingLine}
+              </Text>
+            ) : null}
+          </View>
+          {pron.phoneticLine ? (
+            <Text
+              className="mt-0.5 text-xs font-outfit-medium"
+              style={{ color: accentColor }}
+            >
+              {pron.phoneticLine}
+            </Text>
+          ) : null}
+          <Text className="mt-1 text-sm leading-5 text-zinc-200">
+            {item.meaning}
+          </Text>
+        </View>
+
+        <View className="flex-row items-center gap-2">
+          <View
+            className="flex-row items-center gap-1 rounded-full px-2.5 py-1"
+            style={
+              badge.tone === "known"
+                ? { backgroundColor: "#10B98124" }
+                : badge.tone === "due"
+                  ? { backgroundColor: `${accentColor}26` }
+                  : { backgroundColor: "#252525" }
+            }
+          >
+            {badge.tone === "known" ? (
+              <MaterialCommunityIcons
+                name="check-decagram"
+                size={12}
+                color="#10B981"
+              />
+            ) : null}
+            <Text
+              className="text-[11px] font-outfit-bold"
+              style={{
+                color:
+                  badge.tone === "known"
+                    ? "#10B981"
+                    : badge.tone === "due"
+                      ? accentColor
+                      : "#A1A1AA",
+              }}
+            >
+              {badge.label}
+            </Text>
+          </View>
+
+          <TouchableOpacity
+            onPress={() => onDelete(item)}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            className="h-8 w-8 items-center justify-center rounded-full bg-mine-card"
+            accessibilityLabel={`Delete ${item.term}`}
+          >
+            <MaterialCommunityIcons
+              name="trash-can-outline"
+              size={16}
+              color="#A1A1AA"
+            />
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* Compact meta footer */}
+      <View className="mt-3 flex-row flex-wrap items-center gap-2">
+        <View className="rounded-md bg-mine-card px-2 py-0.5">
+          <Text className="text-[11px] font-outfit-semibold text-mine-muted">
+            {sourceDisplay && sourceDisplay.code !== item.targetLanguage
+              ? `${sourceDisplay.shortLabel} → ${langMeta.shortLabel}`
+              : langMeta.shortLabel}
+          </Text>
+        </View>
+        {item.isPhrase ? (
+          <View className="rounded-md bg-mine-card px-2 py-0.5">
+            <Text className="text-[11px] font-outfit-medium text-mine-muted">
+              Line
+            </Text>
+          </View>
+        ) : item.partOfSpeech ? (
+          <View className="rounded-md bg-mine-card px-2 py-0.5">
+            <Text className="text-[11px] font-outfit-medium text-mine-muted">
+              {item.partOfSpeech}
+            </Text>
+          </View>
+        ) : null}
+        <View className="flex-1 flex-row items-center gap-1">
+          <MaterialCommunityIcons
+            name="music-note"
+            size={12}
+            color="#71717A"
+          />
+          <Text numberOfLines={1} className="flex-1 text-xs text-mine-dim">
+            {item.songTitle} — {item.songArtist}
+          </Text>
+        </View>
+        <MaterialCommunityIcons
+          name={isExpanded ? "chevron-up" : "chevron-down"}
+          size={16}
+          color="#71717A"
+        />
+      </View>
+
+      {/* Expanded lyric, pronunciation audio, nuance & manual Known toggle */}
+      {isExpanded ? (
+        <View className="mt-3 border-t border-mine-border pt-3 gap-2.5">
+          <View className="flex-row items-center justify-between">
+            <Text className="text-[10px] tracking-widest font-outfit-bold text-mine-dim">
+              PRONUNCIATION AUDIO
+            </Text>
+            <PronunciationPlayButtons
+              id={`vb-${item.id}`}
+              text={item.isPhrase ? item.lyricLine : item.term}
+              contextText={item.lyricLine}
+              pauseMusic
+              size="sm"
+            />
+          </View>
+
+          {item.lyricLine ? (
+            <View>
+              <Text className="text-[10px] tracking-widest font-outfit-bold text-mine-dim">
+                LYRIC CONTEXT
+              </Text>
+              <Text className="mt-1 text-sm font-outfit-medium text-mine-white">
+                {item.lyricLine}
+              </Text>
+              {item.lyricRomanised ? (
+                <Text className="mt-0.5 text-xs text-mine-muted">
+                  {item.lyricRomanised}
+                </Text>
+              ) : null}
+              {item.lyricTranslation &&
+              item.lyricTranslation !== item.meaning ? (
+                <Text className="mt-1 text-xs text-zinc-300">
+                  “{item.lyricTranslation}”
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+
+          {item.nuance ? (
+            <View>
+              <Text className="text-[10px] tracking-widest font-outfit-bold text-mine-dim">
+                GRAMMAR & NUANCE
+              </Text>
+              <Text className="mt-1 text-xs leading-5 text-zinc-300">
+                {item.nuance}
+              </Text>
+            </View>
+          ) : null}
+
+          <View className="flex-row items-center justify-between pt-2 border-t border-mine-border/60">
+            <Text className="text-[11px] text-mine-dim flex-1 pr-2">
+              {item.manuallyKnown
+                ? "Marked Known · Paused from Due reviews"
+                : fsrsMastered
+                  ? `Mastered via FSRS · ${item.reps} reviews`
+                  : `State: ${item.srsState} · Reviews: ${item.reps}`}
+            </Text>
+
+            <TouchableOpacity
+              onPress={() => onToggleKnown(item)}
+              activeOpacity={0.8}
+              className="flex-row items-center px-3 py-1.5 border rounded-pill"
+              style={
+                item.manuallyKnown
+                  ? {
+                      borderColor: "#10B981",
+                      backgroundColor: "#10B98122",
+                    }
+                  : {
+                      borderColor: "#3F3F46",
+                      backgroundColor: "#252525",
+                    }
+              }
+            >
+              <MaterialCommunityIcons
+                name={item.manuallyKnown ? "refresh" : "check-circle-outline"}
+                size={13}
+                color={item.manuallyKnown ? "#10B981" : "#E4E4E7"}
+              />
+              <Text
+                className="ml-1 text-xs font-outfit-semibold"
+                style={{
+                  color: item.manuallyKnown ? "#10B981" : "#E4E4E7",
+                }}
+              >
+                {item.manuallyKnown ? "Resume Learning" : "Mark Known"}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      ) : null}
+    </TouchableOpacity>
+  );
+});
+
+type SongCardRowProps = {
+  item: StudiedSongCardModel;
+  accentColor: string;
+  onOpenLesson: (song: StudiedSongCardModel, tab: "briefing" | "quiz") => void;
+};
+
+const SongCardRow = React.memo(function SongCardRow({
+  item,
+  accentColor,
+  onOpenLesson,
+}: SongCardRowProps) {
+  const langMeta = getTargetLanguageMeta(item.targetLanguage);
+  const quizPct =
+    item.quizTotal > 0
+      ? Math.round((item.bestQuizScore / item.quizTotal) * 100)
+      : 0;
+
+  return (
+    <View className="mb-3 rounded-2xl border border-mine-border bg-mine-surface p-4">
+      <View className="flex-row items-start justify-between gap-2">
+        <View className="flex-1 min-w-0">
+          <Text
+            className="text-base font-outfit-bold text-mine-white"
+            numberOfLines={1}
+          >
+            {item.trackTitle}
+          </Text>
+          <Text
+            className="text-xs font-sans text-mine-muted mt-0.5"
+            numberOfLines={1}
+          >
+            {item.artistName}
+          </Text>
+        </View>
+
+        <View className="flex-row items-center gap-1.5">
+          <View
+            className="rounded-md px-2 py-0.5"
+            style={{ backgroundColor: `${accentColor}22` }}
+          >
+            <Text
+              className="text-[11px] font-outfit-bold"
+              style={{ color: accentColor }}
+            >
+              {langMeta.shortLabel}
+            </Text>
+          </View>
+          {item.progressRow?.learnerLevel || item.cefrLevel ? (
+            <View className="rounded-md bg-mine-card border border-mine-border px-2 py-0.5">
+              <Text className="text-[10px] font-outfit-bold text-mine-muted">
+                {[
+                  item.progressRow?.learnerLevel
+                    ? LEARNER_LEVEL_META[item.progressRow.learnerLevel].label
+                    : "",
+                  item.cefrLevel,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+      </View>
+
+      {/* Mastery progress bar */}
+      <View className="mt-3.5">
+        <View className="flex-row items-center justify-between mb-1.5">
+          <Text className="text-xs font-outfit-semibold text-mine-white">
+            {item.masteryPercent}% Mastered
+          </Text>
+          <Text className="text-xs font-sans text-mine-muted">
+            {item.knownCount}/{item.totalTracked}{" "}
+            {item.hasLesson ? "key words known" : "saved words known"}
+          </Text>
+        </View>
+        <View className="h-2 overflow-hidden rounded-full bg-mine-card">
+          <View
+            className="h-full rounded-full"
+            style={{
+              width: `${Math.min(100, Math.max(0, item.masteryPercent))}%`,
+              backgroundColor:
+                item.masteryPercent >= 80 ? "#10B981" : accentColor,
+            }}
+          />
+        </View>
+      </View>
+
+      {/* Quiz score + actions */}
+      {item.hasLesson ? (
+        <View className="mt-3.5 pt-3 border-t border-mine-border/70 flex-row items-center justify-between gap-2">
+          <View className="flex-row items-center gap-1.5 flex-1">
+            <MaterialCommunityIcons
+              name="trophy-outline"
+              size={15}
+              color={item.quizAttempts > 0 ? accentColor : "#71717A"}
+            />
+            <Text
+              className="text-xs font-outfit-medium text-mine-muted"
+              numberOfLines={1}
+            >
+              {item.quizAttempts > 0
+                ? `Best Quiz: ${item.bestQuizScore}/${item.quizTotal} (${quizPct}%)`
+                : "Quiz not taken yet"}
+            </Text>
+          </View>
+
+          <View className="flex-row items-center gap-2">
+            <TouchableOpacity
+              onPress={() => onOpenLesson(item, "briefing")}
+              activeOpacity={0.8}
+              className="px-3 py-1.5 border rounded-pill border-mine-border bg-mine-card"
+            >
+              <Text className="text-xs font-outfit-semibold text-mine-white">
+                Lesson
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => onOpenLesson(item, "quiz")}
+              activeOpacity={0.85}
+              className="px-3 py-1.5 rounded-pill"
+              style={{ backgroundColor: accentColor }}
+            >
+              <Text className="text-xs font-outfit-bold text-[#121212]">
+                {item.quizAttempts > 0 ? "Retake Quiz" : "Take Quiz"}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      ) : (
+        <View className="mt-3 pt-2.5 border-t border-mine-border/60 flex-row items-center gap-1.5">
+          <MaterialCommunityIcons
+            name="school-outline"
+            size={14}
+            color="#71717A"
+          />
+          <Text className="text-xs font-sans text-mine-dim flex-1">
+            Play this song to unlock its full Song Lesson & Quiz
+          </Text>
+        </View>
+      )}
+    </View>
+  );
+});
 
 export default function LearnScreen() {
   const insets = useSafeAreaInsets();
@@ -96,6 +487,7 @@ export default function LearnScreen() {
     dueCards,
     dueCount,
     totalKnownCount,
+    wordMasteryIndex,
     stats,
     isLoading,
     freeVocabLimit,
@@ -190,6 +582,7 @@ export default function LearnScreen() {
         p.targetLanguage,
         vocab,
         knownWords,
+        wordMasteryIndex,
       );
       const activeLevelScore = p.levelScores?.[p.learnerLevel];
       models.push({
@@ -263,7 +656,7 @@ export default function LearnScreen() {
     }
 
     return models;
-  }, [songProgress, vocab, knownWords]);
+  }, [songProgress, vocab, knownWords, wordMasteryIndex]);
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -381,381 +774,44 @@ export default function LearnScreen() {
     [deleteVocab, posthog],
   );
 
+  const nowMs = useMemo(() => Date.now(), [vocab]);
+
+  const handleToggleExpand = useCallback((id: string) => {
+    setExpandedId((prev) => (prev === id ? null : id));
+  }, []);
+
   const showFreeLimitBanner = !isPro && vocab.length >= freeVocabLimit - 5;
 
   const renderVocabItem = useCallback(
-    ({ item }: { item: VocabItem }) => {
-      const langMeta = getTargetLanguageMeta(item.targetLanguage);
-      const sourceCode = resolveVocabSourceLanguage(item);
-      const sourceDisplay = sourceCode
-        ? getSourceLanguageDisplay(sourceCode)
-        : null;
-      const badge = getDueBadge(item);
-      const isExpanded = expandedId === item.id;
-      const fsrsMastered = isCardFsrsMastered(item);
-      const pron = formatPronunciationLines({
-        reading: item.reading,
-        phonetic: item.phonetic,
-        ipa: item.ipa,
-      });
-
-      return (
-        <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={() => setExpandedId(isExpanded ? null : item.id)}
-          className="mb-3 rounded-2xl border border-mine-border bg-mine-surface p-4"
-        >
-          <View className="flex-row items-start justify-between gap-3">
-            <View className="flex-1">
-              <View className="flex-row flex-wrap items-baseline gap-2">
-                <Text className="text-lg font-outfit-bold text-mine-white">
-                  {item.term}
-                </Text>
-                {pron.readingLine ? (
-                  <Text className="text-xs font-sans text-mine-muted">
-                    {pron.readingLine}
-                  </Text>
-                ) : null}
-              </View>
-              {pron.phoneticLine ? (
-                <Text
-                  className="mt-0.5 text-xs font-outfit-medium"
-                  style={{ color: accentColor }}
-                >
-                  {pron.phoneticLine}
-                </Text>
-              ) : null}
-              <Text className="mt-1 text-sm leading-5 text-zinc-200">
-                {item.meaning}
-              </Text>
-            </View>
-
-            <View className="flex-row items-center gap-2">
-              <View
-                className="flex-row items-center gap-1 rounded-full px-2.5 py-1"
-                style={
-                  badge.tone === "known"
-                    ? { backgroundColor: "#10B98124" }
-                    : badge.tone === "due"
-                      ? { backgroundColor: `${accentColor}26` }
-                      : { backgroundColor: "#252525" }
-                }
-              >
-                {badge.tone === "known" ? (
-                  <MaterialCommunityIcons
-                    name="check-decagram"
-                    size={12}
-                    color="#10B981"
-                  />
-                ) : null}
-                <Text
-                  className="text-[11px] font-outfit-bold"
-                  style={{
-                    color:
-                      badge.tone === "known"
-                        ? "#10B981"
-                        : badge.tone === "due"
-                          ? accentColor
-                          : "#A1A1AA",
-                  }}
-                >
-                  {badge.label}
-                </Text>
-              </View>
-
-              <TouchableOpacity
-                onPress={() => confirmDelete(item)}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                className="h-8 w-8 items-center justify-center rounded-full bg-mine-card"
-                accessibilityLabel={`Delete ${item.term}`}
-              >
-                <MaterialCommunityIcons
-                  name="trash-can-outline"
-                  size={16}
-                  color="#A1A1AA"
-                />
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          {/* Compact meta footer */}
-          <View className="mt-3 flex-row flex-wrap items-center gap-2">
-            <View className="rounded-md bg-mine-card px-2 py-0.5">
-              <Text className="text-[11px] font-outfit-semibold text-mine-muted">
-                {sourceDisplay && sourceDisplay.code !== item.targetLanguage
-                  ? `${sourceDisplay.shortLabel} → ${langMeta.shortLabel}`
-                  : langMeta.shortLabel}
-              </Text>
-            </View>
-            {item.isPhrase ? (
-              <View className="rounded-md bg-mine-card px-2 py-0.5">
-                <Text className="text-[11px] font-outfit-medium text-mine-muted">
-                  Line
-                </Text>
-              </View>
-            ) : item.partOfSpeech ? (
-              <View className="rounded-md bg-mine-card px-2 py-0.5">
-                <Text className="text-[11px] font-outfit-medium text-mine-muted">
-                  {item.partOfSpeech}
-                </Text>
-              </View>
-            ) : null}
-            <View className="flex-1 flex-row items-center gap-1">
-              <MaterialCommunityIcons
-                name="music-note"
-                size={12}
-                color="#71717A"
-              />
-              <Text
-                numberOfLines={1}
-                className="flex-1 text-xs text-mine-dim"
-              >
-                {item.songTitle} — {item.songArtist}
-              </Text>
-            </View>
-            <MaterialCommunityIcons
-              name={isExpanded ? "chevron-up" : "chevron-down"}
-              size={16}
-              color="#71717A"
-            />
-          </View>
-
-          {/* Expanded lyric, pronunciation audio, nuance & manual Known toggle */}
-          {isExpanded ? (
-            <View className="mt-3 border-t border-mine-border pt-3 gap-2.5">
-              <View className="flex-row items-center justify-between">
-                <Text className="text-[10px] tracking-widest font-outfit-bold text-mine-dim">
-                  PRONUNCIATION AUDIO
-                </Text>
-                <PronunciationPlayButtons
-                  id={`vb-${item.id}`}
-                  text={item.isPhrase ? item.lyricLine : item.term}
-                  contextText={item.lyricLine}
-                  pauseMusic
-                  size="sm"
-                />
-              </View>
-
-              {item.lyricLine ? (
-                <View>
-                  <Text className="text-[10px] tracking-widest font-outfit-bold text-mine-dim">
-                    LYRIC CONTEXT
-                  </Text>
-                  <Text className="mt-1 text-sm font-outfit-medium text-mine-white">
-                    {item.lyricLine}
-                  </Text>
-                  {item.lyricRomanised ? (
-                    <Text className="mt-0.5 text-xs text-mine-muted">
-                      {item.lyricRomanised}
-                    </Text>
-                  ) : null}
-                  {item.lyricTranslation &&
-                  item.lyricTranslation !== item.meaning ? (
-                    <Text className="mt-1 text-xs text-zinc-300">
-                      “{item.lyricTranslation}”
-                    </Text>
-                  ) : null}
-                </View>
-              ) : null}
-
-              {item.nuance ? (
-                <View>
-                  <Text className="text-[10px] tracking-widest font-outfit-bold text-mine-dim">
-                    GRAMMAR & NUANCE
-                  </Text>
-                  <Text className="mt-1 text-xs leading-5 text-zinc-300">
-                    {item.nuance}
-                  </Text>
-                </View>
-              ) : null}
-
-              <View className="flex-row items-center justify-between pt-2 border-t border-mine-border/60">
-                <Text className="text-[11px] text-mine-dim flex-1 pr-2">
-                  {item.manuallyKnown
-                    ? "Marked Known · Paused from Due reviews"
-                    : fsrsMastered
-                      ? `Mastered via FSRS · ${item.reps} reviews`
-                      : `State: ${item.srsState} · Reviews: ${item.reps}`}
-                </Text>
-
-                <TouchableOpacity
-                  onPress={() => void handleToggleKnownVocab(item)}
-                  activeOpacity={0.8}
-                  className="flex-row items-center px-3 py-1.5 border rounded-pill"
-                  style={
-                    item.manuallyKnown
-                      ? {
-                          borderColor: "#10B981",
-                          backgroundColor: "#10B98122",
-                        }
-                      : {
-                          borderColor: "#3F3F46",
-                          backgroundColor: "#252525",
-                        }
-                  }
-                >
-                  <MaterialCommunityIcons
-                    name={
-                      item.manuallyKnown
-                        ? "refresh"
-                        : "check-circle-outline"
-                    }
-                    size={13}
-                    color={item.manuallyKnown ? "#10B981" : "#E4E4E7"}
-                  />
-                  <Text
-                    className="ml-1 text-xs font-outfit-semibold"
-                    style={{
-                      color: item.manuallyKnown ? "#10B981" : "#E4E4E7",
-                    }}
-                  >
-                    {item.manuallyKnown ? "Resume Learning" : "Mark Known"}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          ) : null}
-        </TouchableOpacity>
-      );
-    },
-    [accentColor, confirmDelete, expandedId, handleToggleKnownVocab],
+    ({ item }: { item: VocabItem }) => (
+      <VocabCardRow
+        item={item}
+        isExpanded={expandedId === item.id}
+        accentColor={accentColor}
+        nowMs={nowMs}
+        onToggleExpand={handleToggleExpand}
+        onDelete={confirmDelete}
+        onToggleKnown={handleToggleKnownVocab}
+      />
+    ),
+    [
+      accentColor,
+      confirmDelete,
+      expandedId,
+      handleToggleExpand,
+      handleToggleKnownVocab,
+      nowMs,
+    ],
   );
 
   const renderSongItem = useCallback(
-    ({ item }: { item: StudiedSongCardModel }) => {
-      const langMeta = getTargetLanguageMeta(item.targetLanguage);
-      const quizPct =
-        item.quizTotal > 0
-          ? Math.round((item.bestQuizScore / item.quizTotal) * 100)
-          : 0;
-
-      return (
-        <View className="mb-3 rounded-2xl border border-mine-border bg-mine-surface p-4">
-          <View className="flex-row items-start justify-between gap-2">
-            <View className="flex-1 min-w-0">
-              <Text
-                className="text-base font-outfit-bold text-mine-white"
-                numberOfLines={1}
-              >
-                {item.trackTitle}
-              </Text>
-              <Text
-                className="text-xs font-sans text-mine-muted mt-0.5"
-                numberOfLines={1}
-              >
-                {item.artistName}
-              </Text>
-            </View>
-
-            <View className="flex-row items-center gap-1.5">
-              <View
-                className="rounded-md px-2 py-0.5"
-                style={{ backgroundColor: `${accentColor}22` }}
-              >
-                <Text
-                  className="text-[11px] font-outfit-bold"
-                  style={{ color: accentColor }}
-                >
-                  {langMeta.shortLabel}
-                </Text>
-              </View>
-              {item.progressRow?.learnerLevel || item.cefrLevel ? (
-                <View className="rounded-md bg-mine-card border border-mine-border px-2 py-0.5">
-                  <Text className="text-[10px] font-outfit-bold text-mine-muted">
-                    {[
-                      item.progressRow?.learnerLevel
-                        ? LEARNER_LEVEL_META[item.progressRow.learnerLevel].label
-                        : "",
-                      item.cefrLevel,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </Text>
-                </View>
-              ) : null}
-            </View>
-          </View>
-
-          {/* Mastery progress bar */}
-          <View className="mt-3.5">
-            <View className="flex-row items-center justify-between mb-1.5">
-              <Text className="text-xs font-outfit-semibold text-mine-white">
-                {item.masteryPercent}% Mastered
-              </Text>
-              <Text className="text-xs font-sans text-mine-muted">
-                {item.knownCount}/{item.totalTracked}{" "}
-                {item.hasLesson ? "key words known" : "saved words known"}
-              </Text>
-            </View>
-            <View className="h-2 overflow-hidden rounded-full bg-mine-card">
-              <View
-                className="h-full rounded-full"
-                style={{
-                  width: `${Math.min(100, Math.max(0, item.masteryPercent))}%`,
-                  backgroundColor:
-                    item.masteryPercent >= 80 ? "#10B981" : accentColor,
-                }}
-              />
-            </View>
-          </View>
-
-          {/* Quiz score + actions */}
-          {item.hasLesson ? (
-            <View className="mt-3.5 pt-3 border-t border-mine-border/70 flex-row items-center justify-between gap-2">
-              <View className="flex-row items-center gap-1.5 flex-1">
-                <MaterialCommunityIcons
-                  name="trophy-outline"
-                  size={15}
-                  color={item.quizAttempts > 0 ? accentColor : "#71717A"}
-                />
-                <Text
-                  className="text-xs font-outfit-medium text-mine-muted"
-                  numberOfLines={1}
-                >
-                  {item.quizAttempts > 0
-                    ? `Best Quiz: ${item.bestQuizScore}/${item.quizTotal} (${quizPct}%)`
-                    : "Quiz not taken yet"}
-                </Text>
-              </View>
-
-              <View className="flex-row items-center gap-2">
-                <TouchableOpacity
-                  onPress={() => handleOpenSongLesson(item, "briefing")}
-                  activeOpacity={0.8}
-                  className="px-3 py-1.5 border rounded-pill border-mine-border bg-mine-card"
-                >
-                  <Text className="text-xs font-outfit-semibold text-mine-white">
-                    Lesson
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={() => handleOpenSongLesson(item, "quiz")}
-                  activeOpacity={0.85}
-                  className="px-3 py-1.5 rounded-pill"
-                  style={{ backgroundColor: accentColor }}
-                >
-                  <Text className="text-xs font-outfit-bold text-[#121212]">
-                    {item.quizAttempts > 0 ? "Retake Quiz" : "Take Quiz"}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          ) : (
-            <View className="mt-3 pt-2.5 border-t border-mine-border/60 flex-row items-center gap-1.5">
-              <MaterialCommunityIcons
-                name="school-outline"
-                size={14}
-                color="#71717A"
-              />
-              <Text className="text-xs font-sans text-mine-dim flex-1">
-                Play this song to unlock its full Song Lesson & Quiz
-              </Text>
-            </View>
-          )}
-        </View>
-      );
-    },
+    ({ item }: { item: StudiedSongCardModel }) => (
+      <SongCardRow
+        item={item}
+        accentColor={accentColor}
+        onOpenLesson={handleOpenSongLesson}
+      />
+    ),
     [accentColor, handleOpenSongLesson],
   );
 
@@ -1380,10 +1436,16 @@ export default function LearnScreen() {
         <FlatList
           key="learn-vocab-list"
           data={filteredVocab}
+          extraData={expandedId}
           keyExtractor={(item) => item.id}
           renderItem={renderVocabItem}
           ListHeaderComponent={listHeader}
           ListEmptyComponent={listEmpty}
+          initialNumToRender={8}
+          maxToRenderPerBatch={8}
+          updateCellsBatchingPeriod={50}
+          windowSize={5}
+          removeClippedSubviews
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{
@@ -1409,6 +1471,11 @@ export default function LearnScreen() {
           renderItem={renderSongItem}
           ListHeaderComponent={listHeader}
           ListEmptyComponent={listEmpty}
+          initialNumToRender={8}
+          maxToRenderPerBatch={8}
+          updateCellsBatchingPeriod={50}
+          windowSize={5}
+          removeClippedSubviews
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{
             paddingTop: insets.top + 8,

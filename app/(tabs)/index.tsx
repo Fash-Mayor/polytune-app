@@ -90,7 +90,8 @@ export default function NowPlayingScreen() {
     dismissDeepDiveHint,
     preferencesLoaded,
   } = usePreferences();
-  const { vocab, knownWords, getSongProgress } = useLearning();
+  const { vocab, knownWords, getSongProgress, wordMasteryIndex } =
+    useLearning();
   const targetLangMeta = getTargetLanguageMeta(targetLanguage);
   const progress = useSharedValue(0);
   const { isCompact, artSize, cardPadding, sectionGap, playButtonSize } =
@@ -691,8 +692,9 @@ export default function NowPlayingScreen() {
       targetLanguage,
       vocab,
       knownWords,
+      wordMasteryIndex,
     );
-  }, [currentSongProgress, targetLanguage, vocab, knownWords]);
+  }, [currentSongProgress, targetLanguage, vocab, knownWords, wordMasteryIndex]);
 
   const recognizedWordsInLyrics = useMemo(() => {
     if (currentSongMastery !== null) {

@@ -1,0 +1,5 @@
+# load testing secrets, binaries & artifacts
+.env.stress
+seed/tokens.json
+results/
+bin/

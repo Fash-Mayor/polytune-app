@@ -33,8 +33,10 @@ import {
 import { scheduleCard, sortDueCards } from "../utils/fsrs";
 import {
   buildCanonicalSongKey,
-  getWordMasteryStatus,
+  buildWordMasteryIndex,
+  getWordMasteryStatusFromIndex,
   isVocabItemKnown,
+  type WordMasteryIndex,
 } from "../utils/songMastery";
 import {
   DEFAULT_LEARNER_LEVEL,
@@ -74,6 +76,7 @@ type LearningContextValue = {
   dueCards: VocabItem[];
   dueCount: number;
   totalKnownCount: number;
+  wordMasteryIndex: WordMasteryIndex;
   stats: LearningStats;
   learnerLevel: LearnerLevel;
   levelQuizPasses: number;
@@ -87,6 +90,9 @@ type LearningContextValue = {
     targetLanguage: TargetLanguageCode,
   ) => WordMasteryStatus;
   saveVocab: (input: SaveVocabInput) => Promise<VocabItem>;
+  saveVocabBatch: (
+    inputs: SaveVocabInput[],
+  ) => Promise<{ savedCount: number; hitLimit: boolean }>;
   toggleWordKnown: (
     term: string,
     targetLanguage: TargetLanguageCode,
@@ -298,20 +304,18 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
     };
   }, [userId, syncWithServer]);
 
-  // Keep local daily Study Habit Nudge automatically in sync with live due cards
-  // and streak progress so users are never nagged after already studying.
-  useEffect(() => {
-    if (!preferencesLoaded) return;
-    if (!userId || !studyReminder.enabled) {
-      void ReminderService.cancelStudyReminders();
-      return;
+  const wordMasteryIndex = useMemo(
+    () => buildWordMasteryIndex(vocab, knownWords),
+    [vocab, knownWords],
+  );
+
+  const songProgressByKey = useMemo(() => {
+    const map = new Map<string, UserSongProgress>();
+    for (const p of songProgress) {
+      map.set(p.songKey, p);
     }
-    void ReminderService.syncStudyReminderNotification({
-      prefs: studyReminder,
-      vocab,
-      stats,
-    });
-  }, [userId, preferencesLoaded, studyReminder, vocab, stats]);
+    return map;
+  }, [songProgress]);
 
   const savedLookup = useMemo(() => {
     const set = new Set<string>();
@@ -332,8 +336,8 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
 
   const getWordStatus = useCallback(
     (term: string, targetLanguage: TargetLanguageCode): WordMasteryStatus =>
-      getWordMasteryStatus(term, targetLanguage, vocab, knownWords),
-    [vocab, knownWords],
+      getWordMasteryStatusFromIndex(term, targetLanguage, wordMasteryIndex),
+    [wordMasteryIndex],
   );
 
   const isWordKnown = useCallback(
@@ -359,13 +363,11 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
     async (uid: string, nextStats: LearningStats) => {
       statsRef.current = nextStats;
       setStats(nextStats);
-      await VocabularyService.saveLocalStats(uid, nextStats);
+      void VocabularyService.saveLocalStats(uid, nextStats);
       const op = { op: "upsert_stats" as const, stats: nextStats };
-      try {
-        await VocabularyService.executeSyncOp(uid, op);
-      } catch {
-        await VocabularyService.enqueueSyncOp(uid, op);
-      }
+      void VocabularyService.executeSyncOp(uid, op).catch(() =>
+        VocabularyService.enqueueSyncOp(uid, op),
+      );
     },
     [],
   );
@@ -518,40 +520,255 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
       const nextList = [optimistic, ...vocabRef.current];
       vocabRef.current = nextList;
       setVocab(nextList);
-      await VocabularyService.saveLocalVocab(userId, nextList);
+      void VocabularyService.saveLocalVocab(userId, nextList);
 
-      try {
-        const saved = await VocabularyService.executeSyncOp(userId, {
-          op: "save_vocab",
-          item: optimistic,
-        });
-        if (saved) {
+      const syncUid = userId;
+      void VocabularyService.executeSyncOp(syncUid, {
+        op: "save_vocab",
+        item: optimistic,
+      })
+        .then((saved) => {
+          if (!saved || activeUserIdRef.current !== syncUid) return;
           const reconciled = vocabRef.current.map((item) =>
             item.id === optimistic.id ? saved : item,
           );
           vocabRef.current = reconciled;
           setVocab(reconciled);
-          await VocabularyService.saveLocalVocab(userId, reconciled);
-          return saved;
-        }
-        return optimistic;
-      } catch (err) {
-        if (err instanceof VocabLimitError) {
-          const rolledBack = vocabRef.current.filter(
-            (item) => item.id !== optimistic.id,
-          );
-          vocabRef.current = rolledBack;
-          setVocab(rolledBack);
-          await VocabularyService.saveLocalVocab(userId, rolledBack);
-          throw err;
+          void VocabularyService.saveLocalVocab(syncUid, reconciled);
+        })
+        .catch((err) => {
+          if (err instanceof VocabLimitError) {
+            if (activeUserIdRef.current !== syncUid) return;
+            const rolledBack = vocabRef.current.filter(
+              (item) => item.id !== optimistic.id,
+            );
+            vocabRef.current = rolledBack;
+            setVocab(rolledBack);
+            void VocabularyService.saveLocalVocab(syncUid, rolledBack);
+            return;
+          }
+          void VocabularyService.enqueueSyncOp(syncUid, {
+            op: "save_vocab",
+            item: optimistic,
+          });
+        });
+
+      return optimistic;
+    },
+    [userId, isPro],
+  );
+
+  const saveVocabBatch = useCallback(
+    async (
+      inputs: SaveVocabInput[],
+    ): Promise<{ savedCount: number; hitLimit: boolean }> => {
+      if (!userId) {
+        throw new Error("Please sign in to save vocabulary.");
+      }
+      if (inputs.length === 0) {
+        return { savedCount: 0, hitLimit: false };
+      }
+
+      const currentVocab = vocabRef.current;
+      const vocabByKey = new Map<string, VocabItem>();
+      for (const v of currentVocab) {
+        vocabByKey.set(`${v.normalizedTerm}::${v.targetLanguage}`, v);
+      }
+      const knownKeySet = new Set<string>();
+      for (const k of knownWordsRef.current) {
+        knownKeySet.add(`${k.normalizedTerm}::${k.targetLanguage}`);
+      }
+
+      const nowIso = new Date().toISOString();
+      const seenBatchKeys = new Set<string>();
+      const resumedMap = new Map<string, VocabItem>();
+      const resumedOps: Array<{
+        op: "set_vocab_known";
+        normalizedTerm: string;
+        targetLanguage: TargetLanguageCode;
+        manuallyKnown: false;
+        updatedAt: string;
+      }> = [];
+      const newItems: VocabItem[] = [];
+      const removedKnownKeys = new Set<string>();
+
+      let projectedVocabCount = currentVocab.length;
+      let savedCount = 0;
+      let hitLimit = false;
+
+      for (const input of inputs) {
+        const cleanTerm = input.term.trim();
+        const norm = normalizeTerm(cleanTerm);
+        if (!norm) continue;
+
+        const key = `${norm}::${input.targetLanguage}`;
+        if (seenBatchKeys.has(key)) continue;
+        seenBatchKeys.add(key);
+
+        const existing = vocabByKey.get(key);
+        if (existing) {
+          if (existing.manuallyKnown) {
+            const resumed: VocabItem = {
+              ...existing,
+              manuallyKnown: false,
+              phonetic: existing.phonetic || (input.phonetic ?? "").trim(),
+              ipa: existing.ipa || (input.ipa ?? "").trim(),
+              updatedAt: nowIso,
+            };
+            resumedMap.set(existing.id, resumed);
+            resumedOps.push({
+              op: "set_vocab_known",
+              normalizedTerm: existing.normalizedTerm,
+              targetLanguage: existing.targetLanguage,
+              manuallyKnown: false,
+              updatedAt: nowIso,
+            });
+            savedCount += 1;
+          }
+          continue;
         }
 
-        await VocabularyService.enqueueSyncOp(userId, {
-          op: "save_vocab",
-          item: optimistic,
-        });
-        return optimistic;
+        if (!isPro && projectedVocabCount >= FREE_VOCAB_LIMIT) {
+          hitLimit = true;
+          break;
+        }
+
+        const optimistic: VocabItem = {
+          id: makeTempId(),
+          term: cleanTerm,
+          normalizedTerm: norm,
+          surfaceForm: (input.surfaceForm ?? cleanTerm).trim() || cleanTerm,
+          reading: (input.reading ?? "").trim(),
+          phonetic: (input.phonetic ?? "").trim(),
+          ipa: (input.ipa ?? "").trim(),
+          partOfSpeech: (input.partOfSpeech ?? "").trim(),
+          meaning: input.meaning.trim(),
+          nuance: (input.nuance ?? "").trim(),
+          isPhrase: Boolean(input.isPhrase),
+          manuallyKnown: false,
+          targetLanguage: input.targetLanguage,
+          sourceLanguage: normalizeSourceLanguageCode(input.sourceLanguage),
+          songTitle: input.songTitle.trim(),
+          songArtist: input.songArtist.trim(),
+          lyricLine: input.lyricLine.trim(),
+          lyricRomanised: (input.lyricRomanised ?? "").trim(),
+          lyricTranslation: (input.lyricTranslation ?? "").trim(),
+          srsState: "new",
+          stability: 0,
+          difficulty: 5,
+          reps: 0,
+          lapses: 0,
+          dueAt: nowIso,
+          lastReviewedAt: null,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+
+        if (knownKeySet.has(key)) {
+          removedKnownKeys.add(key);
+        }
+
+        newItems.push(optimistic);
+        vocabByKey.set(key, optimistic);
+        projectedVocabCount += 1;
+        savedCount += 1;
       }
+
+      const syncUid = userId;
+
+      if (removedKnownKeys.size > 0) {
+        const nextKnown = knownWordsRef.current.filter(
+          (k) =>
+            !removedKnownKeys.has(`${k.normalizedTerm}::${k.targetLanguage}`),
+        );
+        knownWordsRef.current = nextKnown;
+        setKnownWords(nextKnown);
+        void VocabularyService.saveLocalKnownWords(syncUid, nextKnown);
+
+        for (const key of removedKnownKeys) {
+          const [normalizedTerm, targetLang] = key.split("::") as [
+            string,
+            TargetLanguageCode,
+          ];
+          const rmOp = {
+            op: "remove_known_word" as const,
+            normalizedTerm,
+            targetLanguage: targetLang,
+          };
+          void VocabularyService.executeSyncOp(syncUid, rmOp).catch(() =>
+            VocabularyService.enqueueSyncOp(syncUid, rmOp),
+          );
+        }
+      }
+
+      if (resumedMap.size > 0 || newItems.length > 0) {
+        const updatedExisting =
+          resumedMap.size > 0
+            ? currentVocab.map((item) => resumedMap.get(item.id) ?? item)
+            : currentVocab;
+        const nextList =
+          newItems.length > 0
+            ? [...newItems, ...updatedExisting]
+            : updatedExisting;
+
+        vocabRef.current = nextList;
+        setVocab(nextList);
+        void VocabularyService.saveLocalVocab(syncUid, nextList);
+
+        for (const op of resumedOps) {
+          void VocabularyService.executeSyncOp(syncUid, op).catch(() =>
+            VocabularyService.enqueueSyncOp(syncUid, op),
+          );
+        }
+
+        if (newItems.length > 0) {
+          void Promise.allSettled(
+            newItems.map(async (optimistic) => {
+              try {
+                const saved = await VocabularyService.executeSyncOp(syncUid, {
+                  op: "save_vocab",
+                  item: optimistic,
+                });
+                return { optimisticId: optimistic.id, saved };
+              } catch (err) {
+                if (err instanceof VocabLimitError) {
+                  return {
+                    optimisticId: optimistic.id,
+                    rollback: true as const,
+                  };
+                }
+                await VocabularyService.enqueueSyncOp(syncUid, {
+                  op: "save_vocab",
+                  item: optimistic,
+                });
+                return { optimisticId: optimistic.id };
+              }
+            }),
+          ).then((results) => {
+            if (activeUserIdRef.current !== syncUid) return;
+            const replacements = new Map<string, VocabItem>();
+            const rollbackIds = new Set<string>();
+            for (const r of results) {
+              if (r.status !== "fulfilled") continue;
+              if (r.value.rollback) {
+                rollbackIds.add(r.value.optimisticId);
+              } else if (r.value.saved) {
+                replacements.set(r.value.optimisticId, r.value.saved);
+              }
+            }
+            if (replacements.size === 0 && rollbackIds.size === 0) return;
+
+            const reconciled = vocabRef.current
+              .filter((item) => !rollbackIds.has(item.id))
+              .map((item) => replacements.get(item.id) ?? item);
+            vocabRef.current = reconciled;
+            setVocab(reconciled);
+            void VocabularyService.saveLocalVocab(syncUid, reconciled);
+          });
+        }
+      }
+
+      return { savedCount, hitLimit };
     },
     [userId, isPro],
   );
@@ -657,18 +874,16 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
       const nextList = vocabRef.current.filter((item) => item.id !== id);
       vocabRef.current = nextList;
       setVocab(nextList);
-      await VocabularyService.saveLocalVocab(userId, nextList);
+      void VocabularyService.saveLocalVocab(userId, nextList);
 
       const op = {
         op: "delete_vocab" as const,
         normalizedTerm: target.normalizedTerm,
         targetLanguage: target.targetLanguage,
       };
-      try {
-        await VocabularyService.executeSyncOp(userId, op);
-      } catch {
-        await VocabularyService.enqueueSyncOp(userId, op);
-      }
+      void VocabularyService.executeSyncOp(userId, op).catch(() =>
+        VocabularyService.enqueueSyncOp(userId, op),
+      );
     },
     [userId],
   );
@@ -700,7 +915,7 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
       );
       vocabRef.current = nextList;
       setVocab(nextList);
-      await VocabularyService.saveLocalVocab(userId, nextList);
+      void VocabularyService.saveLocalVocab(userId, nextList);
 
       const nextStats = computeUpdatedStreak(
         statsRef.current,
@@ -724,12 +939,10 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
         updatedAt,
       };
 
-      await Promise.all([
-        VocabularyService.executeSyncOp(userId, reviewOp).catch(() =>
-          VocabularyService.enqueueSyncOp(userId, reviewOp),
-        ),
-        persistStats(userId, nextStats),
-      ]);
+      void persistStats(userId, nextStats);
+      void VocabularyService.executeSyncOp(userId, reviewOp).catch(() =>
+        VocabularyService.enqueueSyncOp(userId, reviewOp),
+      );
     },
     [userId, persistStats],
   );
@@ -741,9 +954,9 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
       targetLanguage: TargetLanguageCode,
     ): UserSongProgress | null => {
       const key = buildCanonicalSongKey(trackTitle, artistName, targetLanguage);
-      return songProgress.find((p) => p.songKey === key) ?? null;
+      return songProgressByKey.get(key) ?? null;
     },
-    [songProgress],
+    [songProgressByKey],
   );
 
   const saveSongProgressItem = useCallback(
@@ -919,6 +1132,35 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
   }, [userId, syncWithServer]);
 
   const dueCards = useMemo(() => sortDueCards(vocab), [vocab]);
+  const hasDueCards = dueCards.length > 0;
+
+  // Cancel local Study Habit Nudge only when auth/reminder toggle actually changes.
+  useEffect(() => {
+    if (!preferencesLoaded) return;
+    if (!userId || !studyReminder.enabled) {
+      void ReminderService.cancelStudyReminders();
+    }
+  }, [userId, preferencesLoaded, studyReminder.enabled]);
+
+  // Debounce re-scheduling enabled reminders so 2,000-card mutations never block JS.
+  useEffect(() => {
+    if (!preferencesLoaded || !userId || !studyReminder.enabled) return;
+    const timer = setTimeout(() => {
+      void ReminderService.syncStudyReminderNotification({
+        prefs: studyReminder,
+        vocab: vocabRef.current,
+        stats: statsRef.current,
+      });
+    }, 1_500);
+    return () => clearTimeout(timer);
+  }, [
+    userId,
+    preferencesLoaded,
+    studyReminder,
+    hasDueCards,
+    stats.lastStudyDate,
+    stats.currentStreak,
+  ]);
 
   const value = useMemo<LearningContextValue>(
     () => ({
@@ -928,6 +1170,7 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
       dueCards,
       dueCount: dueCards.length,
       totalKnownCount,
+      wordMasteryIndex,
       stats,
       learnerLevel: stats.learnerLevel ?? DEFAULT_LEARNER_LEVEL,
       levelQuizPasses: stats.levelQuizPasses ?? 0,
@@ -938,6 +1181,7 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
       isWordKnown,
       getWordStatus,
       saveVocab,
+      saveVocabBatch,
       toggleWordKnown,
       deleteVocab,
       submitReview,
@@ -953,6 +1197,7 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
       songProgress,
       dueCards,
       totalKnownCount,
+      wordMasteryIndex,
       stats,
       isLoading,
       setLearnerLevel,
@@ -960,6 +1205,7 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
       isWordKnown,
       getWordStatus,
       saveVocab,
+      saveVocabBatch,
       toggleWordKnown,
       deleteVocab,
       submitReview,

@@ -47,7 +47,8 @@ export function LearningRecapModal({
   const insets = useSafeAreaInsets();
   const posthog = usePostHog();
   const { isPro, presentPaywall } = usePurchases();
-  const { vocab, knownWords, songProgress, stats } = useLearning();
+  const { vocab, knownWords, songProgress, stats, wordMasteryIndex } =
+    useLearning();
 
   const [timeframe, setTimeframe] = useState<RecapTimeframe>("month");
   const [themeId, setThemeId] = useState<RecapThemeId>("signature");
@@ -110,17 +111,31 @@ export function LearningRecapModal({
     [palettes, themeId],
   );
 
-  const recap = useMemo(
-    () =>
-      computeLearningRecap({
+  const recap = useMemo(() => {
+    if (!visible) {
+      return {
         timeframe,
-        vocab,
-        knownWords,
-        songProgress,
-        stats,
-      }),
-    [timeframe, vocab, knownWords, songProgress, stats],
-  );
+        periodLabel: "All-Time",
+        wordsLearned: 0,
+        knownWordsCount: 0,
+        songsStudied: 0,
+        quizzesCompleted: 0,
+        totalReviews: 0,
+        currentStreak: 0,
+        longestStreak: 0,
+        topTrack: null,
+        topLanguage: null,
+      };
+    }
+    return computeLearningRecap({
+      timeframe,
+      vocab,
+      knownWords,
+      songProgress,
+      stats,
+      wordMasteryIndex,
+    });
+  }, [visible, timeframe, vocab, knownWords, songProgress, stats, wordMasteryIndex]);
 
   const topLangMeta = recap.topLanguage
     ? getTargetLanguageMeta(recap.topLanguage)
