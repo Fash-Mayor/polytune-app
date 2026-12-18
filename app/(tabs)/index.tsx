@@ -14,6 +14,7 @@ import { useIsFocused, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePostHog } from "posthog-react-native";
 import { FloatingLyricActions } from "../../components/now-playing/FloatingLyricActions";
+import { KaraokeBackdrop } from "../../components/now-playing/KaraokeBackdrop";
 import { LyricDeepDiveModal } from "../../components/now-playing/LyricDeepDiveModal";
 import type { LoopSelectionMode } from "../../components/now-playing/LyricLine";
 import { LyricsList } from "../../components/now-playing/LyricsList";
@@ -120,6 +121,7 @@ export default function NowPlayingScreen() {
 
   // Phase 2B Tap-to-Seek & Chorus A/B Loop state
   const [seekVersion, setSeekVersion] = useState(0);
+  const [lyricOffsetMs, setLyricOffsetMs] = useState(0);
   const [loopSelectionMode, setLoopSelectionMode] =
     useState<LoopSelectionMode>("idle");
   const [loopAnchorIndex, setLoopAnchorIndex] = useState<number | null>(null);
@@ -220,6 +222,7 @@ export default function NowPlayingScreen() {
   // Keep SongLessonModal open & pinned to its snapshot, clearing auto-resume.
   useEffect(() => {
     setDeepDiveLineIndex(null);
+    setLyricOffsetMs(0);
     autoPausedByDeepDiveRef.current = false;
     autoPausedByLessonRef.current = false;
     clearChorusLoop();
@@ -375,6 +378,68 @@ export default function NowPlayingScreen() {
     trackKey,
     osPositionMs,
   );
+  const effectiveLyricsPositionMs = Math.max(
+    0,
+    playbackPositionMs + lyricOffsetMs,
+  );
+
+  const silentSessionResync = useCallback(async () => {
+    if (!listeningEnabled) return;
+    try {
+      await refresh();
+      await resync();
+    } catch {
+      // Ignore transient OS media session lookup failures during auto-sync
+    }
+  }, [listeningEnabled, refresh, resync]);
+
+  const prevAppIsActiveRef = useRef(appIsActive);
+  const prevFocusedRef = useRef(isScreenFocused);
+
+  useEffect(() => {
+    const returnedToForeground = !prevAppIsActiveRef.current && appIsActive;
+    const regainedFocus = !prevFocusedRef.current && isScreenFocused;
+    prevAppIsActiveRef.current = appIsActive;
+    prevFocusedRef.current = isScreenFocused;
+
+    if (
+      (returnedToForeground || regainedFocus) &&
+      appIsActive &&
+      isScreenFocused &&
+      listeningEnabled
+    ) {
+      void silentSessionResync();
+    }
+  }, [appIsActive, isScreenFocused, listeningEnabled, silentSessionResync]);
+
+  const prevPlayingForSyncRef = useRef(isPlaying);
+  useEffect(() => {
+    const resumedPlayback = !prevPlayingForSyncRef.current && isPlaying;
+    prevPlayingForSyncRef.current = isPlaying;
+
+    if (
+      !resumedPlayback ||
+      !lyricsVisible ||
+      !appIsActive ||
+      !isScreenFocused ||
+      !listeningEnabled
+    ) {
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      void refresh().catch(() => {});
+    }, 650);
+
+    return () => clearTimeout(timer);
+  }, [
+    isPlaying,
+    lyricsVisible,
+    appIsActive,
+    isScreenFocused,
+    listeningEnabled,
+    refresh,
+  ]);
 
   const performSeek = useCallback(
     async (
@@ -430,9 +495,19 @@ export default function NowPlayingScreen() {
       ) {
         clearChorusLoop();
       }
-      void performSeek(lyricsData[index]!.timeMs, { haptic: true });
+      void performSeek(
+        Math.max(0, lyricsData[index]!.timeMs - lyricOffsetMs),
+        { haptic: true },
+      );
     },
-    [isSynced, lyricsData, loopRange, clearChorusLoop, performSeek],
+    [
+      isSynced,
+      lyricsData,
+      loopRange,
+      clearChorusLoop,
+      performSeek,
+      lyricOffsetMs,
+    ],
   );
 
   const handlePressLoop = useCallback(async () => {
@@ -502,11 +577,14 @@ export default function NowPlayingScreen() {
 
         // Jump straight to start line A if current playback is outside [A, B).
         if (
-          playbackPositionMs < range.startMs ||
-          playbackPositionMs >= range.endMs
+          effectiveLyricsPositionMs < range.startMs ||
+          effectiveLyricsPositionMs >= range.endMs
         ) {
           lastLoopSeekAtRef.current = Date.now();
-          void performSeek(range.startMs, { fromLoop: false, haptic: false });
+          void performSeek(Math.max(0, range.startMs - lyricOffsetMs), {
+            fromLoop: false,
+            haptic: false,
+          });
         }
       }
     },
@@ -517,7 +595,8 @@ export default function NowPlayingScreen() {
       loopAnchorIndex,
       posthog,
       targetLanguage,
-      playbackPositionMs,
+      effectiveLyricsPositionMs,
+      lyricOffsetMs,
       performSeek,
     ],
   );
@@ -525,8 +604,11 @@ export default function NowPlayingScreen() {
   const handleRestartLoop = useCallback(() => {
     if (!loopRange) return;
     lastLoopSeekAtRef.current = Date.now();
-    void performSeek(loopRange.startMs, { fromLoop: false, haptic: true });
-  }, [loopRange, performSeek]);
+    void performSeek(Math.max(0, loopRange.startMs - lyricOffsetMs), {
+      fromLoop: false,
+      haptic: true,
+    });
+  }, [loopRange, lyricOffsetMs, performSeek]);
 
   // Chorus A/B Loop watcher: wraps playback cleanly back to line A with 850ms cooldown.
   useEffect(() => {
@@ -534,7 +616,7 @@ export default function NowPlayingScreen() {
       !shouldTriggerLoopWrap({
         loop: loopRange,
         isPlaying,
-        playbackPositionMs,
+        playbackPositionMs: effectiveLyricsPositionMs,
         lastSeekAtMs: lastLoopSeekAtRef.current,
         nowMs: Date.now(),
         cooldownMs: DEFAULT_LOOP_SEEK_COOLDOWN_MS,
@@ -545,8 +627,17 @@ export default function NowPlayingScreen() {
 
     if (!loopRange) return;
     lastLoopSeekAtRef.current = Date.now();
-    void performSeek(loopRange.startMs, { fromLoop: true, haptic: false });
-  }, [loopRange, isPlaying, playbackPositionMs, performSeek]);
+    void performSeek(Math.max(0, loopRange.startMs - lyricOffsetMs), {
+      fromLoop: true,
+      haptic: false,
+    });
+  }, [
+    loopRange,
+    isPlaying,
+    effectiveLyricsPositionMs,
+    lyricOffsetMs,
+    performSeek,
+  ]);
 
   useEffect(() => {
     if (!lyricsVisible || !lyricsData || lyricsData.length === 0) {
@@ -569,7 +660,7 @@ export default function NowPlayingScreen() {
 
     void Haptics.selectionAsync().catch(() => {});
     const activeIdx = isSynced
-      ? findActiveLineIndex(lyricsData, playbackPositionMs)
+      ? findActiveLineIndex(lyricsData, effectiveLyricsPositionMs)
       : -1;
     setShareSelectedIndices(
       activeIdx >= 0 && activeIdx < lyricsData.length ? [activeIdx] : [],
@@ -581,7 +672,7 @@ export default function NowPlayingScreen() {
     shareSelectionMode,
     clearShareSelection,
     isSynced,
-    playbackPositionMs,
+    effectiveLyricsPositionMs,
   ]);
 
   const handleToggleShareLine = useCallback(
@@ -717,7 +808,7 @@ export default function NowPlayingScreen() {
       isSynced,
       fetchingLyrics,
       lyricsData,
-      playbackPositionMs,
+      playbackPositionMs: effectiveLyricsPositionMs,
       lyricsVisible,
       modalOpen:
         deepDiveLineIndex !== null ||
@@ -731,11 +822,12 @@ export default function NowPlayingScreen() {
 
   const openLyrics = useCallback(() => {
     setLyricsVisible(true);
+    void silentSessionResync();
     progress.value = withTiming(1, {
       duration: TRANSITION_MS,
       easing: Easing.out(Easing.cubic),
     });
-  }, [progress]);
+  }, [progress, silentSessionResync]);
 
   const closeLyrics = useCallback(() => {
     progress.value = withTiming(
@@ -1066,6 +1158,12 @@ export default function NowPlayingScreen() {
           ]}
           className="z-10"
         >
+          <KaraokeBackdrop
+            active={karaokeMode}
+            albumArt={track?.albumArt}
+            dominantColor={dominantColor}
+            accentColor={accentColor}
+          />
           {showLoading ? (
             <View className="items-center justify-center flex-1">
               <ActivityIndicator size="large" color={accentColor} />
@@ -1082,13 +1180,14 @@ export default function NowPlayingScreen() {
                 recognizedWords={recognizedWordsInLyrics}
                 cefrLevel={currentSongProgress?.cefrLevel}
                 hasLessonUnlocked={currentSongProgress !== null}
+                karaokeMode={karaokeMode}
                 onOpenLesson={() => handleOpenSongLesson("briefing")}
               />
               <LyricsList
                 key={`${trackKey ?? "none"}::${targetLanguage}`}
                 trackKey={`${trackKey ?? ""}::${targetLanguage}`}
                 lyricsData={lyricsData}
-                playbackPositionMs={playbackPositionMs}
+                playbackPositionMs={effectiveLyricsPositionMs}
                 isPlaying={isPlaying}
                 isRomanized={isRomanized}
                 isSynced={isSynced}
@@ -1429,6 +1528,9 @@ export default function NowPlayingScreen() {
         visible={showSyncIssueModal}
         trackTitle={track?.title ?? "Unknown track"}
         trackArtist={track?.artist ?? "Unknown artist"}
+        isSynced={isSynced}
+        lyricOffsetMs={lyricOffsetMs}
+        onChangeLyricOffsetMs={setLyricOffsetMs}
         onClose={() => setShowSyncIssueModal(false)}
         onSubmit={handleSubmitSyncIssue}
       />

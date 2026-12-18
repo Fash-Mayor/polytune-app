@@ -1,10 +1,14 @@
-import React, { memo, useCallback } from "react";
+import React, { memo, useCallback, useEffect } from "react";
 import { Pressable, Text, TouchableOpacity, View } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import Animated, {
+  Easing,
+  cancelAnimation,
   useAnimatedStyle,
+  useSharedValue,
   withSpring,
+  withTiming,
 } from "react-native-reanimated";
 import type { LayoutChangeEvent } from "react-native";
 import type { LineKind } from "../../types/lyrics";
@@ -18,6 +22,15 @@ export type ResolvedLyricSubLine = {
 
 export type LoopSelectionMode = "idle" | "pickA" | "pickB";
 
+export type KaraokeProximity = "active" | "next" | "upcoming" | "past";
+
+export type KaraokeSweepConfig = {
+  initialProgress: number;
+  remainingMs: number;
+  isPlaying: boolean;
+  sweepKey: string;
+};
+
 type LyricLineProps = {
   index: number;
   lines: ResolvedLyricSubLine[];
@@ -25,6 +38,8 @@ type LyricLineProps = {
   isDimmed: boolean;
   isSynced?: boolean;
   karaokeMode: boolean;
+  karaokeProximity?: KaraokeProximity;
+  karaokeSweep?: KaraokeSweepConfig | null;
   accentColor: string;
   studyMode?: StudyMode;
   isLineRevealed?: boolean;
@@ -54,6 +69,14 @@ const GLOW_PILL_BASE_STYLE = {
   borderRadius: 16,
 } as const;
 
+const KARAOKE_PILL_BASE_STYLE = {
+  paddingHorizontal: 10,
+  paddingVertical: 12,
+  marginHorizontal: -4,
+  borderRadius: 18,
+  borderWidth: 1,
+} as const;
+
 export const LyricLine = memo(function LyricLine({
   index,
   lines,
@@ -61,6 +84,8 @@ export const LyricLine = memo(function LyricLine({
   isDimmed,
   isSynced = true,
   karaokeMode,
+  karaokeProximity,
+  karaokeSweep = null,
   accentColor,
   studyMode = "learn",
   isLineRevealed = false,
@@ -84,6 +109,43 @@ export const LyricLine = memo(function LyricLine({
 }: LyricLineProps) {
   const effectiveStudyMode = shareSelectionMode ? "learn" : studyMode;
   const isInteractiveStudyMode = effectiveStudyMode !== "learn";
+  const isKaraokeStage = karaokeMode && !shareSelectionMode;
+
+  const sweepProgress = useSharedValue(0);
+  const sweepTrackWidth = useSharedValue(0);
+
+  useEffect(() => {
+    if (!karaokeSweep) {
+      cancelAnimation(sweepProgress);
+      sweepProgress.value = 0;
+      return;
+    }
+
+    cancelAnimation(sweepProgress);
+    sweepProgress.value = karaokeSweep.initialProgress;
+
+    if (karaokeSweep.isPlaying && karaokeSweep.remainingMs > 60) {
+      sweepProgress.value = withTiming(1, {
+        duration: karaokeSweep.remainingMs,
+        easing: Easing.linear,
+      });
+    }
+
+    return () => {
+      cancelAnimation(sweepProgress);
+    };
+  }, [karaokeSweep, sweepProgress]);
+
+  const sweepFillStyle = useAnimatedStyle(() => {
+    const w = sweepTrackWidth.value;
+    if (w <= 0) {
+      return { transform: [{ translateX: -1000 }], opacity: 0 };
+    }
+    return {
+      transform: [{ translateX: -w * (1 - sweepProgress.value) }],
+      opacity: 1,
+    };
+  });
 
   const handleRef = useCallback(
     (node: View | null) => {
@@ -153,10 +215,10 @@ export const LyricLine = memo(function LyricLine({
       transform: [
         {
           scale: withSpring(
-            karaokeMode && isHighlighted && !shareSelectionMode ? 1.06 : 1,
+            karaokeMode && isHighlighted && !shareSelectionMode ? 1.03 : 1,
             {
-              damping: 14,
-              stiffness: 180,
+              damping: 15,
+              stiffness: 185,
             },
           ),
         },
@@ -213,6 +275,9 @@ export const LyricLine = memo(function LyricLine({
       isLineSelected ||
       (isInteractiveStudyMode && isLineRevealed));
 
+  const resolvedProximity: KaraokeProximity =
+    karaokeProximity ?? (isHighlighted ? "active" : "upcoming");
+
   return (
     <View
       ref={handleRef}
@@ -222,7 +287,7 @@ export const LyricLine = memo(function LyricLine({
     >
       <Animated.View
         style={[
-          GLOW_PILL_BASE_STYLE,
+          isKaraokeStage ? KARAOKE_PILL_BASE_STYLE : GLOW_PILL_BASE_STYLE,
           glowStyle,
           shareSelectionMode
             ? {
@@ -232,13 +297,22 @@ export const LyricLine = memo(function LyricLine({
                   : "rgba(255,255,255,0.06)",
                 paddingVertical: 10,
               }
-            : isInLoop
-              ? {
-                  borderLeftWidth: 3,
-                  borderLeftColor: accentColor,
-                  paddingLeft: 13,
-                }
-              : undefined,
+            : {
+                ...(isKaraokeStage
+                  ? {
+                      borderColor: isHighlighted
+                        ? `${accentColor}55`
+                        : "transparent",
+                    }
+                  : {}),
+                ...(isInLoop
+                  ? {
+                      borderLeftWidth: 3,
+                      borderLeftColor: accentColor,
+                      paddingLeft: 13,
+                    }
+                  : {}),
+              },
         ]}
       >
         <Animated.View style={popStyle} className="flex-row items-start">
@@ -250,7 +324,7 @@ export const LyricLine = memo(function LyricLine({
           >
             {loopEdgeBadge ? (
               <View
-                className="self-start px-2 py-0.5 mb-1 rounded-md"
+                className={`${isKaraokeStage ? "self-center" : "self-start"} px-2 py-0.5 mb-1 rounded-md`}
                 style={{ backgroundColor: `${accentColor}28` }}
               >
                 <Text
@@ -272,7 +346,9 @@ export const LyricLine = memo(function LyricLine({
                 return (
                   <View
                     key={`${kind}-${idx}`}
-                    className="flex-row items-center self-start px-3 py-1.5 mt-1.5 border rounded-xl border-mine-border bg-mine-card/80"
+                    className={`flex-row items-center ${
+                      isKaraokeStage ? "self-center" : "self-start"
+                    } px-3 py-1.5 mt-1.5 border rounded-xl border-mine-border bg-mine-card/80`}
                     style={{ opacity: isDimmed ? 0.35 : 0.85 }}
                   >
                     <MaterialCommunityIcons
@@ -337,25 +413,54 @@ export const LyricLine = memo(function LyricLine({
                 return text;
               };
 
+              const karaokePrimaryOpacity =
+                resolvedProximity === "active"
+                  ? 1.0
+                  : resolvedProximity === "next"
+                    ? 0.66
+                    : resolvedProximity === "past"
+                      ? 0.2
+                      : 0.36;
+              const karaokeSecondaryOpacity =
+                resolvedProximity === "active"
+                  ? 1.0
+                  : resolvedProximity === "next"
+                    ? 0.56
+                    : resolvedProximity === "past"
+                      ? 0.18
+                      : 0.3;
+
               const primaryOpacity = shareSelectionMode
                 ? isShareSelected
                   ? 1.0
                   : 0.72
-                : isDimmed && !isInLoop
-                  ? 0.3
-                  : isDimmed
+                : isKaraokeStage && isSynced
+                  ? isInLoop && isDimmed
                     ? 0.62
-                    : 1.0;
+                    : karaokePrimaryOpacity
+                  : isDimmed && !isInLoop
+                    ? 0.3
+                    : isDimmed
+                      ? 0.62
+                      : 1.0;
 
               const secondaryOpacity = shareSelectionMode
                 ? isShareSelected
                   ? 0.95
                   : 0.65
-                : isDimmed && !isInLoop
-                  ? 0.3
-                  : isDimmed
+                : isKaraokeStage && isSynced
+                  ? isInLoop && isDimmed
                     ? 0.55
-                    : 1.0;
+                    : karaokeSecondaryOpacity
+                  : isDimmed && !isInLoop
+                    ? 0.3
+                    : isDimmed
+                      ? 0.55
+                      : 1.0;
+
+              const karaokeTextAlign = isKaraokeStage
+                ? ({ textAlign: "center" } as const)
+                : undefined;
 
               return idx === 0 ? (
                 <Text
@@ -373,8 +478,18 @@ export const LyricLine = memo(function LyricLine({
                   }`}
                   style={{
                     opacity: primaryOpacity,
+                    ...karaokeTextAlign,
                     ...(!shareSelectionMode && isHighlighted
-                      ? { color: accentColor }
+                      ? {
+                          color: accentColor,
+                          ...(isKaraokeStage
+                            ? {
+                                textShadowColor: `${accentColor}88`,
+                                textShadowOffset: { width: 0, height: 0 },
+                                textShadowRadius: 12,
+                              }
+                            : {}),
+                        }
                       : {}),
                   }}
                 >
@@ -390,6 +505,7 @@ export const LyricLine = memo(function LyricLine({
                   }`}
                   style={{
                     opacity: secondaryOpacity,
+                    ...karaokeTextAlign,
                   }}
                 >
                   {renderTextContent()}
@@ -419,7 +535,7 @@ export const LyricLine = memo(function LyricLine({
                 </Text>
               ) : null}
             </Pressable>
-          ) : loopSelectionMode === "idle" && onOpenDeepDive ? (
+          ) : !isKaraokeStage && loopSelectionMode === "idle" && onOpenDeepDive ? (
             <View className="items-center w-8 pt-1 ml-2.5">
               {showExplainButton ? (
                 <TouchableOpacity
@@ -444,6 +560,65 @@ export const LyricLine = memo(function LyricLine({
             </View>
           ) : null}
         </Animated.View>
+
+        {isKaraokeStage &&
+        loopSelectionMode === "idle" &&
+        onOpenDeepDive &&
+        showExplainButton ? (
+          <TouchableOpacity
+            onPress={handleOpenExplain}
+            activeOpacity={0.75}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="Explain lyric line"
+            className="items-center justify-center border rounded-full w-7 h-7"
+            style={{
+              position: "absolute",
+              top: -12,
+              right: 8,
+              zIndex: 10,
+              borderColor: `${accentColor}88`,
+              backgroundColor: "rgba(18, 18, 22, 0.88)",
+            }}
+          >
+            <MaterialCommunityIcons
+              name="star-four-points"
+              size={14}
+              color={accentColor}
+            />
+          </TouchableOpacity>
+        ) : null}
+
+        {karaokeSweep ? (
+          <View
+            pointerEvents="none"
+            onLayout={(e) => {
+              sweepTrackWidth.value = e.nativeEvent.layout.width;
+            }}
+            style={{
+              position: "absolute",
+              bottom: 0,
+              left: 12,
+              right: 12,
+              height: 3,
+              borderRadius: 999,
+              overflow: "hidden",
+              backgroundColor: "rgba(255, 255, 255, 0.14)",
+            }}
+          >
+            <Animated.View
+              style={[
+                {
+                  width: "100%",
+                  height: "100%",
+                  borderRadius: 999,
+                  backgroundColor: accentColor,
+                },
+                sweepFillStyle,
+              ]}
+            />
+          </View>
+        ) : null}
       </Animated.View>
     </View>
   );

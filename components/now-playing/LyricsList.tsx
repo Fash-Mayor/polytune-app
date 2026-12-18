@@ -16,7 +16,13 @@ import { buildSmartClozeForLine } from "../../utils/smartCloze";
 import { useTheme } from "../../hooks/useTheme";
 import { usePreferences } from "../../hooks/usePreferences";
 import {
+  KaraokeCountdownPill,
+  type KaraokeCueState,
+} from "./KaraokeCountdownPill";
+import {
   LyricLine as LyricLineRow,
+  type KaraokeProximity,
+  type KaraokeSweepConfig,
   type LoopSelectionMode,
   type ResolvedLyricSubLine,
 } from "./LyricLine";
@@ -152,8 +158,10 @@ export function LyricsList({
   const unlockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const layoutKey = lineLayout.join(",");
-  const resetKey = `${trackKey ?? ""}::${layoutKey}`;
+  const resetKey = `${trackKey ?? ""}::${layoutKey}::${karaokeMode ? "k1" : "k0"}`;
   const prevResetKeyRef = useRef(resetKey);
+  const playbackPositionRef = useRef(playbackPositionMs);
+  playbackPositionRef.current = playbackPositionMs;
 
   // Reset cached row measurements synchronously during render ONLY when the
   // track or Settings layout genuinely changes — never inside a mount
@@ -292,7 +300,7 @@ export function LyricsList({
     }
 
     scrollToActive();
-  }, [activeIndex, isSynced, layoutKey, trackKey, scrollToActive]);
+  }, [activeIndex, isSynced, layoutKey, trackKey, karaokeMode, scrollToActive]);
 
   // Manual Tap-to-Seek or Loop Restart A should center immediately even if a
   // brief drag lock or pause-scroll lock was active.
@@ -442,10 +450,53 @@ export function LyricsList({
     return map;
   }, [shareSelectedIndices]);
 
+  const karaokeCue: KaraokeCueState = useMemo(() => {
+    if (
+      !karaokeMode ||
+      !isSynced ||
+      !isPlaying ||
+      shareSelectionMode ||
+      lyricsData.length === 0
+    ) {
+      return "none";
+    }
+
+    if (activeIndex === -1) {
+      const msUntilFirst = lyricsData[0]!.timeMs - playbackPositionMs;
+      if (msUntilFirst > 4_500) return "instrumental";
+      if (msUntilFirst > 3_000) return "dot3";
+      if (msUntilFirst > 1_800) return "dot2";
+      if (msUntilFirst > 400) return "dot1";
+      return "none";
+    }
+
+    if (activeIndex >= 0 && activeIndex + 1 < lyricsData.length) {
+      const gapMs =
+        lyricsData[activeIndex + 1]!.timeMs - lyricsData[activeIndex]!.timeMs;
+      const msUntilNext =
+        lyricsData[activeIndex + 1]!.timeMs - playbackPositionMs;
+      if (gapMs >= 8_000 && msUntilNext <= 4_200 && msUntilNext > 400) {
+        if (msUntilNext > 2_800) return "dot3";
+        if (msUntilNext > 1_600) return "dot2";
+        return "dot1";
+      }
+    }
+
+    return "none";
+  }, [
+    karaokeMode,
+    isSynced,
+    isPlaying,
+    shareSelectionMode,
+    lyricsData,
+    activeIndex,
+    playbackPositionMs,
+  ]);
+
   // Memoize the rendered row elements keyed on `activeIndex` (not
   // `playbackPositionMs`) so 100ms/250ms position ticks do zero row work
   // between lyric transitions, and React.memo on LyricLine updates only the
-  // two rows whose highlight actually flipped.
+  // rows whose highlight/proximity actually flipped.
   const renderedRows = useMemo(
     () =>
       lyricsData.map((line, index) => {
@@ -467,6 +518,38 @@ export function LyricsList({
         const isLoopEnd = loopRange !== null && index === loopRange.endIndex;
         const shareOrder = shareOrderMap.get(index) ?? null;
 
+        const karaokeProximity: KaraokeProximity = isHighlighted
+          ? "active"
+          : index === activeIndex + 1
+            ? "next"
+            : index < activeIndex
+              ? "past"
+              : "upcoming";
+
+        let karaokeSweep: KaraokeSweepConfig | null = null;
+        if (karaokeMode && isSynced && isHighlighted && !shareSelectionMode) {
+          const lineStart = line.timeMs;
+          const nextStart = lyricsData[index + 1]?.timeMs;
+          const rawDuration =
+            nextStart != null ? nextStart - lineStart : 4_500;
+          const durationMs = Math.max(600, Math.min(12_000, rawDuration));
+          const elapsed = Math.max(0, playbackPositionRef.current - lineStart);
+          const initialProgress = Math.max(
+            0,
+            Math.min(1, elapsed / durationMs),
+          );
+          const remainingMs = Math.max(
+            0,
+            Math.round(durationMs * (1 - initialProgress)),
+          );
+          karaokeSweep = {
+            initialProgress,
+            remainingMs,
+            isPlaying,
+            sweepKey: `${trackKey ?? ""}::${index}::${seekVersion}::${isPlaying ? 1 : 0}`,
+          };
+        }
+
         return (
           <LyricLineRow
             key={lineKey}
@@ -477,6 +560,8 @@ export function LyricsList({
             isDimmed={isDimmed}
             isSynced={isSynced}
             karaokeMode={karaokeMode}
+            karaokeProximity={karaokeProximity}
+            karaokeSweep={karaokeSweep}
             accentColor={accentColor}
             studyMode={studyMode}
             isLineRevealed={Boolean(revealedMap[index])}
@@ -505,6 +590,9 @@ export function LyricsList({
       smartClozeRows,
       activeIndex,
       isSynced,
+      isPlaying,
+      seekVersion,
+      trackKey,
       layoutKey,
       karaokeMode,
       accentColor,
@@ -546,12 +634,14 @@ export function LyricsList({
             </Text>
           </View>
         </View>
-      ) : null}
+      ) : (
+        <KaraokeCountdownPill cue={karaokeCue} accentColor={accentColor} />
+      )}
       <ScrollView
         ref={scrollViewRef}
         style={{ flex: 1 }}
         contentContainerStyle={{
-          paddingHorizontal: 28,
+          paddingHorizontal: karaokeMode && !shareSelectionMode ? 14 : 28,
           paddingBottom: SCREEN_HEIGHT / 1.8,
         }}
         showsVerticalScrollIndicator={false}

@@ -98,8 +98,8 @@ type ComparisonRow = {
 const COMPARISON_ROWS: ComparisonRow[] = [
   {
     feature: "Synced Lyrics",
-    freeValue: "Free",
-    encoreValue: "Free",
+    freeValue: "Unlimited",
+    encoreValue: "Unlimited",
   },
   {
     feature: "AI Deep Dives",

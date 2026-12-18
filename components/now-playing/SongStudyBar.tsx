@@ -9,6 +9,7 @@ type SongStudyBarProps = {
   recognizedWords: { knownMatches: number; learningMatches: number };
   cefrLevel?: string;
   hasLessonUnlocked: boolean;
+  karaokeMode?: boolean;
   onOpenLesson: () => void;
 };
 
@@ -17,6 +18,7 @@ export function SongStudyBar({
   recognizedWords,
   cefrLevel,
   hasLessonUnlocked,
+  karaokeMode = false,
   onOpenLesson,
 }: SongStudyBarProps) {
   const { accentColor } = useTheme();
@@ -26,7 +28,19 @@ export function SongStudyBar({
     recognizedWords.knownMatches > 0 || recognizedWords.learningMatches > 0;
 
   return (
-    <View className="flex-row items-center justify-between px-4 py-2 border-b border-mine-border bg-mine-surface/95">
+    <View
+      className={`flex-row items-center justify-between px-4 py-2 border-b ${
+        karaokeMode ? "" : "border-mine-border bg-mine-surface/95"
+      }`}
+      style={
+        karaokeMode
+          ? {
+              backgroundColor: "rgba(14, 14, 18, 0.52)",
+              borderBottomColor: "rgba(255, 255, 255, 0.12)",
+            }
+          : undefined
+      }
+    >
       <View className="flex-1 min-w-0 pr-3">
         {hasExactMastery ? (
           <View>

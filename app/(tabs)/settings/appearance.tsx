@@ -52,10 +52,12 @@ export default function AppearanceSettingsScreen() {
   const { isPro, presentPaywall } = usePurchases();
   const [draftAccent, setDraftAccent] = useState(accentColor);
   const [paywallBusy, setPaywallBusy] = useState(false);
+  const [isDraggingColorPicker, setIsDraggingColorPicker] = useState(false);
 
   useEffect(() => {
+    if (isDiscoMode) return;
     setDraftAccent(accentColor);
-  }, [accentColor]);
+  }, [accentColor, isDiscoMode]);
 
   const handlePresetSelection = async (
     mode: Exclude<ThemeMode, "custom" | "disco">,
@@ -123,6 +125,7 @@ export default function AppearanceSettingsScreen() {
     >
       <ScrollView
         className="flex-1 bg-mine-bg"
+        scrollEnabled={!isDraggingColorPicker}
         contentContainerStyle={{
           paddingTop: insets.top + 12,
           paddingBottom: insets.bottom + 36,
@@ -219,7 +222,11 @@ export default function AppearanceSettingsScreen() {
             </View>
           ) : null}
 
-          <VisualColorPicker value={draftAccent} onChange={setDraftAccent} />
+          <VisualColorPicker
+            value={draftAccent}
+            onChange={setDraftAccent}
+            onDragStateChange={setIsDraggingColorPicker}
+          />
 
           <TouchableOpacity
             onPress={() => void handleCustomApply()}

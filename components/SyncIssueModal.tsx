@@ -17,10 +17,17 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../hooks/useTheme";
 import { MAX_SYNC_NOTE_CHARS } from "../services/reportingService";
 
+const MIN_LYRIC_OFFSET_MS = -5_000;
+const MAX_LYRIC_OFFSET_MS = 5_000;
+const LYRIC_OFFSET_STEP_MS = 500;
+
 type SyncIssueModalProps = {
   visible: boolean;
   trackTitle: string;
   trackArtist: string;
+  isSynced?: boolean;
+  lyricOffsetMs?: number;
+  onChangeLyricOffsetMs?: (nextOffsetMs: number) => void;
   onClose: () => void;
   onSubmit: (note: string) => Promise<void>;
 };
@@ -31,6 +38,9 @@ export function SyncIssueModal({
   visible,
   trackTitle,
   trackArtist,
+  isSynced = false,
+  lyricOffsetMs = 0,
+  onChangeLyricOffsetMs,
   onClose,
   onSubmit,
 }: SyncIssueModalProps) {
@@ -64,7 +74,14 @@ export function SyncIssueModal({
       setKeyboardHeight(0);
     });
 
-    return () => {
+    const formattedOffset =
+    lyricOffsetMs === 0
+      ? "0.0s"
+      : `${lyricOffsetMs > 0 ? "+" : ""}${(lyricOffsetMs / 1000).toFixed(1)}s`;
+  const canDecreaseOffset = lyricOffsetMs > MIN_LYRIC_OFFSET_MS;
+  const canIncreaseOffset = lyricOffsetMs < MAX_LYRIC_OFFSET_MS;
+
+  return () => {
       showSub.remove();
       hideSub.remove();
     };
@@ -86,6 +103,13 @@ export function SyncIssueModal({
     keyboardHeight > 0
       ? keyboardHeight + 16
       : Math.max(insets.bottom + 16, 32);
+
+  const formattedOffset =
+    lyricOffsetMs === 0
+      ? "0.0s"
+      : `${lyricOffsetMs > 0 ? "+" : ""}${(lyricOffsetMs / 1000).toFixed(1)}s`;
+  const canDecreaseOffset = lyricOffsetMs > MIN_LYRIC_OFFSET_MS;
+  const canIncreaseOffset = lyricOffsetMs < MAX_LYRIC_OFFSET_MS;
 
   return (
     <Modal
@@ -168,6 +192,92 @@ export function SyncIssueModal({
                   {trackTitle} — {trackArtist}
                 </Text>
               </View>
+
+              {isSynced && onChangeLyricOffsetMs ? (
+                <View className="p-3.5 mb-5 border rounded-2xl border-mine-border bg-mine-surface">
+                  <View className="flex-row items-center justify-between">
+                    <Text className="text-xs tracking-widest font-outfit-bold text-mine-muted">
+                      QUICK TIMING ADJUST
+                    </Text>
+                    {lyricOffsetMs !== 0 ? (
+                      <TouchableOpacity
+                        onPress={() => onChangeLyricOffsetMs(0)}
+                        hitSlop={8}
+                        activeOpacity={0.75}
+                      >
+                        <Text
+                          className="text-xs font-outfit-semibold"
+                          style={{ color: accentColor }}
+                        >
+                          Reset
+                        </Text>
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
+                  <Text className="mt-1 text-xs font-sans text-mine-muted">
+                    Lyrics behind? Tap +0.5s · Too early? Tap -0.5s
+                  </Text>
+                  <View className="flex-row items-center justify-between gap-2.5 mt-3">
+                    <TouchableOpacity
+                      onPress={() =>
+                        onChangeLyricOffsetMs(
+                          Math.max(
+                            MIN_LYRIC_OFFSET_MS,
+                            lyricOffsetMs - LYRIC_OFFSET_STEP_MS,
+                          ),
+                        )
+                      }
+                      disabled={!canDecreaseOffset || state === "submitting"}
+                      activeOpacity={0.8}
+                      className="items-center justify-center flex-1 py-2.5 border rounded-xl border-mine-border bg-mine-input"
+                      style={{ opacity: canDecreaseOffset ? 1 : 0.4 }}
+                    >
+                      <Text className="text-sm font-outfit-semibold text-mine-white">
+                        -0.5s
+                      </Text>
+                    </TouchableOpacity>
+
+                    <View
+                      className="items-center justify-center px-4 py-2 border rounded-xl min-w-[76px]"
+                      style={{
+                        borderColor:
+                          lyricOffsetMs !== 0 ? `${accentColor}88` : "#3F3F46",
+                        backgroundColor:
+                          lyricOffsetMs !== 0 ? `${accentColor}1E` : "#252525",
+                      }}
+                    >
+                      <Text
+                        className="text-sm font-outfit-bold"
+                        style={{
+                          color:
+                            lyricOffsetMs !== 0 ? accentColor : "#FFFFFF",
+                        }}
+                      >
+                        {formattedOffset}
+                      </Text>
+                    </View>
+
+                    <TouchableOpacity
+                      onPress={() =>
+                        onChangeLyricOffsetMs(
+                          Math.min(
+                            MAX_LYRIC_OFFSET_MS,
+                            lyricOffsetMs + LYRIC_OFFSET_STEP_MS,
+                          ),
+                        )
+                      }
+                      disabled={!canIncreaseOffset || state === "submitting"}
+                      activeOpacity={0.8}
+                      className="items-center justify-center flex-1 py-2.5 border rounded-xl border-mine-border bg-mine-input"
+                      style={{ opacity: canIncreaseOffset ? 1 : 0.4 }}
+                    >
+                      <Text className="text-sm font-outfit-semibold text-mine-white">
+                        +0.5s
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ) : null}
 
               <Text className="mb-2 text-xs tracking-widest font-outfit-bold text-mine-muted">
                 WHAT'S WRONG? (OPTIONAL)
