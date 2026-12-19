@@ -582,7 +582,7 @@ export function LyricDeepDiveModal({
                 </Text>
                 <Text className="mt-1.5 text-sm text-center font-sans text-mine-muted">
                   {errorMessage ??
-                    "You've used today's 2 free AI Deep Dives. Unlock PolyTune Encore for unlimited lyric breakdowns & flashcards."}
+                    "You've used today's 4 free AI Deep Dives. Unlock PolyTune Encore for unlimited lyric breakdowns & flashcards."}
                 </Text>
                 <TouchableOpacity
                   onPress={() => void handleUpgrade(true, "deep_dive")}

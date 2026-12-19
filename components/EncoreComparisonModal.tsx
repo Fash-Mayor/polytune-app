@@ -43,12 +43,12 @@ const FEATURE_SPOTLIGHTS: Record<EncoreFeatureKey, FeatureSpotlight> = {
   },
   song_lesson: {
     title: "Unlimited Song Lessons & Quizzes",
-    subtitle: "Study every new track without weekly caps and level up to 100 passed quizzes.",
+    subtitle: "Study every new track without daily caps and unlock deeper grammar & nuance breakdowns every 30 song lessons.",
     icon: "school",
   },
   lesson_regen: {
     title: "Fresh Lesson & Quiz Generator",
-    subtitle: "Generate fresh lessons and quizzes on any song so you never repeat drills.",
+    subtitle: "Generate unlimited fresh lessons and quizzes on any song so you never repeat drills.",
     icon: "creation",
   },
   deep_dive: {
@@ -103,15 +103,21 @@ const COMPARISON_ROWS: ComparisonRow[] = [
   },
   {
     feature: "AI Deep Dives",
-    freeValue: "2 / day",
+    freeValue: "4 / day",
     encoreValue: "Unlimited",
     highlightKeys: ["deep_dive"],
   },
   {
     feature: "Song Lessons & Quizzes",
-    freeValue: "2 / week",
+    freeValue: "1 / day",
     encoreValue: "Unlimited",
-    highlightKeys: ["song_lesson", "lesson_regen"],
+    highlightKeys: ["song_lesson"],
+  },
+  {
+    feature: "Fresh Lesson Generator",
+    freeValue: "Locked",
+    encoreValue: "Unlimited",
+    highlightKeys: ["lesson_regen"],
   },
   {
     feature: "Saved Flashcards",
@@ -122,7 +128,7 @@ const COMPARISON_ROWS: ComparisonRow[] = [
   {
     feature: "AI Pronunciation Coach",
     freeValue: "Locked",
-    encoreValue: "Included",
+    encoreValue: "Unlimited",
     highlightKeys: ["pronunciation"],
   },
   {

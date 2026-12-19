@@ -263,7 +263,7 @@ export default function AccountSettingsScreen() {
             ? "Encore Member — unlimited translations, Deep Dives, Lessons & Pronunciation."
             : isTrialActive
               ? "Your 3-day PolyTune Encore trial is active. Subscribe before it ends to keep all perks."
-              : "Free plan: Synced lyrics, 2 AI Deep Dives/day, 2 Song Lessons/week, and 20 saved flashcards."
+              : "Free plan: Synced lyrics, 4 AI Deep Dives/day, 1 Song Lesson/day, and 20 saved flashcards."
         }
         accentColor={accentColor}
       >

@@ -178,17 +178,17 @@ export const PronunciationService = {
       const isTrialCap = data?.code === "pronunciation_trial_cap_reached";
       const encoreRequired = data?.code === "pronunciation_encore_required";
       const mappedMessage = encoreRequired
-        ? "AI Pronunciation Coach is a PolyTune Encore perk. Unlock Encore for instant AI speaking feedback."
+        ? "AI Pronunciation Coach is a PolyTune Encore perk. Unlock Encore for unlimited AI speaking feedback."
         : isTrialCap
-          ? "You've reached today's trial speaking check limit. Unlock full PolyTune Encore for higher daily access."
+          ? "To manage available AI resources for everyone, trial speaking checks are temporarily paused. Subscribe to PolyTune Encore for full, unlimited access."
           : isProCap
-            ? "You've reached today's fair-use speaking check limit. Your allowance resets at midnight UTC."
+            ? "AI Pronunciation Coach is experiencing high resource demand right now. Please try again a little later."
             : typeof data?.error === "string" && data.error.trim()
               ? data.error
                   .replace(/Upgrade to Pro/gi, "Unlock PolyTune Encore")
                   .replace(/\bPro pronunciation checks\b/gi, "Encore pronunciation checks")
                   .replace(/PolyTune Pro/gi, "PolyTune Encore")
-              : "AI Pronunciation Coach is a PolyTune Encore perk. Unlock Encore for instant AI speaking feedback.";
+              : "AI Pronunciation Coach is a PolyTune Encore perk. Unlock Encore for unlimited AI speaking feedback.";
       throw new PronunciationQuotaError(
         mappedMessage,
         data?.quota,

@@ -43,9 +43,9 @@ const TOUR_SLIDES: TourSlide[] = [
     eyebrow: "Step 3 of 3 • Master Languages",
     title: "Flashcards, Levels & Speaking",
     description:
-      "Build long-term memory with smart flashcards, level up your mastery, and practice speaking out loud with AI feedback.",
+      "Build long-term memory with smart flashcards, deepen your lyric breakdowns, and practice speaking out loud with AI feedback.",
     highlights: [
-      "Set your Learning Level in Settings & pass 100 quizzes (≥80%) to level up",
+      "Set your Study Breakdown Depth in Settings & pass 30 song quizzes (≥80%) to unlock deeper grammar & nuance",
       "Review due words with FSRS spaced repetition on the Learn tab",
       "Check your pronunciation with AI Pronunciation Coach",
     ],

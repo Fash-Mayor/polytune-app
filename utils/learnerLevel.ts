@@ -8,7 +8,7 @@ export const LEARNER_LEVELS: readonly LearnerLevel[] = [
 ];
 
 export const DEFAULT_LEARNER_LEVEL: LearnerLevel = "beginner";
-export const LEVEL_UP_QUIZ_PASS_TARGET = 100;
+export const LEVEL_UP_QUIZ_PASS_TARGET = 30;
 export const QUIZ_PASS_THRESHOLD_PERCENT = 80;
 export const QUIZ_DRAW_SIZE = 5;
 
@@ -18,6 +18,7 @@ export type LearnerLevelMeta = {
   cefrRange: string;
   description: string;
   nextLevel: LearnerLevel | null;
+  nextUnlockSummary: string | null;
 };
 
 export const LEARNER_LEVEL_META: Record<LearnerLevel, LearnerLevelMeta> = {
@@ -28,6 +29,7 @@ export const LEARNER_LEVEL_META: Record<LearnerLevel, LearnerLevelMeta> = {
     description:
       "Plain-language grammar notes, core everyday words, and foundational quizzes.",
     nextLevel: "intermediate",
+    nextUnlockSummary: "Intermediate grammar & nuance breakdowns",
   },
   intermediate: {
     id: "intermediate",
@@ -36,6 +38,7 @@ export const LEARNER_LEVEL_META: Record<LearnerLevel, LearnerLevelMeta> = {
     description:
       "Conjugations, colloquial phrasing, mid-frequency vocab, and context-driven quizzes.",
     nextLevel: "advanced",
+    nextUnlockSummary: "Advanced idiom, slang & cultural nuance breakdowns",
   },
   advanced: {
     id: "advanced",
@@ -44,6 +47,7 @@ export const LEARNER_LEVEL_META: Record<LearnerLevel, LearnerLevelMeta> = {
     description:
       "Poetic imagery, slang, idioms, cultural register, and nuanced near-synonym quizzes.",
     nextLevel: null,
+    nextUnlockSummary: null,
   },
 };
 

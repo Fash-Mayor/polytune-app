@@ -1,12 +1,12 @@
 export const ENCORE_FREE_VOCAB_LIMIT = 20;
 export const ENCORE_FREE_NEW_LYRICS_PER_DAY = 3;
-export const ENCORE_FREE_DEEP_DIVE_PER_DAY = 2;
-export const ENCORE_FREE_SONG_LESSONS_PER_WEEK = 2;
+export const ENCORE_FREE_DEEP_DIVE_PER_DAY = 4;
+export const ENCORE_FREE_SONG_LESSONS_PER_DAY = 1;
 export const ENCORE_TRIAL_DAYS = 3;
 export const ENCORE_TRIAL_PRONUNCIATION_PER_DAY = 5;
-export const ENCORE_TRIAL_REGEN_PER_DAY = 2;
+export const ENCORE_TRIAL_REGEN_PER_DAY = 3;
 export const ENCORE_PAID_PRONUNCIATION_PER_DAY = 30;
-export const ENCORE_PAID_REGEN_PER_DAY = 5;
+export const ENCORE_PAID_REGEN_PER_DAY = 10;
 export const MAX_DOWNGRADE_MODAL_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
 export type EntitlementTier = "paid" | "trial" | "free";

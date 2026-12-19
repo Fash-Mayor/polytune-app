@@ -245,10 +245,13 @@ export const SongLessonService = {
             const isTrialCap =
               data?.code === "trial_regen_quota_exceeded" ||
               Boolean(data?.regenQuota?.isTrial);
+            const fallbackMsg = isTrialCap
+              ? "To manage available AI resources for everyone, trial fresh lesson generation is temporarily paused. Subscribe to PolyTune Encore for full, unlimited access."
+              : "Fresh lesson generation is experiencing high resource demand right now. Please try again a little later.";
             throw new SongLessonRegenQuotaError(
-              isTrialCap
-                ? "You've reached today's trial fresh lesson limit. Unlock full PolyTune Encore for higher daily access."
-                : "You've reached today's fair-use fresh lesson limit. Your allowance resets at midnight UTC.",
+              typeof data?.error === "string" && data.error.trim()
+                ? data.error
+                : fallbackMsg,
               data?.regenQuota,
               isTrialCap,
             );
@@ -266,7 +269,7 @@ export const SongLessonService = {
                 : "";
             throw new SongLessonQuotaError(
               normalizedError ||
-                "You've used this week's 2 free Song Lessons & Quizzes. Unlock PolyTune Encore for unlimited Song Lessons.",
+                "You've used today's free Song Lesson & Quiz. Unlock PolyTune Encore for unlimited Song Lessons.",
               data?.quota,
             );
           }

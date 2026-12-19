@@ -225,7 +225,7 @@ export const DeepDiveService = {
                 : "";
             throw new DeepDiveQuotaError(
               normalizedError ||
-                "You've used today's 2 free AI Deep Dives. Unlock PolyTune Encore for unlimited breakdowns.",
+                "You've used today's 4 free AI Deep Dives. Unlock PolyTune Encore for unlimited breakdowns.",
               data?.quota,
             );
           }

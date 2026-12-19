@@ -228,11 +228,11 @@ export default function SettingsScreen() {
 
       <SettingsLinkCard
         icon="stairs-up"
-        title="Learning Level"
+        title="Study Breakdown Depth"
         subtitle={
           levelMeta.nextLevel
-            ? `${levelMeta.label} (${levelMeta.cefrRange}) • ${cappedPasses}/${LEVEL_UP_QUIZ_PASS_TARGET} quizzes passed (≥80%)`
-            : `${levelMeta.label} (${levelMeta.cefrRange}) • Top tier (${levelQuizPasses} passed)`
+            ? `${levelMeta.label} breakdowns (${levelMeta.cefrRange}) • ${cappedPasses}/${LEVEL_UP_QUIZ_PASS_TARGET} lessons passed`
+            : `${levelMeta.label} breakdowns (${levelMeta.cefrRange}) • Deepest mode (${levelQuizPasses} passed)`
         }
         accentColor={accentColor}
         trailingAccessory={
@@ -242,7 +242,7 @@ export default function SettingsScreen() {
               style={{ backgroundColor: "#10B98126" }}
             >
               <Text className="text-[11px] font-outfit-bold text-emerald-400">
-                LEVEL UP
+                READY
               </Text>
             </View>
           ) : (

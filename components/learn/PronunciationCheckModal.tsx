@@ -37,7 +37,6 @@ import {
 import { PronunciationPlayButtons } from "./PronunciationPlayButtons";
 import type { TargetLanguageCode } from "../../constants/languages";
 import type {
-  PronunciationQuota,
   PronunciationScoreResult,
   PronunciationWordStatus,
 } from "../../types/learning";
@@ -94,7 +93,7 @@ export function PronunciationCheckModal({
   const { accentColor } = useTheme();
   const insets = useSafeAreaInsets();
   const posthog = usePostHog();
-  const { isPro, isPaidPro, isTrialActive, presentPaywall } = usePurchases();
+  const { isPro, isPaidPro, presentPaywall } = usePurchases();
   const { recordStudyActivity } = useLearning();
 
   const recorder = useAudioRecorder(VOICE_RECORDING_OPTIONS);
@@ -102,7 +101,6 @@ export function PronunciationCheckModal({
 
   const [scoring, setScoring] = useState(false);
   const [result, setResult] = useState<PronunciationScoreResult | null>(null);
-  const [quotaInfo, setQuotaInfo] = useState<PronunciationQuota | null>(null);
   const [quotaHit, setQuotaHit] = useState<{
     message: string;
     isProCap: boolean;
@@ -229,7 +227,6 @@ export function PronunciationCheckModal({
 
       if (!mountedRef.current) return;
       setResult(response.result);
-      if (response.quota) setQuotaInfo(response.quota);
       void recordStudyActivity();
       posthog?.capture("Pronunciation_Checked", {
         score: response.result.overallScore,
@@ -239,7 +236,6 @@ export function PronunciationCheckModal({
     } catch (err: any) {
       if (!mountedRef.current) return;
       if (err instanceof PronunciationQuotaError) {
-        if (err.quota) setQuotaInfo(err.quota);
         setQuotaHit({
           message: err.message,
           isProCap: err.isProCap,
@@ -367,23 +363,6 @@ export function PronunciationCheckModal({
   const recordingProgress = Math.min(1, elapsedSec / (MAX_RECORDING_MS / 1000));
   const scoreColor = result ? getScoreColor(result.overallScore) : accentColor;
 
-  let pronunciationNotice: string | null = null;
-  if (quotaInfo && !quotaHit && quotaInfo.limit > 0) {
-    const isTrialQuota = quotaInfo.isTrial ?? isTrialActive;
-    const remaining = Math.max(0, quotaInfo.limit - quotaInfo.used);
-    const nearLimitThreshold = isTrialQuota ? 2 : 5;
-    if (remaining <= nearLimitThreshold) {
-      pronunciationNotice =
-        remaining === 0
-          ? isTrialQuota
-            ? "No trial pronunciation checks left today"
-            : "No pronunciation checks left today"
-          : `${remaining} ${isTrialQuota ? "trial " : ""}pronunciation ${
-              remaining === 1 ? "check" : "checks"
-            } left today`;
-    }
-  }
-
   return (
     <Modal
       visible={visible}
@@ -481,9 +460,9 @@ export function PronunciationCheckModal({
                 />
                 <Text className="mt-3 text-lg text-center font-outfit-bold text-mine-white">
                   {quotaHit.isProCap
-                    ? "Daily Encore Speaking Limit Reached"
+                    ? "High Demand Right Now"
                     : quotaHit.isTrialCap
-                      ? "Daily Trial Speaking Limit Reached"
+                      ? "Trial Access Paused"
                       : "PolyTune Encore Required"}
                 </Text>
                 <Text className="mt-1.5 text-sm text-center font-sans text-mine-muted">
@@ -685,12 +664,6 @@ export function PronunciationCheckModal({
                   </View>
                 ) : null}
               </View>
-            ) : null}
-
-            {pronunciationNotice ? (
-              <Text className="mt-5 text-xs text-center font-sans text-mine-muted">
-                {pronunciationNotice}
-              </Text>
             ) : null}
           </ScrollView>
         </View>

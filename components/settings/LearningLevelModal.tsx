@@ -74,8 +74,8 @@ export function LearningLevelModal({
       ) {
         const nextMeta = LEARNER_LEVEL_META[nextLevel];
         Alert.alert(
-          `Switch to ${nextMeta.label}?`,
-          `Changing your level resets your current ${levelQuizPasses}/${LEVEL_UP_QUIZ_PASS_TARGET} progress bar for ${activeMeta.label}. Future AI Deep Dives, Song Lessons, and Quizzes will adapt to ${nextMeta.label}.`,
+          `Switch to ${nextMeta.label} breakdowns?`,
+          `Switching breakdown depth resets your current ${levelQuizPasses}/${LEVEL_UP_QUIZ_PASS_TARGET} milestone for ${activeMeta.label}. Future AI Deep Dives, Song Lessons, and Quizzes will adjust to ${nextMeta.label} depth.`,
           [
             { text: "Cancel", style: "cancel" },
             {
@@ -135,10 +135,10 @@ export function LearningLevelModal({
               </View>
               <View className="flex-1">
                 <Text className="text-base font-outfit-bold text-mine-white">
-                  Learning Level
+                  Study Breakdown Depth
                 </Text>
                 <Text className="text-xs font-sans text-mine-muted">
-                  Tailors Deep Dives, Song Lessons & Quizzes
+                  Controls AI depth for Deep Dives, Song Lessons & Quizzes
                 </Text>
               </View>
             </View>
@@ -146,7 +146,7 @@ export function LearningLevelModal({
             <TouchableOpacity
               onPress={onClose}
               className="items-center justify-center border rounded-full w-9 h-9 border-mine-border bg-mine-input"
-              accessibilityLabel="Close Learning Level"
+              accessibilityLabel="Close Study Breakdown Depth"
             >
               <MaterialCommunityIcons name="close" size={18} color="#A1A1AA" />
             </TouchableOpacity>
@@ -156,13 +156,13 @@ export function LearningLevelModal({
             contentContainerStyle={{ padding: 20, paddingBottom: 24 }}
             showsVerticalScrollIndicator={false}
           >
-            {/* 0/100 Level Progression Card */}
+            {/* 0/30 Study Breakdown Depth Card */}
             <View className="p-4 mb-5 border rounded-2xl border-mine-border bg-mine-bg">
               <View className="flex-row items-center justify-between">
                 <Text className="text-xs tracking-wider uppercase font-outfit-bold text-mine-muted">
                   {activeMeta.nextLevel
-                    ? `${activeMeta.label} Mastery`
-                    : "Top Tier Mastery"}
+                    ? `${activeMeta.label} Study Depth`
+                    : "Deepest Breakdown Mode"}
                 </Text>
                 <Text
                   className="text-xs font-outfit-bold"
@@ -188,15 +188,16 @@ export function LearningLevelModal({
                     />
                   </View>
                   <Text className="mt-2 text-xs leading-4 font-sans text-mine-muted">
-                    Pass {LEVEL_UP_QUIZ_PASS_TARGET} song quizzes (or fresh
-                    Encore quizzes) at 80%+ to master {activeMeta.label}. You
-                    can switch levels anytime.
+                    {readyToLevelUp
+                      ? `You've mastered ${LEVEL_UP_QUIZ_PASS_TARGET} ${activeMeta.label} song lessons — ready to unlock ${activeMeta.nextUnlockSummary}.`
+                      : `Pass ${LEVEL_UP_QUIZ_PASS_TARGET} ${activeMeta.label} song quizzes (≥80%) as a milestone to unlock ${activeMeta.nextUnlockSummary}. You can adjust breakdown depth anytime.`}
                   </Text>
                 </>
               ) : (
                 <Text className="mt-2 text-xs leading-4 font-sans text-mine-muted">
-                  You’re on PolyTune’s highest tier — breakdowns and quizzes
-                  focus on idioms, poetic imagery, and nuance.
+                  You’re using PolyTune’s deepest breakdown mode — Deep Dives
+                  and quizzes focus on idioms, poetic imagery, slang, and
+                  cultural nuance.
                 </Text>
               )}
 
@@ -214,8 +215,8 @@ export function LearningLevelModal({
                     color="#0B0B0C"
                   />
                   <Text className="ml-1.5 text-xs font-outfit-bold text-[#0B0B0C]">
-                    Ready to Level Up → Switch to{" "}
-                    {LEARNER_LEVEL_META[activeMeta.nextLevel].label}
+                    Unlock {LEARNER_LEVEL_META[activeMeta.nextLevel].label}{" "}
+                    Breakdowns →
                   </Text>
                 </TouchableOpacity>
               ) : null}
@@ -223,7 +224,7 @@ export function LearningLevelModal({
 
             {/* Level Options */}
             <Text className="mb-2.5 text-xs tracking-wider uppercase font-outfit-bold text-mine-muted">
-              Select Your Level
+              Breakdown Depth
             </Text>
             <View className="gap-2.5">
               {LEARNER_LEVELS.map((levelId) => {

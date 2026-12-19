@@ -42,7 +42,6 @@ import type {
   SongLesson,
   SongLessonKeyWord,
   SongLessonQuota,
-  SongLessonRegenQuota,
   SongQuizQuestion,
 } from "../../types/learning";
 
@@ -120,8 +119,6 @@ export function SongLessonModal({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [quotaHit, setQuotaHit] = useState(false);
   const [quotaInfo, setQuotaInfo] = useState<SongLessonQuota | null>(null);
-  const [regenQuotaInfo, setRegenQuotaInfo] =
-    useState<SongLessonRegenQuota | null>(null);
   const [lyricsMissing, setLyricsMissing] = useState(false);
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [batchSaving, setBatchSaving] = useState(false);
@@ -320,7 +317,6 @@ export function SongLessonModal({
 
       setLesson(res.lesson);
       resetQuizFromLesson(res.lesson, true);
-      if (res.regenQuota) setRegenQuotaInfo(res.regenQuota);
       setActiveTab("briefing");
 
       void upsertSongLessonProgress({
@@ -355,10 +351,9 @@ export function SongLessonModal({
           );
         }
       } else if (err instanceof SongLessonRegenQuotaError) {
-        if (err.regenQuota) setRegenQuotaInfo(err.regenQuota);
         if (err.isTrialCap) {
           Alert.alert(
-            "Trial Fresh Lesson Limit Reached",
+            "Trial Access Paused",
             err.message,
             [
               { text: "Not Now", style: "cancel" },
@@ -369,7 +364,7 @@ export function SongLessonModal({
             ],
           );
         } else {
-          Alert.alert("Daily Fresh Lesson Limit Reached", err.message);
+          Alert.alert("High Demand Right Now", err.message);
         }
       } else {
         Alert.alert(
@@ -409,17 +404,16 @@ export function SongLessonModal({
         if (becamePro) {
           await performRegenerate();
         }
-      } catch (e: any) {
+      } catch (err: any) {
         Alert.alert(
           "Upgrade failed",
-          e?.message ?? "Something went wrong. Please try again.",
+          err?.message ?? "Something went wrong. Please try again.",
         );
       } finally {
         setIsPaywallBusy(false);
       }
       return;
     }
-
     await performRegenerate();
   }, [
     canRegenerate,
@@ -681,22 +675,6 @@ export function SongLessonModal({
     return Math.round((score / shuffledQuiz.length) * 100);
   }, [score, shuffledQuiz.length]);
 
-  let regenNotice: string | null = null;
-  if (isPro && regenQuotaInfo && regenQuotaInfo.limit > 0) {
-    const isTrialRegen = regenQuotaInfo.isTrial ?? isTrialActive;
-    const remaining = Math.max(0, regenQuotaInfo.limit - regenQuotaInfo.used);
-    if (remaining <= 1) {
-      regenNotice =
-        remaining === 0
-          ? isTrialRegen
-            ? "No trial fresh lessons left today"
-            : "No fresh lessons left today"
-          : isTrialRegen
-            ? "1 trial fresh lesson left today"
-            : "1 fresh lesson left today";
-    }
-  }
-
   return (
     <Modal
       visible={visible}
@@ -854,11 +832,11 @@ export function SongLessonModal({
                   color={accentColor}
                 />
                 <Text className="mt-3 text-lg text-center font-outfit-bold text-mine-white">
-                  Weekly free Song Lessons used
+                  Daily free Song Lesson used
                 </Text>
                 <Text className="mt-1.5 text-sm text-center font-sans text-mine-muted">
                   {errorMessage ??
-                    "Free accounts include 2 new Song Lessons & Quizzes per week. Unlock PolyTune Encore for unlimited Song Lessons — already studied songs stay free to revisit."}
+                    "Free accounts include 1 new Song Lesson & Quiz per day. Unlock PolyTune Encore for unlimited Song Lessons — already studied songs stay free to revisit."}
                 </Text>
                 <TouchableOpacity
                   onPress={() => void handleUpgrade(true, "song_lesson")}
@@ -1178,16 +1156,16 @@ export function SongLessonModal({
                         </Text>
                         {!isPro ? (
                           <View
-                            className="flex-row items-center px-1.5 py-0.5 ml-2 rounded-md"
-                            style={{ backgroundColor: `${accentColor}26` }}
+                            className="flex-row items-center ml-2 px-1.5 py-0.5 rounded-full"
+                            style={{ backgroundColor: `${accentColor}22` }}
                           >
                             <MaterialCommunityIcons
                               name="crown"
-                              size={10}
+                              size={11}
                               color={accentColor}
                             />
                             <Text
-                              className="ml-0.5 text-[10px] font-outfit-bold"
+                              className="ml-1 text-[10px] font-outfit-bold"
                               style={{ color: accentColor }}
                             >
                               ENCORE
@@ -1203,15 +1181,9 @@ export function SongLessonModal({
                   </Text>
                 )}
 
-                {regenNotice ? (
-                  <Text className="mt-2 text-[11px] text-center font-sans text-mine-muted">
-                    {regenNotice}
-                  </Text>
-                ) : null}
-
                 {!isPro && quotaInfo ? (
                   <Text className="mt-4 text-xs text-center font-sans text-mine-muted">
-                    Free new Song Lessons used this week: {quotaInfo.used}/
+                    Free new Song Lessons used today: {quotaInfo.used}/
                     {quotaInfo.limit}
                   </Text>
                 ) : null}
@@ -1366,16 +1338,16 @@ export function SongLessonModal({
                           </Text>
                           {!isPro ? (
                             <View
-                              className="flex-row items-center px-1.5 py-0.5 ml-2 rounded-md"
-                              style={{ backgroundColor: `${accentColor}26` }}
+                              className="flex-row items-center ml-2 px-1.5 py-0.5 rounded-full"
+                              style={{ backgroundColor: `${accentColor}22` }}
                             >
                               <MaterialCommunityIcons
                                 name="crown"
-                                size={10}
+                                size={11}
                                 color={accentColor}
                               />
                               <Text
-                                className="ml-0.5 text-[10px] font-outfit-bold"
+                                className="ml-1 text-[10px] font-outfit-bold"
                                 style={{ color: accentColor }}
                               >
                                 ENCORE

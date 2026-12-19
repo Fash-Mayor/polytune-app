@@ -55,6 +55,7 @@ export type SongLessonRegenQuota = {
   used: number;
   limit: number;
   isTrial?: boolean;
+  isPro?: boolean;
 };
 
 export type VocabItem = {

@@ -132,7 +132,7 @@ export default function KaraokeAndLyricsLayoutScreen() {
       <SettingsSection
         icon="format-line-spacing"
         title="Lyrics Layout"
-        description="Choose which lyric lines to display and reorder them from top to bottom."
+        description="Choose and order which lyric lines to be displayed."
         accentColor={accentColor}
       >
         <View className="gap-3">

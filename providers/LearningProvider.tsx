@@ -1091,7 +1091,7 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
 
       const saved = await saveSongProgressItem(userId, nextProgress);
 
-      // Update streak AND 0/100 quiz-pass counter in a single atomic persistStats call
+      // Update streak AND 0/30 quiz-pass counter in a single atomic persistStats call
       const todayStr = getLocalDateString(now);
       let nextStats =
         statsRef.current.lastStudyDate === todayStr

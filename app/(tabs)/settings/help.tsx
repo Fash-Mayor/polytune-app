@@ -63,11 +63,11 @@ const HELP_SECTIONS: HelpSection[] = [
   {
     id: "levels_flashcards",
     icon: "stairs-up",
-    title: "Learning Levels (0/100) & Flashcards",
-    summary: "Tailor AI difficulty to Beginner, Intermediate, or Advanced.",
+    title: "Study Breakdown Depth (0/30) & Flashcards",
+    summary: "Tailor AI grammar, vocab, and nuance depth to Beginner, Intermediate, or Advanced.",
     bullets: [
-      "Choose your starting Learning Level once in Settings -> Learning Level. Every Deep Dive, Song Lesson, and Quiz adapts to your tier.",
-      "Score 80%+ on unique song quizzes to fill your 0/100 Level Mastery bar and unlock the next tier — or switch freely anytime.",
+      "Choose your starting Study Breakdown Depth in Settings -> Study Breakdown Depth. Every Deep Dive, Song Lesson, and Quiz adapts its explanation depth to your setting.",
+      "Pass 30 unique song quizzes (≥80%) at your current depth as a milestone to unlock deeper grammar & nuance breakdowns — or adjust depth freely anytime.",
       "Save words as Flashcards on the Learn tab (FSRS spaced repetition), or mark easy words as Known so they never take up deck slots.",
     ],
   },
@@ -100,8 +100,8 @@ const HELP_SECTIONS: HelpSection[] = [
     summary: "What's included on Free, the 3-day trial, and PolyTune Encore.",
     bullets: [
       "Synced Lyrics: Free for every listener.",
-      "Daily Taste on Free: 2 AI Deep Dives/day, 2 new Song Lessons/week (revisits stay free forever), 20 saved flashcards, and 4 preset themes.",
-      "PolyTune Encore (plus automatic 3-Day Trial for new accounts, 1x per device & account): Unlimited lessons, breakdowns & flashcards, AI Pronunciation Coach, Chorus A/B Loop, Smart Cloze & Immersion modes, Offline downloads, and Custom Color Studio / Disco. Fair-use daily caps apply on heavy AI features.",
+      "Daily Taste on Free: 4 AI Deep Dives/day, 1 new Song Lesson/day (revisits stay free forever), 20 saved flashcards, and 4 preset themes.",
+      "PolyTune Encore (plus automatic 3-Day Trial for new accounts, 1x per device & account): Unlimited lessons, fresh lesson regeneration, breakdowns & flashcards, AI Pronunciation Coach, Chorus A/B Loop, Smart Cloze & Immersion modes, Offline downloads, and Custom Color Studio / Disco.",
     ],
   },
 ];
