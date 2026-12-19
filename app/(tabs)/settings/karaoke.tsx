@@ -1,11 +1,11 @@
 import {
-  Alert,
   ScrollView,
   Switch,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
+import { showAppAlert } from "../../../utils/appAlert";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SettingsSection } from "../../../components/settings/SettingsSection";
@@ -78,7 +78,7 @@ export default function KaraokeAndLyricsLayoutScreen() {
     }
 
     if (lineLayout.length <= 1) {
-      Alert.alert(
+      showAppAlert(
         "Lyrics Layout",
         "At least one lyric line must remain visible.",
       );

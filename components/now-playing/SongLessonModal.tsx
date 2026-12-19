@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Modal,
   Pressable,
   ScrollView,
@@ -9,6 +8,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { showAppAlert } from "../../utils/appAlert";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePostHog } from "posthog-react-native";
@@ -284,7 +284,7 @@ export function SongLessonModal({
           setRetryCounter((c) => c + 1);
         }
       } catch (e: any) {
-        Alert.alert(
+        showAppAlert(
           "Upgrade failed",
           e?.message ?? "Something went wrong. Please try again.",
         );
@@ -345,14 +345,14 @@ export function SongLessonModal({
             return;
           }
         } catch (paywallErr: any) {
-          Alert.alert(
+          showAppAlert(
             "Upgrade failed",
             paywallErr?.message ?? "Something went wrong. Please try again.",
           );
         }
       } else if (err instanceof SongLessonRegenQuotaError) {
         if (err.isTrialCap) {
-          Alert.alert(
+          showAppAlert(
             "Trial Access Paused",
             err.message,
             [
@@ -364,10 +364,10 @@ export function SongLessonModal({
             ],
           );
         } else {
-          Alert.alert("High Demand Right Now", err.message);
+          showAppAlert("High Demand Right Now", err.message);
         }
       } else {
-        Alert.alert(
+        showAppAlert(
           "Could not generate new lesson",
           err?.message ?? "Please try again in a moment.",
         );
@@ -405,7 +405,7 @@ export function SongLessonModal({
           await performRegenerate();
         }
       } catch (err: any) {
-        Alert.alert(
+        showAppAlert(
           "Upgrade failed",
           err?.message ?? "Something went wrong. Please try again.",
         );
@@ -473,7 +473,7 @@ export function SongLessonModal({
             reason: "vocab_limit_reached",
             targetLanguage,
           });
-          Alert.alert("Vocab Bank Limit Reached", err.message, [
+          showAppAlert("Vocab Bank Limit Reached", err.message, [
             { text: "Not Now", style: "cancel" },
             {
               text: "Unlock Encore",
@@ -481,7 +481,7 @@ export function SongLessonModal({
             },
           ]);
         } else {
-          Alert.alert(
+          showAppAlert(
             "Save failed",
             err?.message ?? "Could not save this word right now.",
           );
@@ -537,7 +537,7 @@ export function SongLessonModal({
             reason: "vocab_limit_reached",
             targetLanguage,
           });
-          Alert.alert(
+          showAppAlert(
             "Free Vocab Cap Reached",
             savedCount > 0
               ? `Saved ${savedCount} ${savedCount === 1 ? "word" : "words"}. Free accounts cap at ${freeVocabLimit} words — unlock PolyTune Encore to save the remaining ${remaining}.`
@@ -552,7 +552,7 @@ export function SongLessonModal({
           );
         }
       } catch (err: any) {
-        Alert.alert(
+        showAppAlert(
           "Save failed",
           err?.message ?? "Could not save words right now.",
         );
@@ -581,7 +581,7 @@ export function SongLessonModal({
       try {
         await toggleWordKnown(term, targetLanguage);
       } catch (err: any) {
-        Alert.alert(
+        showAppAlert(
           "Update failed",
           err?.message ?? "Could not update word status.",
         );

@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import {
-  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -8,6 +7,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { showAppAlert } from "../../../utils/appAlert";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SettingsSection } from "../../../components/settings/SettingsSection";
@@ -75,7 +75,7 @@ export default function AppearanceSettingsScreen() {
           await setThemeMode("disco");
         }
       } catch (e: any) {
-        Alert.alert(
+        showAppAlert(
           "Upgrade failed",
           e?.message ?? "Something went wrong. Please try again.",
         );
@@ -98,13 +98,13 @@ export default function AppearanceSettingsScreen() {
         const becamePro = await presentPaywall({ feature: "themes" });
         if (becamePro) {
           await setCustomAccentColor(safeHex);
-          Alert.alert(
+          showAppAlert(
             "Theme Updated",
             "Your custom accent color has been saved.",
           );
         }
       } catch (e: any) {
-        Alert.alert(
+        showAppAlert(
           "Upgrade failed",
           e?.message ?? "Something went wrong. Please try again.",
         );
@@ -115,7 +115,7 @@ export default function AppearanceSettingsScreen() {
     }
 
     await setCustomAccentColor(safeHex);
-    Alert.alert("Theme Updated", "Your custom accent color has been saved.");
+    showAppAlert("Theme Updated", "Your custom accent color has been saved.");
   };
 
   return (

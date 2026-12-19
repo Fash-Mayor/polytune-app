@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   RefreshControl,
   ScrollView,
@@ -10,6 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { showAppAlert } from "../../utils/appAlert";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -674,7 +674,7 @@ export default function LearnScreen() {
       try {
         await presentPaywall({ feature });
       } catch (err: any) {
-        Alert.alert(
+        showAppAlert(
           "Upgrade unavailable",
           err?.message ??
             "Subscriptions are not configured on this build yet. Please try again later.",
@@ -728,7 +728,7 @@ export default function LearnScreen() {
       try {
         await toggleWordKnown(item.term, item.targetLanguage);
       } catch (err: any) {
-        Alert.alert(
+        showAppAlert(
           "Update failed",
           err?.message ?? "Could not update word status right now.",
         );
@@ -752,7 +752,7 @@ export default function LearnScreen() {
 
   const confirmDelete = useCallback(
     (item: VocabItem) => {
-      Alert.alert(
+      showAppAlert(
         "Remove from Vocab Bank?",
         `Delete "${item.term}" and its spaced repetition history?`,
         [

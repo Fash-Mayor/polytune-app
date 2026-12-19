@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Alert, AppState, Linking, Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, AppState, Linking, Text, TouchableOpacity, View } from "react-native";
+import { showAppAlert } from "../../utils/appAlert";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import Animated, {
@@ -328,7 +329,7 @@ export default function NowPlayingScreen() {
             setStudyMode(nextMode);
           }
         } catch (e: any) {
-          Alert.alert(
+          showAppAlert(
             "Upgrade failed",
             e?.message ?? "Something went wrong. Please try again.",
           );
@@ -353,7 +354,7 @@ export default function NowPlayingScreen() {
       const becamePro = await presentPaywall({ feature: "lyrics_quota" });
       if (becamePro) refetch();
     } catch (e: any) {
-      Alert.alert("Upgrade failed", e?.message ?? "Something went wrong. Please try again.");
+      showAppAlert("Upgrade failed", e?.message ?? "Something went wrong. Please try again.");
     } finally {
       setIsPaywallBusy(false);
     }
@@ -366,7 +367,7 @@ export default function NowPlayingScreen() {
       try {
         await presentPaywall({ feature: "offline" });
       } catch (e: any) {
-        Alert.alert("Upgrade failed", e?.message ?? "Something went wrong. Please try again.");
+        showAppAlert("Upgrade failed", e?.message ?? "Something went wrong. Please try again.");
       }
       return;
     }
@@ -520,7 +521,7 @@ export default function NowPlayingScreen() {
       try {
         await presentPaywall({ feature: "offline" });
       } catch (e: any) {
-        Alert.alert(
+        showAppAlert(
           "Upgrade failed",
           e?.message ?? "Something went wrong. Please try again.",
         );

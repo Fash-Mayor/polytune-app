@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { Alert } from "react-native";
+import { showAppAlert } from "../utils/appAlert";
 import { EncoreDowngradeModal } from "./EncoreDowngradeModal";
 import { useAuth } from "../hooks/useAuth";
 import { useLearning } from "../hooks/useLearning";
@@ -43,13 +43,13 @@ export function EncoreDowngradeModalHost() {
         skipComparison: true,
       });
       if (becamePro) {
-        Alert.alert(
+        showAppAlert(
           "Welcome to the Encore.",
           "Unlimited translations, Song Lessons, Deep Dives, and all Encore perks are active.",
         );
       }
     } catch (e: any) {
-      Alert.alert(
+      showAppAlert(
         "Upgrade failed",
         e?.message ?? "Something went wrong. Please try again.",
       );
@@ -72,18 +72,18 @@ export function EncoreDowngradeModalHost() {
       if (restored) {
         await dismissDowngradeModal();
         clearThemeRevertedNotice();
-        Alert.alert(
+        showAppAlert(
           "Welcome to the Encore.",
           "Your PolyTune Encore membership has been restored.",
         );
       } else {
-        Alert.alert(
+        showAppAlert(
           "No active subscription found",
           "We couldn't find an active PolyTune Encore subscription on this Google Play account.",
         );
       }
     } catch (e: any) {
-      Alert.alert(
+      showAppAlert(
         "Restore failed",
         e?.message ?? "Something went wrong. Please try again.",
       );

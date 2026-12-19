@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Modal,
   Pressable,
   ScrollView,
@@ -9,6 +8,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { showAppAlert } from "../../utils/appAlert";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePostHog } from "posthog-react-native";
@@ -190,7 +190,7 @@ export function LyricDeepDiveModal({
           setRetryCounter((c) => c + 1);
         }
       } catch (e: any) {
-        Alert.alert(
+        showAppAlert(
           "Upgrade failed",
           e?.message ?? "Something went wrong. Please try again.",
         );
@@ -233,7 +233,7 @@ export function LyricDeepDiveModal({
             reason: "vocab_limit_reached",
             targetLanguage,
           });
-          Alert.alert(
+          showAppAlert(
             "Vocab Bank Limit Reached",
             err.message,
             [
@@ -245,7 +245,7 @@ export function LyricDeepDiveModal({
             ],
           );
         } else {
-          Alert.alert(
+          showAppAlert(
             "Save failed",
             err?.message ?? "Could not save this word right now.",
           );
@@ -271,7 +271,7 @@ export function LyricDeepDiveModal({
       try {
         await toggleWordKnown(term, targetLanguage);
       } catch (err: any) {
-        Alert.alert(
+        showAppAlert(
           "Update failed",
           err?.message ?? "Could not update word status right now.",
         );
@@ -310,7 +310,7 @@ export function LyricDeepDiveModal({
           reason: "vocab_limit_reached",
           targetLanguage,
         });
-        Alert.alert("Vocab Bank Limit Reached", err.message, [
+        showAppAlert("Vocab Bank Limit Reached", err.message, [
           { text: "Not Now", style: "cancel" },
           {
             text: "Unlock Encore",
@@ -318,7 +318,7 @@ export function LyricDeepDiveModal({
           },
         ]);
       } else {
-        Alert.alert(
+        showAppAlert(
           "Save failed",
           err?.message ?? "Could not save this line right now.",
         );

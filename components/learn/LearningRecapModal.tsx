@@ -1,7 +1,6 @@
 import React, { useCallback, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Modal,
   Pressable,
   ScrollView,
@@ -9,6 +8,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { showAppAlert } from "../../utils/appAlert";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { captureRef, releaseCapture } from "react-native-view-shot";
 import * as Sharing from "expo-sharing";
@@ -155,7 +155,7 @@ export function LearningRecapModal({
             setThemeId(palette.id);
           }
         } catch (e: any) {
-          Alert.alert(
+          showAppAlert(
             "Upgrade failed",
             e?.message ?? "Something went wrong. Please try again.",
           );
@@ -178,7 +178,7 @@ export function LearningRecapModal({
     try {
       const available = await Sharing.isAvailableAsync();
       if (!available) {
-        Alert.alert(
+        showAppAlert(
           "Sharing unavailable",
           "Native image sharing isn't supported on this device.",
         );
@@ -209,7 +209,7 @@ export function LearningRecapModal({
         songsStudied: recap.songsStudied,
       });
     } catch (err: any) {
-      Alert.alert(
+      showAppAlert(
         "Share failed",
         err?.message ?? "Could not capture your recap card right now.",
       );

@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Image,
   KeyboardAvoidingView,
   Modal,
@@ -12,6 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { showAppAlert } from "../../../utils/appAlert";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { PolyTuneGoogleButton } from "../../../components/PolyTuneGoogleButton";
@@ -85,7 +85,7 @@ export default function AccountSettingsScreen() {
     try {
       await signInWithGoogle();
     } catch (e: any) {
-      Alert.alert(
+      showAppAlert(
         "Sign-in failed",
         e?.message ?? "Something went wrong. Please try again.",
       );
@@ -97,10 +97,10 @@ export default function AccountSettingsScreen() {
     try {
       const becamePro = await presentPaywall({ feature: "general" });
       if (becamePro) {
-        Alert.alert("Welcome to the Encore.", "Unlimited translations and all Encore perks are unlocked.");
+        showAppAlert("Welcome to the Encore.", "Unlimited translations and all Encore perks are unlocked.");
       }
     } catch (e: any) {
-      Alert.alert(
+      showAppAlert(
         "Upgrade failed",
         e?.message ?? "Something went wrong. Please try again.",
       );
@@ -113,14 +113,14 @@ export default function AccountSettingsScreen() {
     setIsRestoring(true);
     try {
       const restored = await restorePurchases();
-      Alert.alert(
+      showAppAlert(
         restored ? "Restored" : "Nothing to restore",
         restored
           ? "Your PolyTune Encore membership is active again."
           : "No previous purchase was found for this account.",
       );
     } catch (e: any) {
-      Alert.alert(
+      showAppAlert(
         "Restore failed",
         e?.message ?? "Something went wrong. Please try again.",
       );
@@ -161,12 +161,12 @@ export default function AccountSettingsScreen() {
       setShowDeleteModal(false);
       setDeleteConfirmText("");
       await signOut().catch(() => {});
-      Alert.alert(
+      showAppAlert(
         "Account Deleted",
         "Your PolyTune account and learning history have been permanently deleted.",
       );
     } catch (e: any) {
-      Alert.alert(
+      showAppAlert(
         "Could Not Delete Account",
         e?.message ?? "Please try again in a moment.",
       );

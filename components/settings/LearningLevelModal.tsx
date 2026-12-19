@@ -1,6 +1,5 @@
 import React, { useCallback, useState } from "react";
 import {
-  Alert,
   Modal,
   Pressable,
   ScrollView,
@@ -8,6 +7,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { showAppAlert } from "../../utils/appAlert";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePostHog } from "posthog-react-native";
@@ -73,7 +73,7 @@ export function LearningLevelModal({
         levelQuizPasses < LEVEL_UP_QUIZ_PASS_TARGET
       ) {
         const nextMeta = LEARNER_LEVEL_META[nextLevel];
-        Alert.alert(
+        showAppAlert(
           `Switch to ${nextMeta.label} breakdowns?`,
           `Switching breakdown depth resets your current ${levelQuizPasses}/${LEVEL_UP_QUIZ_PASS_TARGET} milestone for ${activeMeta.label}. Future AI Deep Dives, Song Lessons, and Quizzes will adjust to ${nextMeta.label} depth.`,
           [

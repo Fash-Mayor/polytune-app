@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Linking,
   Modal,
   Platform,
@@ -11,6 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { showAppAlert } from "../../utils/appAlert";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import {
   requestRecordingPermissionsAsync,
@@ -284,7 +284,7 @@ export function PronunciationCheckModal({
         setErrorMessage(null);
       }
     } catch (e: any) {
-      Alert.alert(
+      showAppAlert(
         "Upgrade failed",
         e?.message ?? "Something went wrong. Please try again.",
       );
@@ -305,7 +305,7 @@ export function PronunciationCheckModal({
     try {
       const perm = await requestRecordingPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert(
+        showAppAlert(
           "Microphone Access Needed",
           "Enable microphone access in Settings to check your pronunciation.",
           [

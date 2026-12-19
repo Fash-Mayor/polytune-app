@@ -1,6 +1,5 @@
 import React, { useCallback, useMemo, useState } from "react";
 import {
-  Alert,
   Linking,
   Modal,
   Pressable,
@@ -9,6 +8,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { showAppAlert } from "../../utils/appAlert";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePostHog } from "posthog-react-native";
@@ -62,7 +62,7 @@ export function StudyReminderModal({
 
         const granted = await ReminderService.requestPermission();
         if (!granted) {
-          Alert.alert(
+          showAppAlert(
             "Notifications Disabled",
             "Allow notifications for PolyTune in your device Settings to receive gentle flashcard reminders.",
             [

@@ -1,4 +1,5 @@
-import { Alert, Image, Text, View } from "react-native";
+import { Image, Text, View } from "react-native";
+import { showAppAlert } from "../utils/appAlert";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PolyTuneGoogleButton } from "./PolyTuneGoogleButton";
 import { useResponsiveLayout } from "../hooks/useResponsiveLayout";
@@ -22,7 +23,7 @@ export function SignInScreen() {
     try {
       await signInWithGoogle();
     } catch (e: any) {
-      Alert.alert(
+      showAppAlert(
         "Sign-in failed",
         e?.message ?? "Something went wrong. Please try again.",
       );

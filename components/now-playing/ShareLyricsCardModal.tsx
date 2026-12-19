@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Image,
   Modal,
   Pressable,
@@ -10,6 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { showAppAlert } from "../../utils/appAlert";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { captureRef, releaseCapture } from "react-native-view-shot";
 import * as Sharing from "expo-sharing";
@@ -359,7 +359,7 @@ export function ShareLyricsCardModal({
     try {
       const available = await Sharing.isAvailableAsync();
       if (!available) {
-        Alert.alert(
+        showAppAlert(
           "Sharing unavailable",
           "Native image sharing isn't supported on this device.",
         );
@@ -393,7 +393,7 @@ export function ShareLyricsCardModal({
 
       onShareComplete?.();
     } catch (err: any) {
-      Alert.alert(
+      showAppAlert(
         "Share failed",
         err?.message ?? "Could not capture your lyrics card right now.",
       );
