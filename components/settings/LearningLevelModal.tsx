@@ -135,7 +135,7 @@ export function LearningLevelModal({
               </View>
               <View className="flex-1">
                 <Text className="text-base font-outfit-bold text-mine-white">
-                  Study Breakdown Depth
+                  Learning Level
                 </Text>
                 <Text className="text-xs font-sans text-mine-muted">
                   Controls AI depth for Deep Dives, Song Lessons & Quizzes
@@ -146,7 +146,7 @@ export function LearningLevelModal({
             <TouchableOpacity
               onPress={onClose}
               className="items-center justify-center border rounded-full w-9 h-9 border-mine-border bg-mine-input"
-              accessibilityLabel="Close Study Breakdown Depth"
+              accessibilityLabel="Close Learning Level"
             >
               <MaterialCommunityIcons name="close" size={18} color="#A1A1AA" />
             </TouchableOpacity>
@@ -156,7 +156,7 @@ export function LearningLevelModal({
             contentContainerStyle={{ padding: 20, paddingBottom: 24 }}
             showsVerticalScrollIndicator={false}
           >
-            {/* 0/30 Study Breakdown Depth Card */}
+            {/* 0/30 Learning Level Card */}
             <View className="p-4 mb-5 border rounded-2xl border-mine-border bg-mine-bg">
               <View className="flex-row items-center justify-between">
                 <Text className="text-xs tracking-wider uppercase font-outfit-bold text-mine-muted">

@@ -233,12 +233,12 @@ const VocabCardRow = React.memo(function VocabCardRow({
         />
       </View>
 
-      {/* Expanded lyric, pronunciation audio, nuance & manual Known toggle */}
+      {/* Expanded lyric, pronunciation, nuance & manual Known toggle */}
       {isExpanded ? (
         <View className="mt-3 border-t border-mine-border pt-3 gap-2.5">
           <View className="flex-row items-center justify-between">
             <Text className="text-[10px] tracking-widest font-outfit-bold text-mine-dim">
-              PRONUNCIATION AUDIO
+              PRONUNCIATION
             </Text>
             <PronunciationPlayButtons
               id={`vb-${item.id}`}

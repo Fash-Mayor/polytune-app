@@ -260,10 +260,10 @@ export default function AccountSettingsScreen() {
         title="Subscription"
         description={
           isPaidPro
-            ? "Encore Member — unlimited translations, Deep Dives, Lessons & Pronunciation."
+            ? "Encore Member — Enjoy all perks."
             : isTrialActive
               ? "Your 3-day PolyTune Encore trial is active. Subscribe before it ends to keep all perks."
-              : "Free plan: Synced lyrics, 4 AI Deep Dives/day, 1 Song Lesson/day, and 20 saved flashcards."
+              : "You are on the Free plan. Upgrade to PolyTune Encore to unlock all features."
         }
         accentColor={accentColor}
       >
@@ -363,10 +363,10 @@ export default function AccountSettingsScreen() {
                   <Text className="mt-0.5 text-xs font-sans text-mine-muted">
                     {expiredEndedDate ? `Ended ${expiredEndedDate} • ` : ""}
                     {lastExpiredEvent.reason === "trial_ended"
-                      ? "Your saved progress is safe. Unlock Encore anytime for unlimited access."
+                      ? "Your saved progress is still available. Unlock Encore for unlimited access."
                       : lastExpiredEvent.hasBillingIssue
                         ? "Update your Google Play payment method or renew below to restore Encore."
-                        : "Renew anytime to restore all Encore perks."}
+                        : "Renew to restore all Encore perks."}
                   </Text>
                 </View>
               </View>

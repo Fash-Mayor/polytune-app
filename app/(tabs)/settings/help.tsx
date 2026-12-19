@@ -63,10 +63,10 @@ const HELP_SECTIONS: HelpSection[] = [
   {
     id: "levels_flashcards",
     icon: "stairs-up",
-    title: "Study Breakdown Depth (0/30) & Flashcards",
+    title: "Learning Level (0/30) & Flashcards",
     summary: "Tailor AI grammar, vocab, and nuance depth to Beginner, Intermediate, or Advanced.",
     bullets: [
-      "Choose your starting Study Breakdown Depth in Settings -> Study Breakdown Depth. Every Deep Dive, Song Lesson, and Quiz adapts its explanation depth to your setting.",
+      "Choose your starting Learning Level in Settings -> Learning Level. Every Deep Dive, Song Lesson, and Quiz adapts its explanation depth to your setting.",
       "Pass 30 unique song quizzes (≥80%) at your current depth as a milestone to unlock deeper grammar & nuance breakdowns — or adjust depth freely anytime.",
       "Save words as Flashcards on the Learn tab (FSRS spaced repetition), or mark easy words as Known so they never take up deck slots.",
     ],

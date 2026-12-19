@@ -149,7 +149,7 @@ export function StudyReminderModal({
                   Study Reminders
                 </Text>
                 <Text className="text-xs font-sans text-mine-muted">
-                  Smart local nudges — never nags once you're caught up
+                  Smart nudges that never nags once you're caught up
                 </Text>
               </View>
             </View>
@@ -170,9 +170,9 @@ export function StudyReminderModal({
                 <Text className="text-sm font-outfit-bold text-mine-white">
                   Daily Flashcard Nudge
                 </Text>
-                <Text className="mt-0.5 text-xs font-sans text-mine-muted">
+                {/* <Text className="mt-0.5 text-xs font-sans text-mine-muted">
                   Only fires when cards are due or your streak is at risk
-                </Text>
+                </Text> */}
               </View>
               <Switch
                 value={studyReminder.enabled}
@@ -231,7 +231,14 @@ export function StudyReminderModal({
                   size={15}
                   color={studyReminder.enabled ? accentColor : "#71717A"}
                 />
-                <Text className="text-xs font-outfit-bold text-mine-white">
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
+                  textBreakStrategy="simple"
+                  className="flex-1 text-xs font-outfit-bold text-mine-white"
+                  style={{ includeFontPadding: false }}
+                >
                   {!studyReminder.enabled
                     ? "Reminders are currently off"
                     : nextPlan

@@ -5,6 +5,6 @@
 // Update these two constants if the pages ever move to a real domain -
 // nothing else in the app needs to change.
 export const PRIVACY_POLICY_URL =
-  "https://claude.ai/code/artifact/fc84a702-5298-4c93-81af-86938814b448";
+  "https://www.polytune.app/privacy";
 export const TERMS_URL =
-  "https://claude.ai/code/artifact/9c1f933a-336b-47e3-8868-47c26a70fd39";
+  "https://www.polytune.app/terms";

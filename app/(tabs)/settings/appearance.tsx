@@ -142,7 +142,7 @@ export default function AppearanceSettingsScreen() {
         <SettingsSection
           icon="palette-outline"
           title="Presets"
-          description="4 vibrant dark-mode themes included free for everyone."
+          description="Vibrant dark-mode themes."
           accentColor={accentColor}
         >
           <View className="gap-3">

@@ -114,16 +114,16 @@ const COMPARISON_ROWS: ComparisonRow[] = [
     highlightKeys: ["song_lesson"],
   },
   {
-    feature: "Fresh Lesson Generator",
-    freeValue: "Locked",
-    encoreValue: "Unlimited",
-    highlightKeys: ["lesson_regen"],
-  },
-  {
     feature: "Saved Flashcards",
     freeValue: "20 cards",
     encoreValue: "Unlimited",
     highlightKeys: ["vocab"],
+  },
+  {
+    feature: "Fresh Lesson Generator",
+    freeValue: "Locked",
+    encoreValue: "Unlimited",
+    highlightKeys: ["lesson_regen"],
   },
   {
     feature: "AI Pronunciation Coach",

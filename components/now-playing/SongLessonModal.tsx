@@ -1177,7 +1177,7 @@ export function SongLessonModal({
                   </TouchableOpacity>
                 ) : (
                   <Text className="mt-3 text-xs text-center font-sans text-mine-dim">
-                    Play this song in Now Playing to generate a fresh lesson
+                    Play this song to generate a fresh lesson
                   </Text>
                 )}
 

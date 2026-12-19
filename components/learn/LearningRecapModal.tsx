@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Image,
   Modal,
   Pressable,
   ScrollView,
@@ -21,6 +22,8 @@ import { useLearning } from "../../hooks/useLearning";
 import { getTargetLanguageMeta } from "../../constants/languages";
 import { computeLearningRecap } from "../../utils/learningRecap";
 import type { RecapThemeId, RecapTimeframe } from "../../types/learning";
+
+const POLYTUNE_LOGO = require("../../assets/PolyTuneLogo.png");
 
 type LearningRecapModalProps = {
   visible: boolean;
@@ -353,27 +356,13 @@ export function LearningRecapModal({
                 borderColor: activePalette.border,
               }}
             >
-              {/* Decorative subtle accent orb */}
-              <View
-                pointerEvents="none"
-                style={{
-                  position: "absolute",
-                  top: -45,
-                  right: -45,
-                  width: 150,
-                  height: 150,
-                  borderRadius: 75,
-                  backgroundColor: activePalette.secondaryGlow,
-                }}
-              />
-
               {/* Brand & Period Header */}
               <View className="flex-row items-center justify-between">
-                <View className="flex-row items-center gap-1.5">
-                  <MaterialCommunityIcons
-                    name="music-circle"
-                    size={20}
-                    color={activePalette.accent}
+                <View className="flex-row items-center gap-2">
+                  <Image
+                    source={POLYTUNE_LOGO}
+                    style={{ width: 22, height: 22 }}
+                    resizeMode="contain"
                   />
                   <Text className="text-xs tracking-widest uppercase font-outfit-bold text-white">
                     POLYTUNE
@@ -543,10 +532,10 @@ export function LearningRecapModal({
 
               {/* Footer */}
               <Text
-                className="mt-4 text-center text-[10px] tracking-wider uppercase font-outfit-semibold"
+                className="mt-4 text-center text-[10px] tracking-wider font-outfit-semibold"
                 style={{ color: activePalette.muted }}
               >
-                Learn languages through the music you love
+                polytune.app
               </Text>
             </View>
 

@@ -180,7 +180,7 @@ export default function SettingsScreen() {
       <SettingsLinkCard
         icon="translate"
         title="Translation Language"
-        subtitle={`${activeLanguageLabel} • Target language for lyrics`}
+        subtitle={`${activeLanguageLabel} • Target learning language`}
         accentColor={accentColor}
         trailingAccessory={
           <View
@@ -228,7 +228,7 @@ export default function SettingsScreen() {
 
       <SettingsLinkCard
         icon="stairs-up"
-        title="Study Breakdown Depth"
+        title="Learning Level"
         subtitle={
           levelMeta.nextLevel
             ? `${levelMeta.label} breakdowns (${levelMeta.cefrRange}) • ${cappedPasses}/${LEVEL_UP_QUIZ_PASS_TARGET} lessons passed`

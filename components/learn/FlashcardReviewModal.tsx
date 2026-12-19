@@ -294,10 +294,19 @@ export function FlashcardReviewModal({
                   size={22}
                   color={accentColor}
                 />
-                <Text className="mt-2 text-xl font-outfit-bold text-mine-white">
+                <Text className="mt-2 w-full text-center text-xl font-outfit-bold text-mine-white">
                   {completedCount}
                 </Text>
-                <Text className="text-xs text-mine-muted">Mastered</Text>
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
+                  textBreakStrategy="simple"
+                  className="mt-0.5 w-full text-center text-xs font-sans text-mine-muted"
+                  style={{ includeFontPadding: false }}
+                >
+                  Mastered
+                </Text>
               </View>
 
               <View className="flex-1 items-center rounded-2xl border border-mine-border bg-mine-surface p-4">
@@ -306,10 +315,19 @@ export function FlashcardReviewModal({
                   size={22}
                   color="#F97316"
                 />
-                <Text className="mt-2 text-xl font-outfit-bold text-mine-white">
+                <Text className="mt-2 w-full text-center text-xl font-outfit-bold text-mine-white">
                   {Math.max(1, currentStreak)}
                 </Text>
-                <Text className="text-xs text-mine-muted">Day Streak</Text>
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
+                  textBreakStrategy="simple"
+                  className="mt-0.5 w-full text-center text-xs font-sans text-mine-muted"
+                  style={{ includeFontPadding: false }}
+                >
+                  Day Streak
+                </Text>
               </View>
             </View>
 

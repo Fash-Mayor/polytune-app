@@ -253,7 +253,7 @@ export default function FeedbackScreen() {
           </Text>
           <Text className="mt-2 text-sm leading-5 font-outfit-medium text-mine-muted">
             Paste plain lyrics only — no timestamps needed as only unsynced
-            lyrics are supported for now. And one line per lyric line.
+            lyrics are supported for now.
           </Text>
 
           <Text className="mt-5 mb-2 text-sm font-outfit-semibold text-mine-white">

@@ -45,7 +45,7 @@ const TOUR_SLIDES: TourSlide[] = [
     description:
       "Build long-term memory with smart flashcards, deepen your lyric breakdowns, and practice speaking out loud with AI feedback.",
     highlights: [
-      "Set your Study Breakdown Depth in Settings & pass 30 song quizzes (≥80%) to unlock deeper grammar & nuance",
+      "Set your Learning Level in Settings & pass 30 song quizzes (≥80%) to unlock deeper grammar & nuance",
       "Review due words with FSRS spaced repetition on the Learn tab",
       "Check your pronunciation with AI Pronunciation Coach",
     ],

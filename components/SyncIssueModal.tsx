@@ -289,7 +289,7 @@ export function SyncIssueModal({
                 maxLength={MAX_SYNC_NOTE_CHARS}
                 value={note}
                 onChangeText={setNote}
-                placeholder="e.g. lyrics are a couple seconds behind, chorus lines missing, romanised text mixed in with the translation..."
+                placeholder="e.g. chorus lines missing, romanised text mixed in with the translation..."
                 placeholderTextColor="#71717A"
                 editable={state !== "submitting"}
               />

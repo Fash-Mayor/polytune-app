@@ -538,20 +538,6 @@ export function ShareLyricsCardModal({
                 borderColor: activePalette.border,
               }}
             >
-              {/* Decorative ambient glow orb */}
-              <View
-                pointerEvents="none"
-                style={{
-                  position: "absolute",
-                  top: -50,
-                  right: -50,
-                  width: 165,
-                  height: 165,
-                  borderRadius: 82.5,
-                  backgroundColor: activePalette.orbGlow,
-                }}
-              />
-
               {/* Track Header */}
               <View
                 className="flex-row items-center p-2.5 rounded-2xl"

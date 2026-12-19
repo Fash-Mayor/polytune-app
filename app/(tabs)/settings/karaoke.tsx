@@ -115,9 +115,7 @@ export default function KaraokeAndLyricsLayoutScreen() {
               Enable Karaoke Mode
             </Text>
             <Text className="mt-1 font-sans text-xs text-mine-muted">
-              Full-bleed blurred album art backdrop, centered sing-along lyrics
-              with a live pacing sweep, brighter next-line preview, and
-              instrumental countdown cues.
+              Transform every song into an immersive karaoke experience.
             </Text>
           </View>
           <Switch
