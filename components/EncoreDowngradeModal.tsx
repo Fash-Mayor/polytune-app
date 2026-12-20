@@ -68,7 +68,7 @@ export function EncoreDowngradeModal({
     : "Your PolyTune Encore membership ended";
 
   const subheadline = isTrialEnded
-    ? "Your account has moved to the Free plan. Everything you studied and saved is safe — and you can unlock Encore anytime."
+    ? "Your account has moved to the Free plan. Everything you studied and saved is safe and can be accessed anytime."
     : hasBillingIssue
       ? "There was a payment issue on Google Play so your Encore access paused. Update your payment method or renew below to pick up right where you left off."
       : "Your Encore subscription didn't renew, so your account is now on the Free plan. Everything you built stays safe here.";

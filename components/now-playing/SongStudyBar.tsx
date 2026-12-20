@@ -29,7 +29,7 @@ export function SongStudyBar({
 
   return (
     <View
-      className={`flex-row items-center justify-between px-4 py-2 border-b ${
+      className={`flex-row items-center justify-between px-4 py-3 border-b ${
         karaokeMode ? "" : "border-mine-border bg-mine-surface/95"
       }`}
       style={

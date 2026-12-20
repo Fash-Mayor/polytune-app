@@ -116,6 +116,7 @@ export default function NowPlayingScreen() {
     Record<string, boolean>
   >({});
   const [lyricsVisible, setLyricsVisible] = useState(false);
+  const [squeezedHeaderHeight, setSqueezedHeaderHeight] = useState(69);
   const [appIsActive, setAppIsActive] = useState(
     AppState.currentState === "active",
   );
@@ -1048,14 +1049,23 @@ export default function NowPlayingScreen() {
         pointerEvents="box-none"
       >
         <View style={{ paddingTop: insets.top }}>
-          <SqueezedTrackHeader
-            track={track}
-            onPress={closeLyrics}
-            onResync={handleResync}
-            resyncing={resyncing}
-            targetLanguage={targetLanguage}
-            onPressLanguage={() => setShowLanguagePicker(true)}
-          />
+          <View
+            onLayout={(e) => {
+              const h = Math.round(e.nativeEvent.layout.height);
+              if (h > 0 && h !== squeezedHeaderHeight) {
+                setSqueezedHeaderHeight(h);
+              }
+            }}
+          >
+            <SqueezedTrackHeader
+              track={track}
+              onPress={closeLyrics}
+              onResync={handleResync}
+              resyncing={resyncing}
+              targetLanguage={targetLanguage}
+              onPressLanguage={() => setShowLanguagePicker(true)}
+            />
+          </View>
         </View>
       </Animated.View>
 
@@ -1148,7 +1158,7 @@ export default function NowPlayingScreen() {
             lyricsAnimatedStyle,
             {
               position: "absolute",
-              top: insets.top + 56,
+              top: insets.top + squeezedHeaderHeight,
               left: 0,
               right: 0,
               bottom: 0,

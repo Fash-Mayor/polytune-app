@@ -363,7 +363,7 @@ export default function AccountSettingsScreen() {
                   <Text className="mt-0.5 text-xs font-sans text-mine-muted">
                     {expiredEndedDate ? `Ended ${expiredEndedDate} • ` : ""}
                     {lastExpiredEvent.reason === "trial_ended"
-                      ? "Your saved progress is still available. Unlock Encore for unlimited access."
+                      ? "Your saved progress is still accessible. Unlock Encore for the unlimited perks."
                       : lastExpiredEvent.hasBillingIssue
                         ? "Update your Google Play payment method or renew below to restore Encore."
                         : "Renew to restore all Encore perks."}
