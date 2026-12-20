@@ -18,22 +18,23 @@ export function PrimaryActionButton({
   return (
     <TouchableOpacity
       onPress={onPress}
+      activeOpacity={0.85}
       className="flex-row items-center justify-center mx-4 rounded-pill shadow-glow"
       style={{
-        paddingVertical: compact ? 13 : 16,
+        paddingVertical: compact ? 13 : 15,
         backgroundColor: accentColor,
       }}
       accessibilityLabel={hasTrack ? "View lyrics" : "Check what's playing"}
     >
       <MaterialCommunityIcons
         name={hasTrack ? "text-box-search-outline" : "music-circle-outline"}
-        size={compact ? 20 : 22}
+        size={compact ? 18 : 20}
         color="#121212"
-        style={{ marginRight: 10 }}
+        style={{ marginRight: 8 }}
       />
       <Text
-        className="font-outfit-semibold text-mine-bg"
-        style={{ fontSize: compact ? 16 : 18 }}
+        className="font-outfit-bold text-[#121212]"
+        style={{ fontSize: compact ? 15 : 16 }}
       >
         {hasTrack ? "View Lyrics" : "Check What's Playing"}
       </Text>

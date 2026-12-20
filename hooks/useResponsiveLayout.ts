@@ -7,7 +7,7 @@ export function useResponsiveLayout() {
   const isCompact = height < COMPACT_HEIGHT;
 
   const artSize = Math.round(
-    Math.min(width * 0.42, isCompact ? height * 0.17 : height * 0.22, 208),
+    Math.min(width * 0.62, isCompact ? height * 0.25 : height * 0.3, 268),
   );
   const logoSize = Math.round(Math.min(width * 0.52, height * 0.28, 220));
   const cardPadding = isCompact ? 12 : 20;

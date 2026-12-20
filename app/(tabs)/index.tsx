@@ -64,6 +64,7 @@ import {
   buildCanonicalSongKey,
   computeSongMasteryFromKeyWords,
   countRecognizedWordsInLyrics,
+  isVocabItemKnown,
   shouldShowPostSongQuizNudge,
 } from "../../utils/songMastery";
 import { ReportingService } from "../../services/reportingService";
@@ -801,6 +802,54 @@ export default function NowPlayingScreen() {
     );
   }, [currentSongMastery, lyricsData, targetLanguage, vocab, knownWords]);
 
+  const dashboardStudyCounts = useMemo(() => {
+    if (currentSongMastery !== null && currentSongMastery.totalKeyWords > 0) {
+      return {
+        known: currentSongMastery.knownCount,
+        learning: currentSongMastery.learningCount,
+      };
+    }
+    if (
+      recognizedWordsInLyrics.knownMatches > 0 ||
+      recognizedWordsInLyrics.learningMatches > 0
+    ) {
+      return {
+        known: recognizedWordsInLyrics.knownMatches,
+        learning: recognizedWordsInLyrics.learningMatches,
+      };
+    }
+    if (track?.title) {
+      const normTitle = track.title.trim().toLowerCase();
+      const normArtist = (track.artist || "Unknown Artist").trim().toLowerCase();
+      let known = 0;
+      let learning = 0;
+      for (const item of vocab) {
+        if (item.targetLanguage !== targetLanguage) continue;
+        if (
+          item.songTitle.trim().toLowerCase() === normTitle &&
+          item.songArtist.trim().toLowerCase() === normArtist
+        ) {
+          if (isVocabItemKnown(item)) {
+            known += 1;
+          } else {
+            learning += 1;
+          }
+        }
+      }
+      if (known + learning > 0) {
+        return { known, learning };
+      }
+    }
+    return null;
+  }, [
+    currentSongMastery,
+    recognizedWordsInLyrics,
+    track?.title,
+    track?.artist,
+    vocab,
+    targetLanguage,
+  ]);
+
   const hasLoopBanner = loopSelectionMode !== "idle" || loopRange !== null;
   const showQuizNudge =
     !shareSelectionMode &&
@@ -968,6 +1017,41 @@ export default function NowPlayingScreen() {
     [track?.title, track?.artist, lyricsData, targetLanguage, currentSongKey],
   );
 
+  const handleOpenDashboardLesson = useCallback(() => {
+    if (!track?.title) return;
+    if (lyricsData && lyricsData.length > 0) {
+      handleOpenSongLesson("briefing");
+      return;
+    }
+    if (currentSongProgress !== null) {
+      setDeepDiveLineIndex(null);
+      autoPausedByDeepDiveRef.current = false;
+      setSongLessonInitialTab("briefing");
+      setSongLessonSnapshot({
+        trackTitle: track.title,
+        artistName: track.artist || "Unknown Artist",
+        targetLanguage,
+        lyricsLines: [],
+      });
+      if (isPlayingRef.current) {
+        autoPausedByLessonRef.current = true;
+        pause().catch(() => {
+          autoPausedByLessonRef.current = false;
+        });
+      }
+      return;
+    }
+    openLyrics();
+  }, [
+    track?.title,
+    track?.artist,
+    lyricsData,
+    currentSongProgress,
+    handleOpenSongLesson,
+    targetLanguage,
+    openLyrics,
+  ]);
+
   const handleCloseSongLesson = useCallback(() => {
     setSongLessonSnapshot(null);
     if (autoPausedByLessonRef.current && !isPlayingRef.current) {
@@ -1125,6 +1209,65 @@ export default function NowPlayingScreen() {
           className="flex-shrink-0"
           style={{ paddingBottom: sectionGap, paddingTop: sectionGap }}
         >
+          {hasTrack ? (
+            <View className="flex-row items-center justify-between px-3.5 py-2.5 mx-4 mb-3 border rounded-2xl border-mine-border/80 bg-mine-surface">
+              <View className="flex-row items-center flex-1 min-w-0 pr-2.5">
+                <MaterialCommunityIcons
+                  name="book-open-page-variant-outline"
+                  size={16}
+                  color={dashboardStudyCounts ? accentColor : "#A1A1AA"}
+                />
+                {dashboardStudyCounts ? (
+                  <Text
+                    className="flex-1 ml-2 text-xs font-outfit-semibold text-mine-white"
+                    numberOfLines={1}
+                  >
+                    {[
+                      dashboardStudyCounts.known > 0
+                        ? `${dashboardStudyCounts.known} known`
+                        : "",
+                      dashboardStudyCounts.learning > 0
+                        ? `${dashboardStudyCounts.learning} learning`
+                        : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </Text>
+                ) : (
+                  <Text
+                    className="flex-1 ml-2 text-xs font-sans text-mine-muted"
+                    numberOfLines={1}
+                  >
+                    Unlock Song Lesson & Quiz
+                  </Text>
+                )}
+              </View>
+
+              <TouchableOpacity
+                onPress={handleOpenDashboardLesson}
+                activeOpacity={0.82}
+                className="flex-row items-center px-3 py-1.5 border rounded-full"
+                style={{
+                  borderColor: `${accentColor}66`,
+                  backgroundColor: `${accentColor}20`,
+                }}
+                accessibilityLabel="Open Song Lesson and Quiz"
+              >
+                <MaterialCommunityIcons
+                  name="school-outline"
+                  size={14}
+                  color={accentColor}
+                />
+                <Text
+                  className="ml-1.5 text-xs font-outfit-bold"
+                  style={{ color: accentColor }}
+                >
+                  Lesson & Quiz
+                </Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
+
           <PrimaryActionButton
             hasTrack={hasTrack}
             onPress={handlePrimaryAction}
