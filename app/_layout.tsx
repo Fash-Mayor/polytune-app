@@ -36,6 +36,9 @@ if (SENTRY_DSN) {
     enabled: !__DEV__,
     sendDefaultPii: false,
     tracesSampleRate: 0.1,
+    replaysSessionSampleRate: 0.1,
+    replaysOnErrorSampleRate: 1.0,
+    integrations: [Sentry.mobileReplayIntegration()],
   });
 }
 

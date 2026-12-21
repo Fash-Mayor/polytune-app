@@ -1372,8 +1372,8 @@ export default function NowPlayingScreen() {
               </Text>
               <Text className="mt-2 text-sm text-center font-sans text-mine-muted">
                 You've used today's 3 free translations for new tracks.
-                Unlock PolyTune Encore for unlimited translations — cached tracks
-                still stream free.
+                Unlock PolyTune Encore for unlimited translations. 
+                Cached lyrics still stream free.
               </Text>
               <TouchableOpacity
                 onPress={handleUpgradeFromPaywallHit}
