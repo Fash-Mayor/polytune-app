@@ -12,7 +12,7 @@ import {
   statusCodes,
 } from "@react-native-google-signin/google-signin";
 import { usePostHog } from "posthog-react-native";
-import { supabase } from "../utils/supabase";
+import { readPersistedSupabaseSession, supabase } from "../utils/supabase";
 
 // Google Sign-In only, per product decision - less friction than
 // email/password or magic link (no typing, no inbox round-trip). Supabase
@@ -63,17 +63,79 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let mounted = true;
+    let signedOut = false;
 
-    supabase.auth.getSession().then(({ data }) => {
-      if (!mounted) return;
-      setSession(data.session ?? null);
-      setIsLoading(false);
+    // Immediately hydrate from AsyncStorage so offline launches never block
+    // on a failing token-refresh request or flash a blank black screen.
+    void readPersistedSupabaseSession().then((persisted) => {
+      if (!mounted || signedOut) return;
+      if (persisted) {
+        setSession((prev) => prev ?? persisted);
+        setIsLoading(false);
+      }
     });
 
+    supabase.auth
+      .getSession()
+      .then(async ({ data, error }) => {
+        if (!mounted || signedOut) return;
+        if (data.session) {
+          setSession(data.session);
+          setIsLoading(false);
+          return;
+        }
+        // GoTrueClient only deletes AsyncStorage on non-retryable auth rejections
+        // (invalid/revoked refresh token) or explicit signOut. If the session is
+        // still in AsyncStorage when getSession() returns null + a network error,
+        // the user is simply offline with an expired access token — keep them in!
+        if (error) {
+          const stillPersisted = await readPersistedSupabaseSession();
+          if (!mounted || signedOut) return;
+          if (stillPersisted) {
+            setSession((prev) => prev ?? stillPersisted);
+            setIsLoading(false);
+            return;
+          }
+        }
+        setSession(null);
+        setIsLoading(false);
+      })
+      .catch(async () => {
+        if (!mounted || signedOut) return;
+        const stillPersisted = await readPersistedSupabaseSession();
+        if (!mounted || signedOut) return;
+        setSession((prev) => prev ?? stillPersisted);
+        setIsLoading(false);
+      });
+
     const { data: listener } = supabase.auth.onAuthStateChange(
-      (_event, nextSession) => {
+      (event, nextSession) => {
         if (!mounted) return;
-        setSession(nextSession);
+        if (event === "SIGNED_OUT") {
+          signedOut = true;
+          setSession(null);
+          setIsLoading(false);
+          return;
+        }
+        if (nextSession) {
+          signedOut = false;
+          setSession(nextSession);
+          setIsLoading(false);
+          return;
+        }
+        if (event === "INITIAL_SESSION") {
+          // GoTrueClient emits INITIAL_SESSION(null) when offline refresh fails,
+          // while keeping the persisted session in AsyncStorage.
+          void readPersistedSupabaseSession().then((stillPersisted) => {
+            if (!mounted || signedOut) return;
+            if (stillPersisted) {
+              setSession((prev) => prev ?? stillPersisted);
+            } else {
+              setSession(null);
+            }
+            setIsLoading(false);
+          });
+        }
       },
     );
 

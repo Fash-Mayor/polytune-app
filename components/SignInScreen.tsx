@@ -76,7 +76,7 @@ export function SignInScreen() {
         </Text>
 
         <Text
-          className="w-full max-w-xs mt-3 text-center font-outfit-medium text-mine-white/90"
+          className="w-full max-w-md mt-3 text-center font-outfit-medium text-mine-white/90"
           style={{
             fontFamily: "Outfit_500Medium",
             includeFontPadding: false,
@@ -94,7 +94,7 @@ export function SignInScreen() {
             includeFontPadding: false,
           }}
         >
-          Synced Lyrics • AI Breakdowns • Flashcards • Quizzes
+          AI Breakdowns • Flashcards • Quizzes • Synced Lyrics
         </Text>
       </View>
 
@@ -111,7 +111,7 @@ export function SignInScreen() {
             includeFontPadding: false,
           }}
         >
-          Sign in to track mastery
+          Sign in to learn with your fav songs
         </Text>
       </View>
     </View>
