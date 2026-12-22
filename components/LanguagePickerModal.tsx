@@ -62,10 +62,11 @@ export function LanguagePickerModal({
               />
             </View>
             <Text className="text-xl text-center font-outfit-bold text-mine-white">
-              Translation Language
+              Study Language
             </Text>
             <Text className="mt-1 text-sm text-center font-sans text-mine-muted">
-              Choose the language song lyrics are translated into.
+              Choose the language for lyric translations, Deep Dives, song
+              briefings, quizzes, and speaking feedback.
             </Text>
           </View>
 

@@ -34,7 +34,6 @@ import {
 import { SongStudyBar } from "../../components/now-playing/SongStudyBar";
 import { StudyModePickerModal } from "../../components/now-playing/StudyModePickerModal";
 import { SqueezedTrackHeader } from "../../components/now-playing/SqueezedTrackHeader";
-import { LanguagePickerModal } from "../../components/LanguagePickerModal";
 import { SyncIssueModal } from "../../components/SyncIssueModal";
 import { getTargetLanguageMeta } from "../../constants/languages";
 import { useLyricsStream } from "../../hooks/useLyricsStream";
@@ -86,7 +85,6 @@ export default function NowPlayingScreen() {
     karaokeMode,
     lineLayout,
     targetLanguage,
-    setTargetLanguage,
     studyMode,
     setStudyMode,
     deepDiveHintDismissed,
@@ -105,7 +103,6 @@ export default function NowPlayingScreen() {
   const [resyncing, setResyncing] = useState(false);
   const [showDetectionHelp, setShowDetectionHelp] = useState(false);
   const [showSyncIssueModal, setShowSyncIssueModal] = useState(false);
-  const [showLanguagePicker, setShowLanguagePicker] = useState(false);
   const [showStudyModePicker, setShowStudyModePicker] = useState(false);
   const [deepDiveLineIndex, setDeepDiveLineIndex] = useState<number | null>(null);
   const [songLessonSnapshot, setSongLessonSnapshot] =
@@ -802,27 +799,25 @@ export default function NowPlayingScreen() {
     );
   }, [currentSongMastery, lyricsData, targetLanguage, vocab, knownWords]);
 
-  const dashboardStudyCounts = useMemo(() => {
+  const dashboardStudyStatus = useMemo<{
+    label: string;
+    hasActivity: boolean;
+  }>(() => {
+    let known = 0;
+    let learning = 0;
+
     if (currentSongMastery !== null && currentSongMastery.totalKeyWords > 0) {
-      return {
-        known: currentSongMastery.knownCount,
-        learning: currentSongMastery.learningCount,
-      };
-    }
-    if (
+      known = currentSongMastery.knownCount;
+      learning = currentSongMastery.learningCount;
+    } else if (
       recognizedWordsInLyrics.knownMatches > 0 ||
       recognizedWordsInLyrics.learningMatches > 0
     ) {
-      return {
-        known: recognizedWordsInLyrics.knownMatches,
-        learning: recognizedWordsInLyrics.learningMatches,
-      };
-    }
-    if (track?.title) {
+      known = recognizedWordsInLyrics.knownMatches;
+      learning = recognizedWordsInLyrics.learningMatches;
+    } else if (track?.title) {
       const normTitle = track.title.trim().toLowerCase();
       const normArtist = (track.artist || "Unknown Artist").trim().toLowerCase();
-      let known = 0;
-      let learning = 0;
       for (const item of vocab) {
         if (item.targetLanguage !== targetLanguage) continue;
         if (
@@ -836,11 +831,31 @@ export default function NowPlayingScreen() {
           }
         }
       }
-      if (known + learning > 0) {
-        return { known, learning };
-      }
     }
-    return null;
+
+    if (known > 0 || learning > 0) {
+      return {
+        label: [
+          known > 0 ? `${known} known` : "",
+          learning > 0 ? `${learning} learning` : "",
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        hasActivity: true,
+      };
+    }
+
+    if (currentSongMastery !== null && currentSongMastery.totalKeyWords > 0) {
+      return {
+        label: `0/${currentSongMastery.totalKeyWords} key words`,
+        hasActivity: false,
+      };
+    }
+
+    return {
+      label: "Unlock Song Lesson & Quiz",
+      hasActivity: false,
+    };
   }, [
     currentSongMastery,
     recognizedWordsInLyrics,
@@ -1146,8 +1161,6 @@ export default function NowPlayingScreen() {
               onPress={closeLyrics}
               onResync={handleResync}
               resyncing={resyncing}
-              targetLanguage={targetLanguage}
-              onPressLanguage={() => setShowLanguagePicker(true)}
             />
           </View>
         </View>
@@ -1215,38 +1228,26 @@ export default function NowPlayingScreen() {
                 <MaterialCommunityIcons
                   name="book-open-page-variant-outline"
                   size={16}
-                  color={dashboardStudyCounts ? accentColor : "#A1A1AA"}
+                  color={dashboardStudyStatus.hasActivity ? accentColor : "#A1A1AA"}
                 />
-                {dashboardStudyCounts ? (
-                  <Text
-                    className="flex-1 ml-2 text-xs font-outfit-semibold text-mine-white"
-                    numberOfLines={1}
-                  >
-                    {[
-                      dashboardStudyCounts.known > 0
-                        ? `${dashboardStudyCounts.known} known`
-                        : "",
-                      dashboardStudyCounts.learning > 0
-                        ? `${dashboardStudyCounts.learning} learning`
-                        : "",
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </Text>
-                ) : (
-                  <Text
-                    className="flex-1 ml-2 text-xs font-sans text-mine-muted"
-                    numberOfLines={1}
-                  >
-                    Unlock Song Lesson & Quiz
-                  </Text>
-                )}
+                <Text
+                  className={
+                    dashboardStudyStatus.hasActivity
+                      ? "flex-1 ml-2 text-xs font-outfit-semibold text-mine-white"
+                      : "flex-1 ml-2 text-xs font-sans text-mine-muted"
+                  }
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
+                  style={{ flexShrink: 1, includeFontPadding: false }}
+                >
+                  {dashboardStudyStatus.label}
+                </Text>
               </View>
 
               <TouchableOpacity
                 onPress={handleOpenDashboardLesson}
                 activeOpacity={0.82}
-                className="flex-row items-center px-3 py-1.5 border rounded-full"
+                className="flex-row items-center flex-shrink-0 px-3 py-1.5 border rounded-full"
                 style={{
                   borderColor: `${accentColor}66`,
                   backgroundColor: `${accentColor}20`,
@@ -1687,13 +1688,6 @@ export default function NowPlayingScreen() {
         onChangeLyricOffsetMs={setLyricOffsetMs}
         onClose={() => setShowSyncIssueModal(false)}
         onSubmit={handleSubmitSyncIssue}
-      />
-
-      <LanguagePickerModal
-        visible={showLanguagePicker}
-        selectedLanguage={targetLanguage}
-        onSelect={setTargetLanguage}
-        onClose={() => setShowLanguagePicker(false)}
       />
 
       <StudyModePickerModal

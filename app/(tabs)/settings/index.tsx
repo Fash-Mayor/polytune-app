@@ -179,8 +179,8 @@ export default function SettingsScreen() {
 
       <SettingsLinkCard
         icon="translate"
-        title="Translation Language"
-        subtitle={`${activeLanguageLabel} • Target learning language`}
+        title="Study Language"
+        subtitle={`${activeLanguageLabel} • Translations, lessons, quizzes & AI notes`}
         accentColor={accentColor}
         trailingAccessory={
           <View
