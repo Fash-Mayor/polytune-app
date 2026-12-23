@@ -1,10 +1,11 @@
-import { Stack } from "expo-router";
+import { Stack, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { Platform, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import "../global.css";
 import * as SplashScreen from "expo-splash-screen";
-import { useEffect } from "react";
+import * as Notifications from "expo-notifications";
+import { useEffect, useRef } from "react";
 import { useFonts } from "expo-font";
 import * as Sentry from "@sentry/react-native";
 import { PostHogProvider, usePostHog } from "posthog-react-native";
@@ -17,10 +18,13 @@ import {
 } from "../providers/PurchasesProvider";
 import { LearningProvider } from "../providers/LearningProvider";
 import { useAuth } from "../hooks/useAuth";
+import { usePurchases } from "../hooks/usePurchases";
 import { SignInScreen } from "../components/SignInScreen";
 import { AppErrorBoundary } from "../components/AppErrorBoundary";
 import { EncoreDowngradeModalHost } from "../components/EncoreDowngradeModalHost";
+import { TrialEndingModalHost } from "../components/TrialEndingModalHost";
 import { AppAlertModalHost } from "../components/AppAlertModalHost";
+import { TRIAL_ENDING_ACTION } from "../services/reminderService";
 import {
   installGlobalErrorHandlers,
   registerErrorReporter,
@@ -111,6 +115,54 @@ function ObservabilityBridge() {
   return null;
 }
 
+function NotificationResponseBridge() {
+  const router = useRouter();
+  const { user } = useAuth();
+  const { isPaidPro, presentPaywall } = usePurchases();
+  const handledIdsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (Platform.OS === "web" || !user) return;
+
+    const handleResponse = (
+      response: Notifications.NotificationResponse | null | undefined,
+    ) => {
+      if (!response) return;
+      const id = response.notification?.request?.identifier;
+      if (id) {
+        if (handledIdsRef.current.has(id)) return;
+        handledIdsRef.current.add(id);
+      }
+
+      const data = response.notification?.request?.content?.data as
+        | { action?: string; route?: string }
+        | undefined;
+
+      if (data?.action === TRIAL_ENDING_ACTION && !isPaidPro) {
+        void presentPaywall({ feature: "general" }).catch(() => {});
+        return;
+      }
+
+      if (data?.route === "/learn") {
+        router.push("/(tabs)/learn");
+      }
+    };
+
+    void Notifications.getLastNotificationResponseAsync()
+      .then(handleResponse)
+      .catch(() => {});
+
+    const subscription =
+      Notifications.addNotificationResponseReceivedListener(handleResponse);
+
+    return () => {
+      subscription.remove();
+    };
+  }, [user, isPaidPro, presentPaywall, router]);
+
+  return null;
+}
+
 function RootLayout() {
   const posthogKey = (process.env.EXPO_PUBLIC_POSTHOG_KEY ?? "").trim();
 
@@ -149,9 +201,11 @@ function RootLayout() {
                 <SafeAreaProvider>
                   <StatusBar style="light" />
                   <AppErrorBoundary>
+                    <NotificationResponseBridge />
                     <Gate />
                   </AppErrorBoundary>
                   <EncoreDowngradeModalHost />
+                  <TrialEndingModalHost />
                   <EncoreComparisonModalHost />
                   <AppAlertModalHost />
                 </SafeAreaProvider>

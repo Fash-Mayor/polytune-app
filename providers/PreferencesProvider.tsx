@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Localization from "expo-localization";
 import React, {
   createContext,
   useCallback,
@@ -10,6 +11,7 @@ import type { LineKind } from "../types/lyrics";
 import type { StudyMode, StudyReminderPrefs } from "../types/learning";
 import {
   DEFAULT_TARGET_LANGUAGE,
+  isSupportedTargetLanguage,
   sanitizeTargetLanguage,
   type TargetLanguageCode,
 } from "../constants/languages";
@@ -38,6 +40,8 @@ type PreferencesContextValue = {
   dismissReminderPrompt: () => void;
   deepDiveHintDismissed: boolean;
   dismissDeepDiveHint: () => void;
+  languageOnboardingCompleted: boolean;
+  completeLanguageOnboarding: (language?: TargetLanguageCode) => void;
   preferencesLoaded: boolean;
 };
 
@@ -55,7 +59,23 @@ type StoredPreferences = {
   blurTranslations?: boolean;
   studyReminder?: Partial<StudyReminderPrefs>;
   deepDiveHintDismissed?: boolean;
+  languageOnboardingCompleted?: boolean;
 };
+
+function detectDeviceTargetLanguage(): TargetLanguageCode {
+  try {
+    const code = Localization.getLocales?.()[0]?.languageCode;
+    if (typeof code === "string") {
+      const normalized = code.trim().toLowerCase();
+      if (isSupportedTargetLanguage(normalized)) {
+        return normalized;
+      }
+    }
+  } catch {
+    // Fallback to English if localization lookup fails.
+  }
+  return DEFAULT_TARGET_LANGUAGE;
+}
 
 function sanitizeLineLayout(raw: unknown): LineKind[] {
   if (!Array.isArray(raw)) return DEFAULT_LINE_LAYOUT;
@@ -129,6 +149,8 @@ export function PreferencesProvider({
     DEFAULT_STUDY_REMINDER_PREFS,
   );
   const [deepDiveHintDismissed, setDeepDiveHintDismissedState] = useState(false);
+  const [languageOnboardingCompleted, setLanguageOnboardingCompletedState] =
+    useState(true);
   const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {
@@ -140,15 +162,27 @@ export function PreferencesProvider({
           PREFERENCES_STORAGE_KEY,
         );
         if (!mounted) return;
-        const stored = parseStoredPreferences(storedValue);
-        setKaraokeModeState(stored.karaokeMode ?? false);
-        setLineLayoutState(sanitizeLineLayout(stored.lineLayout));
-        setTargetLanguageState(sanitizeTargetLanguage(stored.targetLanguage));
-        setStudyModeState(
-          sanitizeStudyMode(stored.studyMode, stored.blurTranslations),
-        );
-        setStudyReminderState(sanitizeStudyReminder(stored.studyReminder));
-        setDeepDiveHintDismissedState(Boolean(stored.deepDiveHintDismissed));
+        if (storedValue === null) {
+          // Fresh install: pre-select device locale and prompt once before first lyrics/lesson.
+          setTargetLanguageState(detectDeviceTargetLanguage());
+          setLanguageOnboardingCompletedState(false);
+        } else {
+          const stored = parseStoredPreferences(storedValue);
+          setKaraokeModeState(stored.karaokeMode ?? false);
+          setLineLayoutState(sanitizeLineLayout(stored.lineLayout));
+          setTargetLanguageState(sanitizeTargetLanguage(stored.targetLanguage));
+          setStudyModeState(
+            sanitizeStudyMode(stored.studyMode, stored.blurTranslations),
+          );
+          setStudyReminderState(sanitizeStudyReminder(stored.studyReminder));
+          setDeepDiveHintDismissedState(Boolean(stored.deepDiveHintDismissed));
+          // Existing users upgrading without this key default to completed so we don't interrupt them.
+          setLanguageOnboardingCompletedState(
+            typeof stored.languageOnboardingCompleted === "boolean"
+              ? stored.languageOnboardingCompleted
+              : true,
+          );
+        }
       } catch (error) {
         console.warn("Preferences load failed", error);
       } finally {
@@ -175,6 +209,7 @@ export function PreferencesProvider({
         blurTranslations: studyMode === "blur",
         studyReminder,
         deepDiveHintDismissed,
+        languageOnboardingCompleted,
       }),
     );
   }, [
@@ -185,6 +220,7 @@ export function PreferencesProvider({
     studyMode,
     studyReminder,
     deepDiveHintDismissed,
+    languageOnboardingCompleted,
   ]);
 
   const setKaraokeMode = useCallback((enabled: boolean) => {
@@ -201,7 +237,18 @@ export function PreferencesProvider({
 
   const setTargetLanguage = useCallback((language: TargetLanguageCode) => {
     setTargetLanguageState(sanitizeTargetLanguage(language));
+    setLanguageOnboardingCompletedState(true);
   }, []);
+
+  const completeLanguageOnboarding = useCallback(
+    (language?: TargetLanguageCode) => {
+      if (language !== undefined) {
+        setTargetLanguageState(sanitizeTargetLanguage(language));
+      }
+      setLanguageOnboardingCompletedState(true);
+    },
+    [],
+  );
 
   const setStudyMode = useCallback((mode: StudyMode) => {
     setStudyModeState(sanitizeStudyMode(mode));
@@ -245,6 +292,8 @@ export function PreferencesProvider({
       dismissReminderPrompt,
       deepDiveHintDismissed,
       dismissDeepDiveHint,
+      languageOnboardingCompleted,
+      completeLanguageOnboarding,
       preferencesLoaded: isLoaded,
     }),
     [
@@ -264,6 +313,8 @@ export function PreferencesProvider({
       dismissReminderPrompt,
       deepDiveHintDismissed,
       dismissDeepDiveHint,
+      languageOnboardingCompleted,
+      completeLanguageOnboarding,
       isLoaded,
     ],
   );

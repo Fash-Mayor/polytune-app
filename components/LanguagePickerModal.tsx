@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
   Modal,
   Pressable,
@@ -11,6 +11,7 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../hooks/useTheme";
 import {
+  getTargetLanguageMeta,
   SUPPORTED_TARGET_LANGUAGES,
   type TargetLanguageCode,
 } from "../constants/languages";
@@ -18,6 +19,7 @@ import {
 type LanguagePickerModalProps = {
   visible: boolean;
   selectedLanguage: TargetLanguageCode;
+  mode?: "settings" | "onboarding";
   onSelect: (language: TargetLanguageCode) => void;
   onClose: () => void;
 };
@@ -25,11 +27,31 @@ type LanguagePickerModalProps = {
 export function LanguagePickerModal({
   visible,
   selectedLanguage,
+  mode = "settings",
   onSelect,
   onClose,
 }: LanguagePickerModalProps) {
   const { accentColor } = useTheme();
   const insets = useSafeAreaInsets();
+  const isOnboarding = mode === "onboarding";
+  const [draftLanguage, setDraftLanguage] =
+    useState<TargetLanguageCode>(selectedLanguage);
+
+  useEffect(() => {
+    if (visible) {
+      setDraftLanguage(selectedLanguage);
+    }
+  }, [visible, selectedLanguage]);
+
+  const activeLanguage = isOnboarding ? draftLanguage : selectedLanguage;
+  const draftMeta = getTargetLanguageMeta(draftLanguage);
+
+  const handleDismiss = () => {
+    if (isOnboarding) {
+      onSelect(draftLanguage);
+    }
+    onClose();
+  };
 
   return (
     <Modal
@@ -37,7 +59,7 @@ export function LanguagePickerModal({
       transparent
       animationType="slide"
       statusBarTranslucent
-      onRequestClose={onClose}
+      onRequestClose={handleDismiss}
     >
       <View
         className="justify-end flex-1 bg-black/80"
@@ -47,7 +69,7 @@ export function LanguagePickerModal({
           paddingBottom: Math.max(insets.bottom + 16, 28),
         }}
       >
-        <Pressable className="flex-1" onPress={onClose} />
+        <Pressable className="flex-1" onPress={handleDismiss} />
 
         <View className="w-full p-6 border rounded-3xl border-mine-border bg-mine-card">
           <View className="items-center mb-4">
@@ -62,11 +84,12 @@ export function LanguagePickerModal({
               />
             </View>
             <Text className="text-xl text-center font-outfit-bold text-mine-white">
-              Study Language
+              {isOnboarding ? "Choose Your Study Language" : "Study Language"}
             </Text>
             <Text className="mt-1 text-sm text-center font-sans text-mine-muted">
-              Choose the language for lyric translations, Deep Dives, song
-              briefings, quizzes, and speaking feedback.
+              {isOnboarding
+                ? "Sets the language for lyric translations, Deep Dives, song briefings, quizzes, and speaking feedback. You can change this anytime in Settings."
+                : "Choose the language for lyric translations, Deep Dives, song briefings, quizzes, and speaking feedback."}
             </Text>
           </View>
 
@@ -76,11 +99,15 @@ export function LanguagePickerModal({
           >
             <View className="gap-2.5 pb-1">
               {SUPPORTED_TARGET_LANGUAGES.map((lang) => {
-                const isSelected = lang.code === selectedLanguage;
+                const isSelected = lang.code === activeLanguage;
                 return (
                   <TouchableOpacity
                     key={lang.code}
                     onPress={() => {
+                      if (isOnboarding) {
+                        setDraftLanguage(lang.code);
+                        return;
+                      }
                       onSelect(lang.code);
                       onClose();
                     }}
@@ -146,14 +173,33 @@ export function LanguagePickerModal({
             </View>
           </ScrollView>
 
-          <TouchableOpacity
-            onPress={onClose}
-            className="items-center justify-center w-full py-3 mt-4 border rounded-pill border-mine-border"
-          >
-            <Text className="text-sm font-outfit-semibold text-mine-white">
-              Cancel
-            </Text>
-          </TouchableOpacity>
+          {isOnboarding ? (
+            <TouchableOpacity
+              onPress={() => {
+                onSelect(draftLanguage);
+                onClose();
+              }}
+              activeOpacity={0.85}
+              className="items-center justify-center w-full py-3.5 mt-4 rounded-pill"
+              style={{ backgroundColor: accentColor }}
+            >
+              <Text
+                numberOfLines={1}
+                className="text-sm font-outfit-bold text-mine-bg"
+              >
+                Continue in {draftMeta.name}
+              </Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              onPress={onClose}
+              className="items-center justify-center w-full py-3 mt-4 border rounded-pill border-mine-border"
+            >
+              <Text className="text-sm font-outfit-semibold text-mine-white">
+                Cancel
+              </Text>
+            </TouchableOpacity>
+          )}
         </View>
       </View>
     </Modal>

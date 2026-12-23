@@ -34,8 +34,12 @@ import {
 import { SongStudyBar } from "../../components/now-playing/SongStudyBar";
 import { StudyModePickerModal } from "../../components/now-playing/StudyModePickerModal";
 import { SqueezedTrackHeader } from "../../components/now-playing/SqueezedTrackHeader";
+import { LanguagePickerModal } from "../../components/LanguagePickerModal";
 import { SyncIssueModal } from "../../components/SyncIssueModal";
-import { getTargetLanguageMeta } from "../../constants/languages";
+import {
+  getTargetLanguageMeta,
+  type TargetLanguageCode,
+} from "../../constants/languages";
 import { useLyricsStream } from "../../hooks/useLyricsStream";
 import { useMediaSession } from "../../hooks/useMediaSession";
 import { usePlaybackPosition } from "../../hooks/usePlaybackPosition";
@@ -67,6 +71,8 @@ import {
   shouldShowPostSongQuizNudge,
 } from "../../utils/songMastery";
 import { ReportingService } from "../../services/reportingService";
+import { ReminderService } from "../../services/reminderService";
+import { formatTrialAlertBannerText } from "../../utils/trialAlerts";
 import { useTheme } from "../../hooks/useTheme";
 import { usePreferences } from "../../hooks/usePreferences";
 import { useDominantColor } from "../../hooks/useDominantColor";
@@ -89,6 +95,8 @@ export default function NowPlayingScreen() {
     setStudyMode,
     deepDiveHintDismissed,
     dismissDeepDiveHint,
+    languageOnboardingCompleted,
+    completeLanguageOnboarding,
     preferencesLoaded,
   } = usePreferences();
   const { vocab, knownWords, getSongProgress, wordMasteryIndex } =
@@ -104,6 +112,7 @@ export default function NowPlayingScreen() {
   const [showDetectionHelp, setShowDetectionHelp] = useState(false);
   const [showSyncIssueModal, setShowSyncIssueModal] = useState(false);
   const [showStudyModePicker, setShowStudyModePicker] = useState(false);
+  const [showLanguageOnboarding, setShowLanguageOnboarding] = useState(false);
   const [deepDiveLineIndex, setDeepDiveLineIndex] = useState<number | null>(null);
   const [songLessonSnapshot, setSongLessonSnapshot] =
     useState<SongLessonSnapshot | null>(null);
@@ -143,6 +152,7 @@ export default function NowPlayingScreen() {
   const lastLoopSeekAtRef = useRef(0);
   const seekToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const emptySyncCountRef = useRef(0);
+  const pendingOnboardingActionRef = useRef<"lyrics" | "lesson" | null>(null);
 
   useEffect(() => {
     setIsRomanized(false);
@@ -285,10 +295,13 @@ export default function NowPlayingScreen() {
 
   const {
     isPro,
+    isPaidPro,
     isTrialActive,
     trialEndsAt,
     trialNewlyGranted,
     dismissTrialWelcome,
+    activeTrialAlert,
+    dismissTrialAlertBanner,
     presentPaywall,
   } = usePurchases();
   const [isPaywallBusy, setIsPaywallBusy] = useState(false);
@@ -886,7 +899,33 @@ export default function NowPlayingScreen() {
       alreadyQuizzed: (currentSongProgress?.quizAttempts ?? 0) > 0,
     });
 
-  const openLyrics = useCallback(() => {
+  // Politely request notification permission once while a 3-day trial is active
+  // so 48h/24h/3h trial-ending OS alerts can deliver on Android 13+.
+  useEffect(() => {
+    if (
+      !listeningEnabled ||
+      !appIsActive ||
+      !isTrialActive ||
+      isPaidPro ||
+      !trialEndsAt
+    ) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      void ReminderService.requestPermissionOnceForTrial().then((granted) => {
+        if (granted) {
+          void ReminderService.syncTrialEndingNotifications({
+            isTrialActive,
+            isPaidPro,
+            trialEndsAt,
+          });
+        }
+      });
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [listeningEnabled, appIsActive, isTrialActive, isPaidPro, trialEndsAt]);
+
+  const openLyricsNow = useCallback(() => {
     setLyricsVisible(true);
     void silentSessionResync();
     progress.value = withTiming(1, {
@@ -894,6 +933,15 @@ export default function NowPlayingScreen() {
       easing: Easing.out(Easing.cubic),
     });
   }, [progress, silentSessionResync]);
+
+  const openLyrics = useCallback(() => {
+    if (preferencesLoaded && !languageOnboardingCompleted) {
+      pendingOnboardingActionRef.current = "lyrics";
+      setShowLanguageOnboarding(true);
+      return;
+    }
+    openLyricsNow();
+  }, [preferencesLoaded, languageOnboardingCompleted, openLyricsNow]);
 
   const closeLyrics = useCallback(() => {
     progress.value = withTiming(
@@ -1032,39 +1080,61 @@ export default function NowPlayingScreen() {
     [track?.title, track?.artist, lyricsData, targetLanguage, currentSongKey],
   );
 
+  const openDashboardLessonNow = useCallback(
+    (langOverride?: TargetLanguageCode) => {
+      if (!track?.title) return;
+      if (lyricsData && lyricsData.length > 0) {
+        if (langOverride && langOverride !== targetLanguage) {
+          openLyricsNow();
+          return;
+        }
+        handleOpenSongLesson("briefing");
+        return;
+      }
+      if (currentSongProgress !== null && (!langOverride || langOverride === targetLanguage)) {
+        setDeepDiveLineIndex(null);
+        autoPausedByDeepDiveRef.current = false;
+        setSongLessonInitialTab("briefing");
+        setSongLessonSnapshot({
+          trackTitle: track.title,
+          artistName: track.artist || "Unknown Artist",
+          targetLanguage: langOverride ?? targetLanguage,
+          lyricsLines: [],
+        });
+        if (isPlayingRef.current) {
+          autoPausedByLessonRef.current = true;
+          pause().catch(() => {
+            autoPausedByLessonRef.current = false;
+          });
+        }
+        return;
+      }
+      openLyricsNow();
+    },
+    [
+      track?.title,
+      track?.artist,
+      lyricsData,
+      currentSongProgress,
+      handleOpenSongLesson,
+      targetLanguage,
+      openLyricsNow,
+    ],
+  );
+
   const handleOpenDashboardLesson = useCallback(() => {
     if (!track?.title) return;
-    if (lyricsData && lyricsData.length > 0) {
-      handleOpenSongLesson("briefing");
+    if (preferencesLoaded && !languageOnboardingCompleted) {
+      pendingOnboardingActionRef.current = "lesson";
+      setShowLanguageOnboarding(true);
       return;
     }
-    if (currentSongProgress !== null) {
-      setDeepDiveLineIndex(null);
-      autoPausedByDeepDiveRef.current = false;
-      setSongLessonInitialTab("briefing");
-      setSongLessonSnapshot({
-        trackTitle: track.title,
-        artistName: track.artist || "Unknown Artist",
-        targetLanguage,
-        lyricsLines: [],
-      });
-      if (isPlayingRef.current) {
-        autoPausedByLessonRef.current = true;
-        pause().catch(() => {
-          autoPausedByLessonRef.current = false;
-        });
-      }
-      return;
-    }
-    openLyrics();
+    openDashboardLessonNow();
   }, [
     track?.title,
-    track?.artist,
-    lyricsData,
-    currentSongProgress,
-    handleOpenSongLesson,
-    targetLanguage,
-    openLyrics,
+    preferencesLoaded,
+    languageOnboardingCompleted,
+    openDashboardLessonNow,
   ]);
 
   const handleCloseSongLesson = useCallback(() => {
@@ -1167,7 +1237,70 @@ export default function NowPlayingScreen() {
       </Animated.View>
 
       <Animated.View style={[dashboardAnimatedStyle, { flex: 1 }]}>
-        {trialNewlyGranted && isTrialActive ? (
+        {activeTrialAlert && isTrialActive ? (
+          <View
+            className="flex-row items-center justify-between px-3.5 py-2.5 mx-4 mt-2 mb-1 border rounded-2xl"
+            style={
+              activeTrialAlert.urgency === "urgent"
+                ? {
+                    borderColor: "rgba(251, 191, 36, 0.55)",
+                    backgroundColor: "rgba(251, 191, 36, 0.14)",
+                  }
+                : {
+                    borderColor: `${accentColor}55`,
+                    backgroundColor: `${accentColor}16`,
+                  }
+            }
+          >
+            <View className="flex-row items-center flex-1 min-w-0 pr-2">
+              <MaterialCommunityIcons
+                name="timer-sand"
+                size={16}
+                color={
+                  activeTrialAlert.urgency === "urgent"
+                    ? "#FBBF24"
+                    : accentColor
+                }
+              />
+              <Text
+                className="flex-1 ml-2 text-xs font-outfit-semibold text-mine-white"
+                numberOfLines={1}
+                ellipsizeMode="tail"
+                style={{ flexShrink: 1, includeFontPadding: false }}
+              >
+                {formatTrialAlertBannerText(
+                  activeTrialAlert.checkpointId,
+                  trialRemainingLabel,
+                )}
+              </Text>
+            </View>
+            <View className="flex-row items-center flex-shrink-0 gap-2">
+              <TouchableOpacity
+                onPress={() => void presentPaywall({ feature: "general" })}
+                activeOpacity={0.82}
+                className="px-2.5 py-1 rounded-pill"
+                style={{
+                  backgroundColor:
+                    activeTrialAlert.urgency === "urgent"
+                      ? "#FBBF24"
+                      : accentColor,
+                }}
+                accessibilityLabel="Keep PolyTune Encore"
+              >
+                <Text className="text-[11px] font-outfit-bold text-mine-bg">
+                  Keep Encore
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => void dismissTrialAlertBanner()}
+                hitSlop={10}
+                accessibilityLabel="Dismiss trial ending notice"
+              >
+                <MaterialCommunityIcons name="close" size={16} color="#A1A1AA" />
+              </TouchableOpacity>
+            </View>
+          </View>
+        ) : trialNewlyGranted && isTrialActive ? (
           <View
             className="flex-row items-center justify-between px-3.5 py-2.5 mx-4 mt-2 mb-1 border rounded-2xl"
             style={{
@@ -1688,6 +1821,24 @@ export default function NowPlayingScreen() {
         onChangeLyricOffsetMs={setLyricOffsetMs}
         onClose={() => setShowSyncIssueModal(false)}
         onSubmit={handleSubmitSyncIssue}
+      />
+
+      <LanguagePickerModal
+        visible={showLanguageOnboarding}
+        mode="onboarding"
+        selectedLanguage={targetLanguage}
+        onSelect={(lang) => {
+          completeLanguageOnboarding(lang);
+          setShowLanguageOnboarding(false);
+          const pending = pendingOnboardingActionRef.current;
+          pendingOnboardingActionRef.current = null;
+          if (pending === "lyrics") {
+            openLyricsNow();
+          } else if (pending === "lesson") {
+            openDashboardLessonNow(lang);
+          }
+        }}
+        onClose={() => setShowLanguageOnboarding(false)}
       />
 
       <StudyModePickerModal

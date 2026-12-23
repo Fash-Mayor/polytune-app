@@ -13,6 +13,7 @@ import Purchases, { type CustomerInfo } from "react-native-purchases";
 import RevenueCatUI, { PAYWALL_RESULT } from "react-native-purchases-ui";
 import { useAuth } from "../hooks/useAuth";
 import { AccountLifecycleService } from "../services/accountLifecycleService";
+import { ReminderService } from "../services/reminderService";
 import {
   EncoreComparisonModal,
   type EncoreFeatureKey,
@@ -24,6 +25,11 @@ import {
   type CachedEntitlementSnapshot,
   type DowngradeEvent,
 } from "../utils/entitlement";
+import {
+  getActiveTrialAlertCheckpoint,
+  getNextTrialAlertBoundaryMs,
+  type ActiveTrialAlert,
+} from "../utils/trialAlerts";
 
 // Step 5 (Monetization). Entitlement/offering identifiers remain "pro"
 // internally across RevenueCat, Supabase, and client code while all
@@ -41,6 +47,10 @@ function entitlementCacheKey(userId: string): string {
 
 function downgradeSeenKey(userId: string): string {
   return `@polytune:downgrade_seen:${userId}`;
+}
+
+function trialAlertSeenKey(userId: string): string {
+  return `@polytune:trial_alert_seen:${userId}`;
 }
 
 function parseSeenDowngradeKeys(raw: string | null): string[] {
@@ -84,6 +94,12 @@ type PurchasesContextValue = {
   /** Unseen recent downgrade event (within 30 days) ready to display once. */
   pendingDowngradeEvent: DowngradeEvent | null;
   dismissDowngradeModal: () => Promise<void>;
+  /** Active undismissed trial-ending banner checkpoint (48h / 24h / 3h). */
+  activeTrialAlert: ActiveTrialAlert | null;
+  dismissTrialAlertBanner: () => Promise<void>;
+  /** Unseen 24h-left in-app modal checkpoint. */
+  pendingTrialAlertModal: ActiveTrialAlert | null;
+  dismissTrialAlertModal: () => Promise<void>;
   customerInfo: CustomerInfo | null;
   refreshEntitlements: () => Promise<void>;
   /**
@@ -154,6 +170,8 @@ export function PurchasesProvider({ children }: { children: React.ReactNode }) {
   const [trialNewlyGranted, setTrialNewlyGranted] = useState(false);
   const [seenDowngradeKeys, setSeenDowngradeKeys] = useState<string[]>([]);
   const [seenDowngradeLoaded, setSeenDowngradeLoaded] = useState(false);
+  const [seenTrialAlertKeys, setSeenTrialAlertKeys] = useState<string[]>([]);
+  const [seenTrialAlertLoaded, setSeenTrialAlertLoaded] = useState(false);
   const [appIsActive, setAppIsActive] = useState(
     () => AppState.currentState === "active",
   );
@@ -370,6 +388,8 @@ export function PurchasesProvider({ children }: { children: React.ReactNode }) {
       setTrialNewlyGranted(false);
       setSeenDowngradeKeys([]);
       setSeenDowngradeLoaded(false);
+      setSeenTrialAlertKeys([]);
+      setSeenTrialAlertLoaded(false);
       setEntitlementVerified(false);
       setIsLoading(false);
       setTrialLoading(false);
@@ -390,13 +410,17 @@ export function PurchasesProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       let hasCached = false;
       try {
-        const [rawEntitlement, rawSeenKeys] = await Promise.all([
-          AsyncStorage.getItem(entitlementCacheKey(userId)),
-          AsyncStorage.getItem(downgradeSeenKey(userId)),
-        ]);
+        const [rawEntitlement, rawSeenKeys, rawTrialAlertKeys] =
+          await Promise.all([
+            AsyncStorage.getItem(entitlementCacheKey(userId)),
+            AsyncStorage.getItem(downgradeSeenKey(userId)),
+            AsyncStorage.getItem(trialAlertSeenKey(userId)),
+          ]);
         if (!isCurrentEffect || activeUserIdRef.current !== userId) return;
         setSeenDowngradeKeys(parseSeenDowngradeKeys(rawSeenKeys));
         setSeenDowngradeLoaded(true);
+        setSeenTrialAlertKeys(parseSeenDowngradeKeys(rawTrialAlertKeys));
+        setSeenTrialAlertLoaded(true);
         const parsed = parseCachedEntitlementSnapshot(rawEntitlement);
         if (parsed) {
           hasCached = true;
@@ -409,6 +433,7 @@ export function PurchasesProvider({ children }: { children: React.ReactNode }) {
       } catch {
         if (isCurrentEffect && activeUserIdRef.current === userId) {
           setSeenDowngradeLoaded(true);
+          setSeenTrialAlertLoaded(true);
         }
       }
 
@@ -456,12 +481,15 @@ export function PurchasesProvider({ children }: { children: React.ReactNode }) {
     return () => clearInterval(interval);
   }, [userId, appIsActive, trialSynced, syncTrialStatus, syncCustomerInfo]);
 
-  // Exact trial expiration timer
+  // Exact trial alert checkpoint & expiration timer (48h -> 24h -> 3h -> end)
   useEffect(() => {
     if (!trialEndsAt) return;
-    const endMs = Date.parse(trialEndsAt);
-    if (!Number.isFinite(endMs)) return;
-    const remainingMs = endMs - Date.now();
+    const nextBoundaryMs = getNextTrialAlertBoundaryMs({
+      trialEndsAt,
+      nowMs,
+    });
+    if (nextBoundaryMs === null) return;
+    const remainingMs = nextBoundaryMs - Date.now();
     if (remainingMs <= 0) {
       setNowMs(Date.now());
       return;
@@ -498,6 +526,41 @@ export function PurchasesProvider({ children }: { children: React.ReactNode }) {
       }),
     [effectiveIsPaidPro, effectivePaidExpiresAt, trialEndsAt, nowMs],
   );
+
+  // Sync local OS trial-ending notifications (and cancel on paid upgrade, sign-out, or expiry).
+  useEffect(() => {
+    if (!userId) {
+      void ReminderService.cancelTrialEndingNotifications();
+      return;
+    }
+    if (!entitlementVerified) return;
+    void ReminderService.syncTrialEndingNotifications({
+      isTrialActive: entitlement.isTrialActive,
+      isPaidPro: entitlement.isPaidPro,
+      trialEndsAt: entitlement.trialEndsAt,
+    });
+  }, [
+    userId,
+    entitlementVerified,
+    entitlement.isTrialActive,
+    entitlement.isPaidPro,
+    entitlement.trialEndsAt,
+  ]);
+
+  // Keep live countdown banner fresh once inside the final 24 hours.
+  useEffect(() => {
+    if (!userId || !appIsActive || !entitlement.isTrialActive || !trialEndsAt) {
+      return;
+    }
+    const endMs = Date.parse(trialEndsAt);
+    if (!Number.isFinite(endMs) || endMs - Date.now() > 24 * 60 * 60 * 1000) {
+      return;
+    }
+    const interval = setInterval(() => {
+      setNowMs(Date.now());
+    }, 60_000);
+    return () => clearInterval(interval);
+  }, [userId, appIsActive, entitlement.isTrialActive, trialEndsAt]);
 
   const dismissTrialWelcome = useCallback(() => {
     setTrialNewlyGranted(false);
@@ -653,6 +716,84 @@ export function PurchasesProvider({ children }: { children: React.ReactNode }) {
     }
   }, [lastExpiredEvent?.eventKey, seenDowngradeKeys]);
 
+  const activeTrialAlert = useMemo(() => {
+    if (!userId || !seenTrialAlertLoaded) return null;
+    return getActiveTrialAlertCheckpoint({
+      isTrialActive: entitlement.isTrialActive,
+      trialEndsAt: entitlement.trialEndsAt,
+      nowMs,
+      dismissedKeys: seenTrialAlertKeys,
+      channel: "banner",
+    });
+  }, [
+    userId,
+    seenTrialAlertLoaded,
+    entitlement.isTrialActive,
+    entitlement.trialEndsAt,
+    nowMs,
+    seenTrialAlertKeys,
+  ]);
+
+  const pendingTrialAlertModal = useMemo(() => {
+    if (
+      !userId ||
+      !seenTrialAlertLoaded ||
+      isLoading ||
+      trialLoading ||
+      comparisonVisible ||
+      pendingDowngradeEvent
+    ) {
+      return null;
+    }
+    return getActiveTrialAlertCheckpoint({
+      isTrialActive: entitlement.isTrialActive,
+      trialEndsAt: entitlement.trialEndsAt,
+      nowMs,
+      dismissedKeys: seenTrialAlertKeys,
+      channel: "modal",
+    });
+  }, [
+    userId,
+    seenTrialAlertLoaded,
+    isLoading,
+    trialLoading,
+    comparisonVisible,
+    pendingDowngradeEvent,
+    entitlement.isTrialActive,
+    entitlement.trialEndsAt,
+    nowMs,
+    seenTrialAlertKeys,
+  ]);
+
+  const persistDismissedTrialAlertKey = useCallback(
+    async (eventKey: string | undefined) => {
+      const targetUserId = activeUserIdRef.current;
+      if (!targetUserId || !eventKey) return;
+
+      const nextKeys = Array.from(
+        new Set([...seenTrialAlertKeys, eventKey]),
+      ).slice(-30);
+      setSeenTrialAlertKeys(nextKeys);
+      try {
+        await AsyncStorage.setItem(
+          trialAlertSeenKey(targetUserId),
+          JSON.stringify(nextKeys),
+        );
+      } catch {
+        // Non-fatal local storage write warning
+      }
+    },
+    [seenTrialAlertKeys],
+  );
+
+  const dismissTrialAlertBanner = useCallback(async () => {
+    await persistDismissedTrialAlertKey(activeTrialAlert?.eventKey);
+  }, [persistDismissedTrialAlertKey, activeTrialAlert?.eventKey]);
+
+  const dismissTrialAlertModal = useCallback(async () => {
+    await persistDismissedTrialAlertKey(pendingTrialAlertModal?.eventKey);
+  }, [persistDismissedTrialAlertKey, pendingTrialAlertModal?.eventKey]);
+
   const value = useMemo<PurchasesContextValue>(
     () => ({
       isPro: entitlement.isPro,
@@ -667,6 +808,10 @@ export function PurchasesProvider({ children }: { children: React.ReactNode }) {
       lastExpiredEvent,
       pendingDowngradeEvent,
       dismissDowngradeModal,
+      activeTrialAlert,
+      dismissTrialAlertBanner,
+      pendingTrialAlertModal,
+      dismissTrialAlertModal,
       customerInfo,
       refreshEntitlements,
       presentPaywall,
@@ -685,6 +830,10 @@ export function PurchasesProvider({ children }: { children: React.ReactNode }) {
       lastExpiredEvent,
       pendingDowngradeEvent,
       dismissDowngradeModal,
+      activeTrialAlert,
+      dismissTrialAlertBanner,
+      pendingTrialAlertModal,
+      dismissTrialAlertModal,
       customerInfo,
       refreshEntitlements,
       presentPaywall,
