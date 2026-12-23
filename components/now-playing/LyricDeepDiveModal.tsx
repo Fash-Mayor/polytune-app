@@ -47,6 +47,7 @@ type LyricDeepDiveModalProps = {
   previousLine?: string;
   nextLine?: string;
   targetLanguage: TargetLanguageCode;
+  showPlaybackControl?: boolean;
   isPlaying: boolean;
   onTogglePlayback: () => void;
   onClose: () => void;
@@ -60,6 +61,7 @@ export function LyricDeepDiveModal({
   previousLine,
   nextLine,
   targetLanguage,
+  showPlaybackControl = true,
   isPlaying,
   onTogglePlayback,
   onClose,
@@ -411,17 +413,19 @@ export function LyricDeepDiveModal({
               </Text>
             </View>
 
-            <TouchableOpacity
-              onPress={onTogglePlayback}
-              className="items-center justify-center mr-2 border rounded-full w-9 h-9 border-mine-border bg-mine-input"
-              accessibilityLabel={isPlaying ? "Pause song" : "Resume song"}
-            >
-              <MaterialCommunityIcons
-                name={isPlaying ? "pause" : "play"}
-                size={18}
-                color="#FFFFFF"
-              />
-            </TouchableOpacity>
+            {showPlaybackControl ? (
+              <TouchableOpacity
+                onPress={onTogglePlayback}
+                className="items-center justify-center mr-2 border rounded-full w-9 h-9 border-mine-border bg-mine-input"
+                accessibilityLabel={isPlaying ? "Pause song" : "Resume song"}
+              >
+                <MaterialCommunityIcons
+                  name={isPlaying ? "pause" : "play"}
+                  size={18}
+                  color="#FFFFFF"
+                />
+              </TouchableOpacity>
+            ) : null}
 
             <TouchableOpacity
               onPress={onClose}

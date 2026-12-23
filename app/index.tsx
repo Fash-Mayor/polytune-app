@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useState } from "react";
 import {
   AppState,
@@ -18,6 +19,7 @@ import {
 } from "../modules/expo-ambient-listener";
 
 const LOGO = require("../assets/PolyTuneLogo.png");
+const NOTIF_ACCESS_SKIPPED_KEY = "@polytune:notif_access_skipped";
 
 export default function WelcomeScreen() {
   const router = useRouter();
@@ -26,22 +28,38 @@ export default function WelcomeScreen() {
   const { accentColor } = useTheme();
   const [checking, setChecking] = useState(true);
 
-  const goToAppIfPermitted = useCallback(async () => {
-    const granted = await isNotificationAccessEnabled();
-    if (granted) {
-      router.replace("/(tabs)");
-    }
-    return granted;
-  }, [router]);
+  const goToAppIfPermitted = useCallback(
+    async (allowSkipped = false) => {
+      const granted = await isNotificationAccessEnabled();
+      if (granted) {
+        void AsyncStorage.removeItem(NOTIF_ACCESS_SKIPPED_KEY).catch(() => {});
+        router.replace("/(tabs)");
+        return true;
+      }
+      if (allowSkipped) {
+        try {
+          const skipped = await AsyncStorage.getItem(NOTIF_ACCESS_SKIPPED_KEY);
+          if (skipped === "1") {
+            router.replace("/(tabs)");
+            return true;
+          }
+        } catch {
+          // Non-fatal storage error; stay on welcome screen.
+        }
+      }
+      return false;
+    },
+    [router],
+  );
 
   useEffect(() => {
-    goToAppIfPermitted().finally(() => setChecking(false));
+    goToAppIfPermitted(true).finally(() => setChecking(false));
   }, [goToAppIfPermitted]);
 
   useEffect(() => {
     const sub = AppState.addEventListener("change", (state) => {
       if (state === "active") {
-        void goToAppIfPermitted();
+        void goToAppIfPermitted(false);
       }
     });
     return () => sub.remove();
@@ -50,6 +68,15 @@ export default function WelcomeScreen() {
   const handleEnableAccess = useCallback(() => {
     void openNotificationAccessSettings();
   }, []);
+
+  const handleSkipForNow = useCallback(async () => {
+    try {
+      await AsyncStorage.setItem(NOTIF_ACCESS_SKIPPED_KEY, "1");
+    } catch {
+      // Non-fatal storage error; still let user proceed.
+    }
+    router.replace("/(tabs)");
+  }, [router]);
 
   if (checking) {
     return <View className="flex-1 bg-mine-bg" />;
@@ -196,8 +223,21 @@ export default function WelcomeScreen() {
             </Text>
           </TouchableOpacity>
 
+          <TouchableOpacity
+            onPress={() => void handleSkipForNow()}
+            activeOpacity={0.75}
+            hitSlop={{ top: 8, bottom: 8, left: 16, right: 16 }}
+            className="items-center justify-center mt-3"
+            accessibilityRole="button"
+            accessibilityLabel="Skip for now and look up songs manually"
+          >
+            <Text className="text-xs underline font-outfit-semibold text-mine-muted">
+              Skip for now — look up songs manually
+            </Text>
+          </TouchableOpacity>
+
           <Text
-            className="w-full mt-4 text-center text-[10px] font-outfit-semibold uppercase tracking-[1.5px] text-mine-dim"
+            className="w-full mt-3 text-center text-[10px] font-outfit-semibold uppercase tracking-[1.5px] text-mine-dim"
             style={{
               fontFamily: "Outfit_600SemiBold",
               includeFontPadding: false,
