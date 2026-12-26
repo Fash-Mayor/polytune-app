@@ -20,6 +20,24 @@ const STUDY_REMINDER_DATA_KIND = "polytune_study_reminder";
 const TRIAL_NOTIF_PROMPTED_KEY = "@polytune:trial_notif_prompted";
 
 let handlerConfigured = false;
+let trialSyncChain: Promise<void> = Promise.resolve();
+let latestTrialSyncSeq = 0;
+
+async function cancelTrialEndingNotificationsInternal(): Promise<void> {
+  if (Platform.OS === "web") return;
+  try {
+    const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+    await Promise.all(
+      scheduled
+        .filter((req) => req.content?.data?.kind === TRIAL_ENDING_DATA_KIND)
+        .map((req) =>
+          Notifications.cancelScheduledNotificationAsync(req.identifier),
+        ),
+    );
+  } catch (e) {
+    console.warn("[REMINDER] Could not cancel prior trial alerts:", e);
+  }
+}
 
 function ensureNotificationHandler(): void {
   if (handlerConfigured) return;
@@ -197,78 +215,91 @@ export const ReminderService = {
     }
   },
 
-  async cancelTrialEndingNotifications(): Promise<void> {
-    if (Platform.OS === "web") return;
-    try {
-      const scheduled = await Notifications.getAllScheduledNotificationsAsync();
-      await Promise.all(
-        scheduled
-          .filter(
-            (req) => req.content?.data?.kind === TRIAL_ENDING_DATA_KIND,
-          )
-          .map((req) =>
-            Notifications.cancelScheduledNotificationAsync(req.identifier),
-          ),
-      );
-    } catch (e) {
-      console.warn("[REMINDER] Could not cancel prior trial alerts:", e);
-    }
+  cancelTrialEndingNotifications(): Promise<void> {
+    if (Platform.OS === "web") return Promise.resolve();
+    const seq = ++latestTrialSyncSeq;
+    const run = async () => {
+      if (seq !== latestTrialSyncSeq) return;
+      await cancelTrialEndingNotificationsInternal();
+    };
+    const next = trialSyncChain.then(run, run);
+    trialSyncChain = next.catch(() => {});
+    return next;
   },
 
-  async syncTrialEndingNotifications(params: {
+  syncTrialEndingNotifications(params: {
     isTrialActive: boolean;
     isPaidPro: boolean;
     trialEndsAt: string | null;
   }): Promise<number> {
-    if (Platform.OS === "web") return 0;
+    if (Platform.OS === "web") return Promise.resolve(0);
     ensureNotificationHandler();
 
-    await this.cancelTrialEndingNotifications();
+    const seq = ++latestTrialSyncSeq;
+    const run = async (): Promise<number> => {
+      if (seq !== latestTrialSyncSeq) return 0;
 
-    if (!params.isTrialActive || params.isPaidPro || !params.trialEndsAt) {
-      return 0;
-    }
+      await cancelTrialEndingNotificationsInternal();
+      if (seq !== latestTrialSyncSeq) return 0;
 
-    const granted = await this.hasPermission();
-    if (!granted) {
-      return 0;
-    }
-
-    const plans = computeTrialAlertSchedule({
-      trialEndsAt: params.trialEndsAt,
-    });
-    if (plans.length === 0) {
-      return 0;
-    }
-
-    try {
-      await ensureTrialAndroidChannel();
-      let scheduledCount = 0;
-      for (const plan of plans) {
-        await Notifications.scheduleNotificationAsync({
-          content: {
-            title: plan.title,
-            body: plan.body,
-            data: {
-              kind: TRIAL_ENDING_DATA_KIND,
-              checkpointId: plan.checkpointId,
-              action: TRIAL_ENDING_ACTION,
-            },
-          },
-          trigger: {
-            type: Notifications.SchedulableTriggerInputTypes.DATE,
-            date: plan.fireDate,
-            ...(Platform.OS === "android"
-              ? { channelId: TRIAL_ALERTS_CHANNEL_ID }
-              : {}),
-          },
-        });
-        scheduledCount += 1;
+      if (!params.isTrialActive || params.isPaidPro || !params.trialEndsAt) {
+        return 0;
       }
-      return scheduledCount;
-    } catch (e) {
-      console.warn("[REMINDER] Failed to schedule trial alerts:", e);
-      return 0;
-    }
+
+      const granted = await this.hasPermission();
+      if (seq !== latestTrialSyncSeq || !granted) {
+        return 0;
+      }
+
+      const plans = computeTrialAlertSchedule({
+        trialEndsAt: params.trialEndsAt,
+      });
+      if (plans.length === 0) {
+        return 0;
+      }
+
+      try {
+        await ensureTrialAndroidChannel();
+        if (seq !== latestTrialSyncSeq) return 0;
+
+        let scheduledCount = 0;
+        for (const plan of plans) {
+          if (seq !== latestTrialSyncSeq) {
+            await cancelTrialEndingNotificationsInternal();
+            return 0;
+          }
+          await Notifications.scheduleNotificationAsync({
+            content: {
+              title: plan.title,
+              body: plan.body,
+              data: {
+                kind: TRIAL_ENDING_DATA_KIND,
+                checkpointId: plan.checkpointId,
+                action: TRIAL_ENDING_ACTION,
+              },
+            },
+            trigger: {
+              type: Notifications.SchedulableTriggerInputTypes.DATE,
+              date: plan.fireDate,
+              ...(Platform.OS === "android"
+                ? { channelId: TRIAL_ALERTS_CHANNEL_ID }
+                : {}),
+            },
+          });
+          scheduledCount += 1;
+        }
+        return scheduledCount;
+      } catch (e) {
+        console.warn("[REMINDER] Failed to schedule trial alerts:", e);
+        return 0;
+      }
+    };
+
+    const next = trialSyncChain.then(run, run);
+    trialSyncChain = next.then(
+      () => undefined,
+      () => undefined,
+    );
+    return next;
   },
 };

@@ -154,6 +154,22 @@ function deriveExpiredPaidInfo(info: CustomerInfo | null): {
   };
 }
 
+function buildPaidSnapshotPatch(
+  info: CustomerInfo,
+): Partial<CachedEntitlementSnapshot> {
+  const activeExpiresAt = derivePaidExpiresAt(info);
+  const expiredAt = deriveExpiredPaidInfo(info).expiredAt;
+  const observedPaidExpiresAt = activeExpiresAt ?? expiredAt;
+
+  return {
+    isPaidPro: deriveIsPro(info),
+    paidExpiresAt: activeExpiresAt,
+    ...(observedPaidExpiresAt
+      ? { lastPaidExpiresAt: observedPaidExpiresAt }
+      : {}),
+  };
+}
+
 export function PurchasesProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const userId = user?.id ?? null;
@@ -212,6 +228,7 @@ export function PurchasesProvider({ children }: { children: React.ReactNode }) {
       const base = snapshotRef.current ?? {
         isPaidPro: false,
         paidExpiresAt: null,
+        lastPaidExpiresAt: null,
         trialEndsAt: null,
         verifiedAt: Date.now(),
       };
@@ -256,10 +273,7 @@ export function PurchasesProvider({ children }: { children: React.ReactNode }) {
             if (activeUserIdRef.current !== targetUserId) return;
             setCustomerInfo(info);
             setEntitlementVerified(true);
-            void persistSnapshot(targetUserId, {
-              isPaidPro: deriveIsPro(info),
-              paidExpiresAt: derivePaidExpiresAt(info),
-            });
+            void persistSnapshot(targetUserId, buildPaidSnapshotPatch(info));
           })
           .catch((e) => {
             if (activeUserIdRef.current !== targetUserId) return;
@@ -355,10 +369,7 @@ export function PurchasesProvider({ children }: { children: React.ReactNode }) {
       setEntitlementVerified(true);
       const targetUserId = activeUserIdRef.current;
       if (targetUserId) {
-        void persistSnapshot(targetUserId, {
-          isPaidPro: deriveIsPro(info),
-          paidExpiresAt: derivePaidExpiresAt(info),
-        });
+        void persistSnapshot(targetUserId, buildPaidSnapshotPatch(info));
       }
     };
     Purchases.addCustomerInfoUpdateListener(listener);
@@ -633,21 +644,18 @@ export function PurchasesProvider({ children }: { children: React.ReactNode }) {
     setEntitlementVerified(true);
     const targetUserId = activeUserIdRef.current;
     if (targetUserId) {
-      void persistSnapshot(targetUserId, {
-        isPaidPro: deriveIsPro(info),
-        paidExpiresAt: derivePaidExpiresAt(info),
-      });
+      void persistSnapshot(targetUserId, buildPaidSnapshotPatch(info));
     }
     return deriveIsPro(info);
   }, [persistSnapshot]);
 
   const rcExpiredInfo = deriveExpiredPaidInfo(customerInfo);
   const expiredPaidAt =
-    customerInfo !== null
-      ? rcExpiredInfo.expiredAt
-      : cachedSnapshot?.isPaidPro && cachedSnapshot.paidExpiresAt
-        ? cachedSnapshot.paidExpiresAt
-        : null;
+    rcExpiredInfo.expiredAt ??
+    cachedSnapshot?.lastPaidExpiresAt ??
+    (customerInfo === null && cachedSnapshot?.isPaidPro
+      ? cachedSnapshot.paidExpiresAt
+      : null);
   const expiredHasBillingIssue =
     customerInfo !== null ? rcExpiredInfo.hasBillingIssue : false;
 

@@ -358,7 +358,7 @@ export default function AccountSettingsScreen() {
                       ? "Google Play Billing Issue"
                       : lastExpiredEvent.reason === "trial_ended"
                         ? "3-Day Encore Trial Ended"
-                        : "PolyTune Encore — Expired"}
+                        : "Encore Ended — Reactivate"}
                   </Text>
                   <Text className="mt-0.5 text-xs font-sans text-mine-muted">
                     {expiredEndedDate ? `Ended ${expiredEndedDate} • ` : ""}
@@ -366,7 +366,7 @@ export default function AccountSettingsScreen() {
                       ? "Your saved progress is still accessible. Unlock Encore for the unlimited perks."
                       : lastExpiredEvent.hasBillingIssue
                         ? "Update your Google Play payment method or renew below to restore Encore."
-                        : "Renew to restore all Encore perks."}
+                        : "Your PolyTune Encore membership ended. Reactivate anytime to restore all perks."}
                   </Text>
                 </View>
               </View>
@@ -386,7 +386,7 @@ export default function AccountSettingsScreen() {
                   ? "Loading..."
                   : lastExpiredEvent?.reason === "subscription_expired" &&
                       !isTrialActive
-                    ? "Renew Encore"
+                    ? "Reactivate Encore"
                     : "Unlock Encore"}
               </Text>
             </TouchableOpacity>

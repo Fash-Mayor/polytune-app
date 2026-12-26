@@ -24,6 +24,7 @@ export type DowngradeEvent = {
 export type CachedEntitlementSnapshot = {
   isPaidPro: boolean;
   paidExpiresAt: string | null;
+  lastPaidExpiresAt?: string | null;
   trialEndsAt: string | null;
   verifiedAt: number;
 };
@@ -51,6 +52,10 @@ export function parseCachedEntitlementSnapshot(
       typeof parsed.paidExpiresAt === "string" && parsed.paidExpiresAt
         ? parsed.paidExpiresAt
         : null;
+    const lastPaidExpiresAt =
+      typeof parsed.lastPaidExpiresAt === "string" && parsed.lastPaidExpiresAt
+        ? parsed.lastPaidExpiresAt
+        : null;
     const trialEndsAt =
       typeof parsed.trialEndsAt === "string" && parsed.trialEndsAt
         ? parsed.trialEndsAt
@@ -63,6 +68,7 @@ export function parseCachedEntitlementSnapshot(
     return {
       isPaidPro: parsed.isPaidPro,
       paidExpiresAt,
+      lastPaidExpiresAt,
       trialEndsAt,
       verifiedAt,
     };
@@ -154,7 +160,7 @@ export function detectDowngradeEvent(params: {
   const paidValid = Number.isFinite(paidMs) && paidMs <= nowMs;
   const trialValid = Number.isFinite(trialMs) && trialMs <= nowMs;
 
-  if (paidValid && (!trialValid || paidMs >= trialMs)) {
+  if (paidValid) {
     return {
       reason: "subscription_expired",
       eventKey: `paid:${params.expiredPaidAt!}`,
