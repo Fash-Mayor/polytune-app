@@ -5,6 +5,7 @@ import {
   AppState,
   Keyboard,
   Linking,
+  StyleSheet,
   Text,
   TouchableOpacity,
   View,
@@ -33,6 +34,7 @@ import {
   type ManualLookupEntry,
 } from "../../components/now-playing/ManualTrackCard";
 import { MusicDetectionHelpModal } from "../../components/now-playing/MusicDetectionHelpModal";
+import { NotificationAccessDisclosureModal } from "../../components/now-playing/NotificationAccessDisclosureModal";
 import { NowPlayingCard } from "../../components/now-playing/NowPlayingCard";
 import { PrimaryActionButton } from "../../components/now-playing/PrimaryActionButton";
 import {
@@ -119,11 +121,30 @@ export default function NowPlayingScreen() {
     useLearning();
   const targetLangMeta = getTargetLanguageMeta(targetLanguage);
   const progress = useSharedValue(0);
-  const { isCompact, artSize, cardPadding, sectionGap, playButtonSize } =
-    useResponsiveLayout();
+  const {
+    width: screenWidth,
+    isCompact,
+    artSize,
+    cardPadding,
+    sectionGap,
+    playButtonSize,
+  } = useResponsiveLayout();
+
+  const modeProgress = useSharedValue(0); // 0 = Now Playing, 1 = Search
+  const [dashboardPaneWidth, setDashboardPaneWidth] = useState(screenWidth);
+  const paneWidthShared = useSharedValue(screenWidth);
+  const [pillInnerWidth, setPillInnerWidth] = useState(0);
+  const pillHalfWidthShared = useSharedValue(0);
+
+  useEffect(() => {
+    setDashboardPaneWidth(screenWidth);
+    paneWidthShared.value = screenWidth;
+  }, [screenWidth, paneWidthShared]);
 
   const [permissionChecked, setPermissionChecked] = useState(false);
   const [hasNotificationAccess, setHasNotificationAccess] = useState(false);
+  const [inputMode, setInputMode] = useState<"auto" | "manual">("auto");
+  const prevHasNotificationAccessRef = useRef<boolean | null>(null);
   const [manualTrack, setManualTrack] = useState<CurrentTrack | null>(null);
   const [recentManualLookups, setRecentManualLookups] = useState<
     ManualLookupEntry[]
@@ -131,6 +152,8 @@ export default function NowPlayingScreen() {
   const [isRomanized, setIsRomanized] = useState(false);
   const [resyncing, setResyncing] = useState(false);
   const [showDetectionHelp, setShowDetectionHelp] = useState(false);
+  const [showNotificationDisclosure, setShowNotificationDisclosure] =
+    useState(false);
   const [showSyncIssueModal, setShowSyncIssueModal] = useState(false);
   const [showStudyModePicker, setShowStudyModePicker] = useState(false);
   const [showLanguageOnboarding, setShowLanguageOnboarding] = useState(false);
@@ -243,8 +266,14 @@ export default function NowPlayingScreen() {
     const verify = async () => {
       try {
         const granted = await isNotificationAccessEnabled();
+        const justGranted =
+          prevHasNotificationAccessRef.current === false && granted;
+        prevHasNotificationAccessRef.current = granted;
         setHasNotificationAccess(granted);
         if (granted) {
+          if (justGranted) {
+            setInputMode("auto");
+          }
           void AsyncStorage.removeItem("@polytune:notif_access_skipped").catch(
             () => {},
           );
@@ -271,11 +300,26 @@ export default function NowPlayingScreen() {
   } = useMediaSession({
     enabled: hasNotificationAccess,
   });
-  const isManualMode = !hasNotificationAccess;
-  const track = hasNotificationAccess ? detectedTrack : manualTrack;
+  const isManualMode = !hasNotificationAccess || inputMode === "manual";
+  const isAutoSessionActive = hasNotificationAccess && inputMode === "auto";
+  const hasDetectedTrack = Boolean(detectedTrack?.title?.trim());
+  const hasManualTrack = Boolean(manualTrack?.title?.trim());
+  const track = isAutoSessionActive ? detectedTrack : manualTrack;
+
+  useEffect(() => {
+    const MODE_SLIDE_MS = 280;
+    if (!hasNotificationAccess) {
+      modeProgress.value = 0;
+      return;
+    }
+    modeProgress.value = withTiming(inputMode === "manual" ? 1 : 0, {
+      duration: MODE_SLIDE_MS,
+      easing: Easing.out(Easing.cubic),
+    });
+  }, [hasNotificationAccess, inputMode, modeProgress]);
   const trackKey = track ? `${track.title}::${track.artist}` : null;
   const isPlayingRef = useRef(isPlaying);
-  isPlayingRef.current = hasNotificationAccess ? isPlaying : false;
+  isPlayingRef.current = isAutoSessionActive ? isPlaying : false;
 
   // If playback resumes externally while a study modal is open, never auto-resume/toggle later.
   useEffect(() => {
@@ -448,7 +492,7 @@ export default function NowPlayingScreen() {
   };
 
   const { playbackPositionMs, seekOptimistic, resync } = usePlaybackPosition(
-    hasNotificationAccess ? isPlaying : false,
+    isAutoSessionActive ? isPlaying : false,
     trackKey,
     osPositionMs,
   );
@@ -501,7 +545,7 @@ export default function NowPlayingScreen() {
       !lyricsVisible ||
       !appIsActive ||
       !isScreenFocused ||
-      !hasNotificationAccess
+      !isAutoSessionActive
     ) {
       return;
     }
@@ -516,7 +560,7 @@ export default function NowPlayingScreen() {
     lyricsVisible,
     appIsActive,
     isScreenFocused,
-    hasNotificationAccess,
+    isAutoSessionActive,
     refresh,
   ]);
 
@@ -944,6 +988,20 @@ export default function NowPlayingScreen() {
     targetLanguage,
   ]);
 
+  const lastAutoStudyStatusRef = useRef(dashboardStudyStatus);
+  const lastManualStudyStatusRef = useRef(dashboardStudyStatus);
+  if (isAutoSessionActive) {
+    lastAutoStudyStatusRef.current = dashboardStudyStatus;
+  } else if (hasManualTrack) {
+    lastManualStudyStatusRef.current = dashboardStudyStatus;
+  }
+  const autoPaneStudyStatus = isAutoSessionActive
+    ? dashboardStudyStatus
+    : lastAutoStudyStatusRef.current;
+  const manualPaneStudyStatus = !isAutoSessionActive
+    ? dashboardStudyStatus
+    : lastManualStudyStatusRef.current;
+
   const hasLoopBanner = loopSelectionMode !== "idle" || loopRange !== null;
   const showQuizNudge =
     !shareSelectionMode &&
@@ -993,12 +1051,14 @@ export default function NowPlayingScreen() {
 
   const openLyricsNow = useCallback(() => {
     setLyricsVisible(true);
-    void silentSessionResync();
+    if (isAutoSessionActive) {
+      void silentSessionResync();
+    }
     progress.value = withTiming(1, {
       duration: TRANSITION_MS,
       easing: Easing.out(Easing.cubic),
     });
-  }, [progress, silentSessionResync]);
+  }, [progress, isAutoSessionActive, silentSessionResync]);
 
   const openLyrics = useCallback(() => {
     if (preferencesLoaded && !languageOnboardingCompleted) {
@@ -1050,9 +1110,16 @@ export default function NowPlayingScreen() {
     [openLyrics],
   );
 
+  const handleSelectInputMode = useCallback((nextMode: "auto" | "manual") => {
+    if (nextMode === "auto") {
+      Keyboard.dismiss();
+    }
+    setInputMode(nextMode);
+  }, []);
+
   const handlePrimaryAction = async () => {
     if (!hasTrack) {
-      if (!hasNotificationAccess) return;
+      if (!isAutoSessionActive) return;
       const event = await refresh();
       if (event.title?.trim()) {
         emptySyncCountRef.current = 0;
@@ -1071,7 +1138,7 @@ export default function NowPlayingScreen() {
   const handleResync = async () => {
     setResyncing(true);
     try {
-      if (!hasNotificationAccess) {
+      if (!isAutoSessionActive) {
         refetch();
         return;
       }
@@ -1117,7 +1184,7 @@ export default function NowPlayingScreen() {
       setSongLessonSnapshot(null);
       autoPausedByLessonRef.current = false;
       setDeepDiveLineIndex(index);
-      if (hasNotificationAccess && isPlayingRef.current) {
+      if (isAutoSessionActive && isPlayingRef.current) {
         autoPausedByDeepDiveRef.current = true;
         pause().catch(() => {
           autoPausedByDeepDiveRef.current = false;
@@ -1128,14 +1195,14 @@ export default function NowPlayingScreen() {
       lyricsData,
       deepDiveHintDismissed,
       dismissDeepDiveHint,
-      hasNotificationAccess,
+      isAutoSessionActive,
     ],
   );
 
   const handleCloseDeepDive = useCallback(() => {
     setDeepDiveLineIndex(null);
     if (
-      hasNotificationAccess &&
+      isAutoSessionActive &&
       autoPausedByDeepDiveRef.current &&
       !isPlayingRef.current
     ) {
@@ -1144,7 +1211,7 @@ export default function NowPlayingScreen() {
     } else {
       autoPausedByDeepDiveRef.current = false;
     }
-  }, [hasNotificationAccess]);
+  }, [isAutoSessionActive]);
 
   const handleDeepDiveTogglePlayback = useCallback(() => {
     autoPausedByDeepDiveRef.current = false;
@@ -1171,7 +1238,7 @@ export default function NowPlayingScreen() {
           [currentSongKey]: true,
         }));
       }
-      if (hasNotificationAccess && isPlayingRef.current) {
+      if (isAutoSessionActive && isPlayingRef.current) {
         autoPausedByLessonRef.current = true;
         pause().catch(() => {
           autoPausedByLessonRef.current = false;
@@ -1184,7 +1251,7 @@ export default function NowPlayingScreen() {
       lyricsData,
       targetLanguage,
       currentSongKey,
-      hasNotificationAccess,
+      isAutoSessionActive,
     ],
   );
 
@@ -1209,7 +1276,7 @@ export default function NowPlayingScreen() {
           targetLanguage: langOverride ?? targetLanguage,
           lyricsLines: [],
         });
-        if (hasNotificationAccess && isPlayingRef.current) {
+        if (isAutoSessionActive && isPlayingRef.current) {
           autoPausedByLessonRef.current = true;
           pause().catch(() => {
             autoPausedByLessonRef.current = false;
@@ -1227,7 +1294,7 @@ export default function NowPlayingScreen() {
       handleOpenSongLesson,
       targetLanguage,
       openLyricsNow,
-      hasNotificationAccess,
+      isAutoSessionActive,
     ],
   );
 
@@ -1249,7 +1316,7 @@ export default function NowPlayingScreen() {
   const handleCloseSongLesson = useCallback(() => {
     setSongLessonSnapshot(null);
     if (
-      hasNotificationAccess &&
+      isAutoSessionActive &&
       autoPausedByLessonRef.current &&
       !isPlayingRef.current
     ) {
@@ -1258,7 +1325,7 @@ export default function NowPlayingScreen() {
     } else {
       autoPausedByLessonRef.current = false;
     }
-  }, [hasNotificationAccess]);
+  }, [isAutoSessionActive]);
 
   const handleLessonTogglePlayback = useCallback(() => {
     autoPausedByLessonRef.current = false;
@@ -1312,6 +1379,66 @@ export default function NowPlayingScreen() {
     pointerEvents: progress.value > 0.55 ? "auto" : "none",
   }));
 
+  const modePagerAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: -modeProgress.value * paneWidthShared.value }],
+  }));
+
+  const pillIndicatorAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: modeProgress.value * pillHalfWidthShared.value }],
+  }));
+
+  const renderStudyStatusBar = (
+    status: { label: string; hasActivity: boolean },
+    addBottomMargin: boolean,
+  ) => (
+    <View
+      className={`flex-row items-center justify-between px-3.5 py-2.5 mx-4 border rounded-2xl border-mine-border/80 bg-mine-surface ${addBottomMargin ? "mb-3" : ""}`}
+    >
+      <View className="flex-row items-center flex-1 min-w-0 pr-2.5">
+        <MaterialCommunityIcons
+          name="book-open-page-variant-outline"
+          size={16}
+          color={status.hasActivity ? accentColor : "#A1A1AA"}
+        />
+        <Text
+          className={
+            status.hasActivity
+              ? "flex-1 ml-2 text-xs font-outfit-semibold text-mine-white"
+              : "flex-1 ml-2 text-xs font-sans text-mine-muted"
+          }
+          numberOfLines={1}
+          ellipsizeMode="tail"
+          style={{ flexShrink: 1, includeFontPadding: false }}
+        >
+          {status.label}
+        </Text>
+      </View>
+
+      <TouchableOpacity
+        onPress={handleOpenDashboardLesson}
+        activeOpacity={0.82}
+        className="flex-row items-center flex-shrink-0 px-3 py-1.5 border rounded-full"
+        style={{
+          borderColor: `${accentColor}66`,
+          backgroundColor: `${accentColor}20`,
+        }}
+        accessibilityLabel="Open Song Lesson and Quiz"
+      >
+        <MaterialCommunityIcons
+          name="school-outline"
+          size={14}
+          color={accentColor}
+        />
+        <Text
+          className="ml-1.5 text-xs font-outfit-bold"
+          style={{ color: accentColor }}
+        >
+          Lesson & Quiz
+        </Text>
+      </TouchableOpacity>
+    </View>
+  );
+
   const showLoading =
     lyricsVisible && fetchingLyrics && (!lyricsData || lyricsData.length === 0);
 
@@ -1326,6 +1453,7 @@ export default function NowPlayingScreen() {
   return (
     <View className="flex-1 bg-mine-bg" style={{ paddingTop: insets.top }}>
       <Animated.View
+        collapsable={false}
         style={headerAnimatedStyle}
         className="absolute top-0 left-0 right-0 z-20"
         pointerEvents="box-none"
@@ -1349,7 +1477,10 @@ export default function NowPlayingScreen() {
         </View>
       </Animated.View>
 
-      <Animated.View style={[dashboardAnimatedStyle, { flex: 1 }]}>
+      <Animated.View
+        collapsable={false}
+        style={[dashboardAnimatedStyle, { flex: 1 }]}
+      >
         {activeTrialAlert && isTrialActive ? (
           <View
             className="flex-row items-center justify-between px-3.5 py-2.5 mx-4 mt-2 mb-1 border rounded-2xl"
@@ -1445,7 +1576,7 @@ export default function NowPlayingScreen() {
           </View>
         ) : null}
 
-        {isManualMode ? (
+        {!hasNotificationAccess ? (
           <View className="flex-row items-center justify-between px-3.5 py-2.5 mx-4 mt-2 mb-1 border rounded-2xl border-mine-border bg-mine-card">
             <View className="flex-row items-center flex-1 min-w-0 pr-2">
               <MaterialCommunityIcons
@@ -1462,7 +1593,7 @@ export default function NowPlayingScreen() {
               </Text>
             </View>
             <TouchableOpacity
-              onPress={() => void openNotificationAccessSettings()}
+              onPress={() => setShowNotificationDisclosure(true)}
               activeOpacity={0.82}
               className="px-3 py-1 border rounded-pill"
               style={{
@@ -1480,231 +1611,444 @@ export default function NowPlayingScreen() {
               </Text>
             </TouchableOpacity>
           </View>
-        ) : null}
-
-        {isManualMode ? (
-          <View className="flex-1 min-h-0">
-            <ManualTrackCard
-              initialTitle={manualTrack?.title}
-              initialArtist={manualTrack?.artist}
-              recentLookups={recentManualLookups}
-              onSubmit={handleSubmitManualTrack}
-              isCompact={isCompact}
-            />
-          </View>
         ) : (
           <View
-            className="justify-center flex-1 min-h-0"
-            style={{ paddingTop: 4 }}
+            className={`p-1 mx-4 border rounded-pill border-mine-border bg-mine-card ${isCompact ? "mt-1 mb-0.5" : "mt-2 mb-1"}`}
           >
-            <NowPlayingCard
-              track={track}
-              isPlaying={isPlaying}
-              positionMs={playbackPositionMs}
-              durationMs={durationMs}
-              onTogglePlayback={handleTogglePlayback}
-              onSkipNext={handleSkipNext}
-              onSkipPrevious={handleSkipPrevious}
-              artSize={artSize}
-              padding={cardPadding}
-              playButtonSize={playButtonSize}
-              isCompact={isCompact}
-            />
+            <View
+              className="relative flex-row"
+              onLayout={(e) => {
+                const w = e.nativeEvent.layout.width;
+                if (w > 0 && Math.abs(w - pillInnerWidth) > 0.5) {
+                  setPillInnerWidth(w);
+                  pillHalfWidthShared.value = w / 2;
+                }
+              }}
+            >
+              {pillInnerWidth > 0 ? (
+                <Animated.View
+                  pointerEvents="none"
+                  collapsable={false}
+                  style={[
+                    pillIndicatorAnimatedStyle,
+                    {
+                      position: "absolute",
+                      top: 0,
+                      bottom: 0,
+                      left: 0,
+                      width: pillInnerWidth / 2,
+                      borderRadius: 9999,
+                      backgroundColor: `${accentColor}22`,
+                      borderWidth: 1,
+                      borderColor: `${accentColor}66`,
+                    },
+                  ]}
+                />
+              ) : null}
+
+              <TouchableOpacity
+                onPress={() => handleSelectInputMode("auto")}
+                activeOpacity={0.82}
+                className={`flex-row items-center justify-center flex-1 rounded-pill ${isCompact ? "py-1.5" : "py-2"}`}
+                style={
+                  pillInnerWidth === 0 && inputMode === "auto"
+                    ? {
+                        backgroundColor: `${accentColor}22`,
+                        borderWidth: 1,
+                        borderColor: `${accentColor}66`,
+                      }
+                    : { borderWidth: 1, borderColor: "transparent" }
+                }
+                accessibilityRole="tab"
+                accessibilityState={{ selected: inputMode === "auto" }}
+                accessibilityLabel="Auto-detect Now Playing"
+              >
+                <MaterialCommunityIcons
+                  name="headphones"
+                  size={14}
+                  color={inputMode === "auto" ? accentColor : "#A1A1AA"}
+                />
+                <Text
+                  numberOfLines={1}
+                  className={
+                    inputMode === "auto"
+                      ? "ml-1.5 text-xs font-outfit-bold"
+                      : "ml-1.5 text-xs font-outfit-semibold text-mine-muted"
+                  }
+                  style={
+                    inputMode === "auto"
+                      ? { color: accentColor, includeFontPadding: false }
+                      : { includeFontPadding: false }
+                  }
+                >
+                  Now Playing
+                </Text>
+                {inputMode === "manual" && hasDetectedTrack ? (
+                  <View
+                    className="w-2 h-2 ml-1.5 rounded-full"
+                    style={{ backgroundColor: accentColor }}
+                  />
+                ) : null}
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => handleSelectInputMode("manual")}
+                activeOpacity={0.82}
+                className={`flex-row items-center justify-center flex-1 rounded-pill ${isCompact ? "py-1.5" : "py-2"}`}
+                style={
+                  pillInnerWidth === 0 && inputMode === "manual"
+                    ? {
+                        backgroundColor: `${accentColor}22`,
+                        borderWidth: 1,
+                        borderColor: `${accentColor}66`,
+                      }
+                    : { borderWidth: 1, borderColor: "transparent" }
+                }
+                accessibilityRole="tab"
+                accessibilityState={{ selected: inputMode === "manual" }}
+                accessibilityLabel="Search a song manually"
+              >
+                <MaterialCommunityIcons
+                  name="magnify"
+                  size={15}
+                  color={inputMode === "manual" ? accentColor : "#A1A1AA"}
+                />
+                <Text
+                  numberOfLines={1}
+                  className={
+                    inputMode === "manual"
+                      ? "ml-1.5 text-xs font-outfit-bold"
+                      : "ml-1.5 text-xs font-outfit-semibold text-mine-muted"
+                  }
+                  style={
+                    inputMode === "manual"
+                      ? { color: accentColor, includeFontPadding: false }
+                      : { includeFontPadding: false }
+                  }
+                >
+                  Search
+                </Text>
+              </TouchableOpacity>
+            </View>
           </View>
         )}
 
-        {isManualMode && !hasTrack ? null : (
-          <View
-            className="flex-shrink-0"
-            style={{ paddingBottom: sectionGap, paddingTop: isManualMode ? 4 : sectionGap }}
-          >
-            {hasTrack ? (
-              <View className={`flex-row items-center justify-between px-3.5 py-2.5 mx-4 border rounded-2xl border-mine-border/80 bg-mine-surface ${isManualMode ? "" : "mb-3"}`}>
-                <View className="flex-row items-center flex-1 min-w-0 pr-2.5">
-                  <MaterialCommunityIcons
-                    name="book-open-page-variant-outline"
-                    size={16}
-                    color={dashboardStudyStatus.hasActivity ? accentColor : "#A1A1AA"}
-                  />
-                  <Text
-                    className={
-                      dashboardStudyStatus.hasActivity
-                        ? "flex-1 ml-2 text-xs font-outfit-semibold text-mine-white"
-                        : "flex-1 ml-2 text-xs font-sans text-mine-muted"
-                    }
-                    numberOfLines={1}
-                    ellipsizeMode="tail"
-                    style={{ flexShrink: 1, includeFontPadding: false }}
-                  >
-                    {dashboardStudyStatus.label}
-                  </Text>
-                </View>
-
-                <TouchableOpacity
-                  onPress={handleOpenDashboardLesson}
-                  activeOpacity={0.82}
-                  className="flex-row items-center flex-shrink-0 px-3 py-1.5 border rounded-full"
-                  style={{
-                    borderColor: `${accentColor}66`,
-                    backgroundColor: `${accentColor}20`,
-                  }}
-                  accessibilityLabel="Open Song Lesson and Quiz"
-                >
-                  <MaterialCommunityIcons
-                    name="school-outline"
-                    size={14}
-                    color={accentColor}
-                  />
-                  <Text
-                    className="ml-1.5 text-xs font-outfit-bold"
-                    style={{ color: accentColor }}
-                  >
-                    Lesson & Quiz
-                  </Text>
-                </TouchableOpacity>
+        {!hasNotificationAccess ? (
+          <>
+            <View className="flex-1 min-h-0">
+              <ManualTrackCard
+                initialTitle={manualTrack?.title}
+                initialArtist={manualTrack?.artist}
+                recentLookups={recentManualLookups}
+                onSubmit={handleSubmitManualTrack}
+                isCompact={isCompact}
+              />
+            </View>
+            {hasManualTrack ? (
+              <View
+                className="flex-shrink-0"
+                style={{ paddingBottom: sectionGap, paddingTop: 4 }}
+              >
+                {renderStudyStatusBar(manualPaneStudyStatus, false)}
               </View>
             ) : null}
+          </>
+        ) : (
+          <View
+            className="flex-1 min-h-0 overflow-hidden"
+            collapsable={false}
+            onLayout={(e) => {
+              const w = Math.round(e.nativeEvent.layout.width);
+              if (w > 0 && w !== dashboardPaneWidth) {
+                setDashboardPaneWidth(w);
+                paneWidthShared.value = w;
+              }
+            }}
+          >
+            <Animated.View
+              collapsable={false}
+              style={[
+                modePagerAnimatedStyle,
+                {
+                  flex: 1,
+                  flexDirection: "row",
+                  width: dashboardPaneWidth * 2,
+                },
+              ]}
+            >
+              {/* Pane 0 (Left): Now Playing */}
+              <View
+                collapsable={false}
+                pointerEvents={inputMode === "auto" ? "auto" : "none"}
+                accessibilityElementsHidden={inputMode !== "auto"}
+                importantForAccessibility={
+                  inputMode === "auto" ? "auto" : "no-hide-descendants"
+                }
+                style={{ width: dashboardPaneWidth, height: "100%" }}
+              >
+                <View
+                  className="justify-center flex-1 min-h-0"
+                  style={{ paddingTop: 4 }}
+                >
+                  <NowPlayingCard
+                    track={detectedTrack}
+                    isPlaying={isPlaying}
+                    positionMs={playbackPositionMs}
+                    durationMs={durationMs}
+                    onTogglePlayback={handleTogglePlayback}
+                    onSkipNext={handleSkipNext}
+                    onSkipPrevious={handleSkipPrevious}
+                    artSize={artSize}
+                    padding={cardPadding}
+                    playButtonSize={playButtonSize}
+                    isCompact={isCompact}
+                  />
+                </View>
 
-            {!isManualMode ? (
-              <>
-                <PrimaryActionButton
-                  hasTrack={hasTrack}
-                  onPress={handlePrimaryAction}
-                  compact={isCompact}
-                />
-                {!hasTrack ? (
-                  <TouchableOpacity
-                    onPress={() => setShowDetectionHelp(true)}
-                    activeOpacity={0.7}
-                    hitSlop={{ top: 8, bottom: 8, left: 16, right: 16 }}
-                    className="flex-row items-center justify-center mt-2.5"
-                    accessibilityRole="button"
-                    accessibilityLabel="Not detecting your music?"
+                <View
+                  className="flex-shrink-0"
+                  style={{ paddingBottom: sectionGap, paddingTop: sectionGap }}
+                >
+                  {hasDetectedTrack
+                    ? renderStudyStatusBar(autoPaneStudyStatus, true)
+                    : null}
+
+                  <PrimaryActionButton
+                    hasTrack={hasDetectedTrack}
+                    onPress={handlePrimaryAction}
+                    compact={isCompact}
+                  />
+                  {!hasDetectedTrack ? (
+                    <View className="flex-row items-center justify-center gap-3 mt-2.5">
+                      <TouchableOpacity
+                        onPress={() => setShowDetectionHelp(true)}
+                        activeOpacity={0.7}
+                        hitSlop={{ top: 8, bottom: 8, left: 10, right: 6 }}
+                        className="flex-row items-center"
+                        accessibilityRole="button"
+                        accessibilityLabel="Not detecting your music?"
+                      >
+                        <MaterialCommunityIcons
+                          name="help-circle-outline"
+                          size={14}
+                          color="#A1A1AA"
+                        />
+                        <Text className="ml-1.5 text-xs underline font-outfit-medium text-mine-muted">
+                          Not detecting your music?
+                        </Text>
+                      </TouchableOpacity>
+
+                      <Text className="text-xs text-mine-dim">·</Text>
+
+                      <TouchableOpacity
+                        onPress={() => handleSelectInputMode("manual")}
+                        activeOpacity={0.7}
+                        hitSlop={{ top: 8, bottom: 8, left: 6, right: 10 }}
+                        className="flex-row items-center"
+                        accessibilityRole="button"
+                        accessibilityLabel="Search a song manually"
+                      >
+                        <MaterialCommunityIcons
+                          name="magnify"
+                          size={14}
+                          color={accentColor}
+                        />
+                        <Text
+                          className="ml-1 text-xs underline font-outfit-semibold"
+                          style={{ color: accentColor }}
+                        >
+                          Search a song
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  ) : null}
+                </View>
+              </View>
+
+              {/* Pane 1 (Right): Manual Search */}
+              <View
+                collapsable={false}
+                pointerEvents={inputMode === "manual" ? "auto" : "none"}
+                accessibilityElementsHidden={inputMode !== "manual"}
+                importantForAccessibility={
+                  inputMode === "manual" ? "auto" : "no-hide-descendants"
+                }
+                style={{ width: dashboardPaneWidth, height: "100%" }}
+              >
+                <View className="flex-1 min-h-0">
+                  <ManualTrackCard
+                    initialTitle={manualTrack?.title}
+                    initialArtist={manualTrack?.artist}
+                    recentLookups={recentManualLookups}
+                    onSubmit={handleSubmitManualTrack}
+                    isCompact={isCompact}
+                  />
+                </View>
+                {hasManualTrack ? (
+                  <View
+                    className="flex-shrink-0"
+                    style={{ paddingBottom: sectionGap, paddingTop: 4 }}
                   >
-                    <MaterialCommunityIcons
-                      name="help-circle-outline"
-                      size={14}
-                      color="#A1A1AA"
-                    />
-                    <Text className="ml-1.5 text-xs underline font-outfit-medium text-mine-muted">
-                      Not detecting your music?
-                    </Text>
-                  </TouchableOpacity>
+                    {renderStudyStatusBar(manualPaneStudyStatus, false)}
+                  </View>
                 ) : null}
-              </>
-            ) : null}
+              </View>
+            </Animated.View>
           </View>
         )}
       </Animated.View>
 
-      {lyricsVisible && (
-        <Animated.View
-          style={[
-            lyricsAnimatedStyle,
-            {
-              position: "absolute",
-              top: insets.top + squeezedHeaderHeight,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              // Karaoke Mode: themed by the album art's dominant color
-              // instead of flat black. Falls back to mine-bg when off.
-              backgroundColor: lyricsBackgroundColor,
-            },
-          ]}
-          className="z-10"
+      <Animated.View
+        collapsable={false}
+        accessibilityElementsHidden={!lyricsVisible}
+        importantForAccessibility={
+          lyricsVisible ? "auto" : "no-hide-descendants"
+        }
+        style={[
+          lyricsAnimatedStyle,
+          {
+            position: "absolute",
+            top: insets.top + squeezedHeaderHeight,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            // Karaoke Mode: themed by the album art's dominant color
+            // instead of flat black. Falls back to mine-bg when off.
+            backgroundColor: lyricsBackgroundColor,
+          },
+        ]}
+        className="z-10"
+      >
+        {/* Slot 1: Backdrop host */}
+        <View
+          pointerEvents="none"
+          collapsable={false}
+          style={StyleSheet.absoluteFill}
         >
           <KaraokeBackdrop
-            active={karaokeMode}
+            active={karaokeMode && lyricsVisible}
             albumArt={track?.albumArt}
             dominantColor={dominantColor}
             accentColor={accentColor}
           />
+        </View>
+
+        {/* Slot 2: Main lyrics / status content host */}
+        <View className="flex-1" collapsable={false}>
+          {lyricsVisible ? (
+            lyricsData && lyricsData.length > 0 ? (
+              <View className="flex-1" collapsable={false}>
+                <SongStudyBar
+                  mastery={currentSongMastery}
+                  recognizedWords={recognizedWordsInLyrics}
+                  cefrLevel={currentSongProgress?.cefrLevel}
+                  hasLessonUnlocked={currentSongProgress !== null}
+                  karaokeMode={karaokeMode}
+                  onOpenLesson={() => handleOpenSongLesson("briefing")}
+                />
+                <LyricsList
+                  trackKey={`${trackKey ?? ""}::${targetLanguage}`}
+                  lyricsData={lyricsData}
+                  playbackPositionMs={effectiveLyricsPositionMs}
+                  isPlaying={isAutoSessionActive ? isPlaying : false}
+                  isRomanized={isRomanized}
+                  isSynced={effectiveIsSynced}
+                  lyricsSource={lyricsSource}
+                  karaokeMode={karaokeMode}
+                  studyMode={effectiveStudyMode}
+                  vocabTermsForCloze={vocabTermsForCloze}
+                  lessonTermsForCloze={currentSongProgress?.keyWordTerms ?? []}
+                  showDeepDiveHint={!deepDiveHintDismissed}
+                  onDismissDeepDiveHint={dismissDeepDiveHint}
+                  onSeekLine={handleSeekLine}
+                  seekVersion={seekVersion}
+                  loopSelectionMode={loopSelectionMode}
+                  loopRange={loopRange}
+                  loopAnchorIndex={loopAnchorIndex}
+                  onSelectLoopLine={handleSelectLoopLine}
+                  shareSelectionMode={shareSelectionMode}
+                  shareSelectedIndices={shareSelectedIndices}
+                  onToggleShareLine={handleToggleShareLine}
+                  onOpenDeepDive={handleOpenDeepDive}
+                />
+              </View>
+            ) : !showLoading ? (
+              quotaExceeded ? (
+                <View className="items-center justify-center flex-1 px-8">
+                  <MaterialCommunityIcons name="star-outline" size={40} color={accentColor} />
+                  <Text className="mt-4 text-lg text-center font-outfit-bold text-mine-white">
+                    Daily free limit reached
+                  </Text>
+                  <Text className="mt-2 text-sm text-center font-sans text-mine-muted">
+                    You've used today's 3 free translations for new tracks.
+                    Unlock PolyTune Encore for unlimited translations. 
+                    Cached lyrics still stream free.
+                  </Text>
+                  <TouchableOpacity
+                    onPress={handleUpgradeFromPaywallHit}
+                    disabled={isPaywallBusy}
+                    className="px-6 py-3 mt-6 rounded-pill"
+                    style={{ backgroundColor: accentColor, opacity: isPaywallBusy ? 0.6 : 1 }}
+                  >
+                    <Text className="text-sm font-outfit-semibold text-mine-bg">
+                      {isPaywallBusy ? "Loading..." : "Unlock Encore"}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              ) : lyricsError ? (
+                <View className="items-center justify-center flex-1 px-8">
+                  <Text className="text-base text-center font-sans text-mine-muted">
+                    {lyricsError}
+                  </Text>
+                </View>
+              ) : (
+                <View className="items-center justify-center flex-1 px-8">
+                  <Text className="text-base text-center font-sans text-mine-muted">
+                    {track
+                      ? isManualMode
+                        ? "No lyrics found for this track. Check the title/artist or tap sync to retry."
+                        : "No lyrics found for this track. Tap sync to retry."
+                      : "Start playing music to see synced lyrics."}
+                  </Text>
+                </View>
+              )
+            ) : null
+          ) : null}
+        </View>
+
+        {/* Slot 3: Dedicated loading overlay host */}
+        <View
+          collapsable={false}
+          pointerEvents={showLoading ? "auto" : "none"}
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              alignItems: "center",
+              justifyContent: "center",
+              opacity: showLoading ? 1 : 0,
+            },
+          ]}
+        >
           {showLoading ? (
-            <View className="items-center justify-center flex-1">
+            <>
               <ActivityIndicator size="large" color={accentColor} />
               <Text className="mt-4 text-sm italic font-sans text-mine-muted">
                 {targetLanguage === "en"
                   ? "Streaming translations from cloud..."
                   : `Translating to ${targetLangMeta.name}...`}
               </Text>
-            </View>
-          ) : lyricsData && lyricsData.length > 0 ? (
-            <View className="flex-1">
-              <SongStudyBar
-                mastery={currentSongMastery}
-                recognizedWords={recognizedWordsInLyrics}
-                cefrLevel={currentSongProgress?.cefrLevel}
-                hasLessonUnlocked={currentSongProgress !== null}
-                karaokeMode={karaokeMode}
-                onOpenLesson={() => handleOpenSongLesson("briefing")}
-              />
-              <LyricsList
-                key={`${trackKey ?? "none"}::${targetLanguage}`}
-                trackKey={`${trackKey ?? ""}::${targetLanguage}`}
-                lyricsData={lyricsData}
-                playbackPositionMs={effectiveLyricsPositionMs}
-                isPlaying={hasNotificationAccess ? isPlaying : false}
-                isRomanized={isRomanized}
-                isSynced={effectiveIsSynced}
-                lyricsSource={lyricsSource}
-                karaokeMode={karaokeMode}
-                studyMode={effectiveStudyMode}
-                vocabTermsForCloze={vocabTermsForCloze}
-                lessonTermsForCloze={currentSongProgress?.keyWordTerms ?? []}
-                showDeepDiveHint={!deepDiveHintDismissed}
-                onDismissDeepDiveHint={dismissDeepDiveHint}
-                onSeekLine={handleSeekLine}
-                seekVersion={seekVersion}
-                loopSelectionMode={loopSelectionMode}
-                loopRange={loopRange}
-                loopAnchorIndex={loopAnchorIndex}
-                onSelectLoopLine={handleSelectLoopLine}
-                shareSelectionMode={shareSelectionMode}
-                shareSelectedIndices={shareSelectedIndices}
-                onToggleShareLine={handleToggleShareLine}
-                onOpenDeepDive={handleOpenDeepDive}
-              />
-            </View>
-          ) : quotaExceeded ? (
-            <View className="items-center justify-center flex-1 px-8">
-              <MaterialCommunityIcons name="star-outline" size={40} color={accentColor} />
-              <Text className="mt-4 text-lg text-center font-outfit-bold text-mine-white">
-                Daily free limit reached
-              </Text>
-              <Text className="mt-2 text-sm text-center font-sans text-mine-muted">
-                You've used today's 3 free translations for new tracks.
-                Unlock PolyTune Encore for unlimited translations. 
-                Cached lyrics still stream free.
-              </Text>
-              <TouchableOpacity
-                onPress={handleUpgradeFromPaywallHit}
-                disabled={isPaywallBusy}
-                className="px-6 py-3 mt-6 rounded-pill"
-                style={{ backgroundColor: accentColor, opacity: isPaywallBusy ? 0.6 : 1 }}
-              >
-                <Text className="text-sm font-outfit-semibold text-mine-bg">
-                  {isPaywallBusy ? "Loading..." : "Unlock Encore"}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          ) : lyricsError ? (
-            <View className="items-center justify-center flex-1 px-8">
-              <Text className="text-base text-center font-sans text-mine-muted">
-                {lyricsError}
-              </Text>
-            </View>
-          ) : (
-            <View className="items-center justify-center flex-1 px-8">
-              <Text className="text-base text-center font-sans text-mine-muted">
-                {track
-                  ? isManualMode
-                    ? "No lyrics found for this track. Check the title/artist or tap sync to retry."
-                    : "No lyrics found for this track. Tap sync to retry."
-                  : "Start playing music to see synced lyrics."}
-              </Text>
-            </View>
-          )}
+            </>
+          ) : null}
+        </View>
+
+        {/* Slot 4: Floating banners & actions overlay host */}
+        <View
+          pointerEvents="box-none"
+          collapsable={false}
+          style={StyleSheet.absoluteFill}
+        >
+          {lyricsVisible ? (
+            <>
 
           {/* Priority 1: Non-intrusive inline toast when seeking isn't supported or max share lines hit */}
           {seekToastMessage ? (
@@ -1966,8 +2310,10 @@ export default function NowPlayingScreen() {
               onPressShare={handlePressShare}
             />
           )}
-        </Animated.View>
-      )}
+            </>
+          ) : null}
+        </View>
+      </Animated.View>
 
       <MusicDetectionHelpModal
         visible={showDetectionHelp}
@@ -1978,6 +2324,15 @@ export default function NowPlayingScreen() {
         }}
         onOpenNotificationAccess={() => {
           setShowDetectionHelp(false);
+          void openNotificationAccessSettings();
+        }}
+      />
+
+      <NotificationAccessDisclosureModal
+        visible={showNotificationDisclosure}
+        onClose={() => setShowNotificationDisclosure(false)}
+        onContinue={() => {
+          setShowNotificationDisclosure(false);
           void openNotificationAccessSettings();
         }}
       />
@@ -2042,8 +2397,8 @@ export default function NowPlayingScreen() {
             : undefined
         }
         targetLanguage={targetLanguage}
-        showPlaybackControl={hasNotificationAccess}
-        isPlaying={hasNotificationAccess ? isPlaying : false}
+        showPlaybackControl={isAutoSessionActive}
+        isPlaying={isAutoSessionActive ? isPlaying : false}
         onTogglePlayback={handleDeepDiveTogglePlayback}
         onClose={handleCloseDeepDive}
       />
@@ -2052,8 +2407,8 @@ export default function NowPlayingScreen() {
         visible={songLessonSnapshot !== null}
         initialTab={songLessonInitialTab}
         snapshot={songLessonSnapshot}
-        showPlaybackControl={hasNotificationAccess}
-        isPlaying={hasNotificationAccess ? isPlaying : false}
+        showPlaybackControl={isAutoSessionActive}
+        isPlaying={isAutoSessionActive ? isPlaying : false}
         onTogglePlayback={handleLessonTogglePlayback}
         onClose={handleCloseSongLesson}
       />

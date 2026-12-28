@@ -35,6 +35,26 @@ export function formatReminderTime(hour: number, minute: number): string {
   return `${displayHour}:${String(safeMin).padStart(2, "0")} ${period}`;
 }
 
+export type Time12HourParts = {
+  hour12: number; // 1..12
+  period: "AM" | "PM";
+};
+
+export function to12HourParts(hour24: number): Time12HourParts {
+  const safeHour = ((Math.floor(hour24) % 24) + 24) % 24;
+  const period: "AM" | "PM" = safeHour >= 12 ? "PM" : "AM";
+  const hour12 = safeHour % 12 === 0 ? 12 : safeHour % 12;
+  return { hour12, period };
+}
+
+export function to24Hour(hour12: number, period: "AM" | "PM"): number {
+  const normalized = ((((Math.floor(hour12) - 1) % 12) + 12) % 12) + 1;
+  if (period === "AM") {
+    return normalized === 12 ? 0 : normalized;
+  }
+  return normalized === 12 ? 12 : normalized + 12;
+}
+
 export type ScheduledStudyReminderPlan = {
   fireDate: Date;
   title: string;

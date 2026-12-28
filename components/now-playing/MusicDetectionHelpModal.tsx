@@ -18,8 +18,8 @@ type MusicDetectionHelpModalProps = {
 };
 
 /**
- * Play-safe 2-step troubleshooting sheet for OEM background killers
- * (Xiaomi/MIUI/HyperOS, Tecno, Infinix, Samsung).
+ * Play-safe 3-step troubleshooting sheet for music detection and OEM
+ * background killers (Xiaomi/MIUI/HyperOS, Tecno, Infinix, Samsung).
  */
 export function MusicDetectionHelpModal({
   visible,
@@ -70,7 +70,8 @@ export function MusicDetectionHelpModal({
                   Not detecting your music?
                 </Text>
                 <Text className="mt-0.5 text-xs font-sans text-mine-muted">
-                  Some Android phones pause background listeners to save battery.
+                  Make sure a song is playing, or fix Android background battery
+                  limits.
                 </Text>
               </View>
             </View>
@@ -101,6 +102,28 @@ export function MusicDetectionHelpModal({
                 </View>
                 <View className="flex-1">
                   <Text className="text-sm font-outfit-bold text-mine-white">
+                    Are you playing a song?
+                  </Text>
+                  <Text className="mt-1 text-xs leading-5 font-sans text-mine-muted">
+                    Play a song in Spotify, YouTube Music, Apple Music, or any
+                    music player first. PolyTune detects your track
+                    automatically while music is playing — then return here or
+                    tap Check What&apos;s Playing.
+                  </Text>
+                </View>
+              </View>
+            </View>
+
+            {/* Step 2 */}
+            <View className="p-4 border rounded-2xl border-mine-border bg-mine-bg">
+              <View className="flex-row items-start">
+                <View className="items-center justify-center w-6 h-6 mt-0.5 mr-3 rounded-full bg-mine-input border border-mine-border">
+                  <Text className="text-xs font-outfit-bold text-mine-white">
+                    2
+                  </Text>
+                </View>
+                <View className="flex-1">
+                  <Text className="text-sm font-outfit-bold text-mine-white">
                     Set Battery to Unrestricted
                   </Text>
                   <Text className="mt-1 text-xs leading-5 font-sans text-mine-muted">
@@ -127,12 +150,12 @@ export function MusicDetectionHelpModal({
               </TouchableOpacity>
             </View>
 
-            {/* Step 2 */}
+            {/* Step 3 */}
             <View className="p-4 border rounded-2xl border-mine-border bg-mine-bg">
               <View className="flex-row items-start">
                 <View className="items-center justify-center w-6 h-6 mt-0.5 mr-3 rounded-full bg-mine-input border border-mine-border">
                   <Text className="text-xs font-outfit-bold text-mine-white">
-                    2
+                    3
                   </Text>
                 </View>
                 <View className="flex-1">

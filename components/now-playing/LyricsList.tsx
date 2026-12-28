@@ -217,6 +217,14 @@ export function LyricsList({
     };
   }, [resetKey, clearUnlockTimer]);
 
+  const prevTrackKeyForScrollRef = useRef(trackKey);
+  useEffect(() => {
+    if (prevTrackKeyForScrollRef.current !== trackKey) {
+      prevTrackKeyForScrollRef.current = trackKey;
+      scrollViewRef.current?.scrollTo({ y: 0, animated: false });
+    }
+  }, [trackKey]);
+
   const isAutoScrollBlocked = useCallback(() => {
     if (shareSelectionModeRef.current) return true;
     const now = Date.now();

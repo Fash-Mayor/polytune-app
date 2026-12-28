@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Linking,
   Modal,
@@ -21,6 +21,7 @@ import {
   formatReminderTime,
   STUDY_REMINDER_PRESETS,
 } from "../../utils/studyReminder";
+import { ScrollTimePicker } from "./ScrollTimePicker";
 
 type StudyReminderModalProps = {
   visible: boolean;
@@ -37,6 +38,35 @@ export function StudyReminderModal({
   const { studyReminder, setStudyReminder } = usePreferences();
   const { vocab, stats } = useLearning();
   const [busy, setBusy] = useState(false);
+  const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingSyncRef = useRef<{
+    prefs: typeof studyReminder;
+    vocab: typeof vocab;
+    stats: typeof stats;
+  } | null>(null);
+
+  const flushPendingSync = useCallback(() => {
+    if (syncTimerRef.current) {
+      clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = null;
+    }
+    const pending = pendingSyncRef.current;
+    pendingSyncRef.current = null;
+    if (pending && pending.prefs.enabled) {
+      void ReminderService.syncStudyReminderNotification(pending);
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      flushPendingSync();
+    };
+  }, [flushPendingSync]);
+
+  const handleClose = useCallback(() => {
+    flushPendingSync();
+    onClose();
+  }, [flushPendingSync, onClose]);
 
   const nextPlan = useMemo(
     () =>
@@ -54,6 +84,11 @@ export function StudyReminderModal({
       setBusy(true);
       try {
         if (!nextEnabled) {
+          if (syncTimerRef.current) {
+            clearTimeout(syncTimerRef.current);
+            syncTimerRef.current = null;
+          }
+          pendingSyncRef.current = null;
           setStudyReminder({ enabled: false });
           await ReminderService.cancelStudyReminders();
           posthog?.capture("Study_Reminder_Toggled", { enabled: false });
@@ -90,6 +125,7 @@ export function StudyReminderModal({
         posthog?.capture("Study_Reminder_Toggled", {
           enabled: true,
           hour: updatedPrefs.hour,
+          minute: updatedPrefs.minute,
         });
       } finally {
         setBusy(false);
@@ -98,16 +134,23 @@ export function StudyReminderModal({
     [busy, studyReminder, setStudyReminder, vocab, stats, posthog],
   );
 
-  const handlePickPreset = useCallback(
-    async (hour: number, minute: number) => {
+  const handleTimeChange = useCallback(
+    (hour: number, minute: number) => {
       const updated = { ...studyReminder, hour, minute };
       setStudyReminder({ hour, minute });
       if (updated.enabled) {
-        await ReminderService.syncStudyReminderNotification({
-          prefs: updated,
-          vocab,
-          stats,
-        });
+        pendingSyncRef.current = { prefs: updated, vocab, stats };
+        if (syncTimerRef.current) {
+          clearTimeout(syncTimerRef.current);
+        }
+        syncTimerRef.current = setTimeout(() => {
+          syncTimerRef.current = null;
+          const pending = pendingSyncRef.current;
+          pendingSyncRef.current = null;
+          if (pending && pending.prefs.enabled) {
+            void ReminderService.syncStudyReminderNotification(pending);
+          }
+        }, 250);
       }
     },
     [studyReminder, setStudyReminder, vocab, stats],
@@ -119,7 +162,7 @@ export function StudyReminderModal({
       transparent
       animationType="slide"
       statusBarTranslucent
-      onRequestClose={onClose}
+      onRequestClose={handleClose}
     >
       <View
         className="justify-end flex-1 bg-black/75"
@@ -128,7 +171,7 @@ export function StudyReminderModal({
           paddingBottom: Math.max(insets.bottom + 12, 20),
         }}
       >
-        <Pressable className="flex-1" onPress={onClose} />
+        <Pressable className="flex-1" onPress={handleClose} />
 
         <View className="w-full overflow-hidden border rounded-3xl border-mine-border bg-mine-card">
           {/* Header */}
@@ -149,13 +192,13 @@ export function StudyReminderModal({
                   Study Reminders
                 </Text>
                 <Text className="text-xs font-sans text-mine-muted">
-                  Smart nudges that never nags once you're caught up
+                  Smart nudges that never nag once you're caught up
                 </Text>
               </View>
             </View>
 
             <TouchableOpacity
-              onPress={onClose}
+              onPress={handleClose}
               className="items-center justify-center border rounded-full w-9 h-9 border-mine-border bg-mine-input"
               accessibilityLabel="Close Study Reminders"
             >
@@ -183,11 +226,35 @@ export function StudyReminderModal({
               />
             </View>
 
-            {/* Time Presets */}
-            <Text className="mt-5 mb-2.5 text-xs tracking-wider uppercase font-outfit-bold text-mine-muted">
-              Preferred Reminder Time
-            </Text>
-            <View className="flex-row flex-wrap gap-2.5">
+            {/* Reminder Time Header + Scroll Wheel + Quick Presets */}
+            <View className="flex-row items-center justify-between mt-5 mb-2.5">
+              <Text className="text-xs tracking-wider uppercase font-outfit-bold text-mine-muted">
+                Reminder Time
+              </Text>
+              <View
+                className="px-2.5 py-0.5 border rounded-full"
+                style={{
+                  backgroundColor: `${accentColor}1E`,
+                  borderColor: `${accentColor}55`,
+                }}
+              >
+                <Text
+                  className="text-xs font-outfit-bold"
+                  style={{ color: accentColor, includeFontPadding: false }}
+                >
+                  {formatReminderTime(studyReminder.hour, studyReminder.minute)}
+                </Text>
+              </View>
+            </View>
+
+            <ScrollTimePicker
+              hour={studyReminder.hour}
+              minute={studyReminder.minute}
+              accentColor={accentColor}
+              onChange={handleTimeChange}
+            />
+
+            <View className="flex-row gap-2 mt-3">
               {STUDY_REMINDER_PRESETS.map((preset) => {
                 const selected =
                   studyReminder.hour === preset.hour &&
@@ -195,24 +262,30 @@ export function StudyReminderModal({
                 return (
                   <TouchableOpacity
                     key={preset.id}
-                    onPress={() =>
-                      void handlePickPreset(preset.hour, preset.minute)
-                    }
+                    onPress={() => handleTimeChange(preset.hour, preset.minute)}
                     activeOpacity={0.8}
-                    className="w-[48%] p-3.5 border rounded-2xl"
+                    className="items-center flex-1 px-1 py-2 border rounded-xl"
                     style={{
                       borderColor: selected ? accentColor : "#3F3F46",
                       backgroundColor: selected ? `${accentColor}1E` : "#1E1E1E",
                     }}
                   >
                     <Text
-                      className="text-xs font-outfit-semibold"
-                      style={{ color: selected ? accentColor : "#A1A1AA" }}
+                      numberOfLines={1}
+                      className="text-[10px] font-outfit-semibold"
+                      style={{
+                        color: selected ? accentColor : "#A1A1AA",
+                        includeFontPadding: false,
+                      }}
                     >
                       {preset.label}
                     </Text>
-                    <Text className="mt-0.5 text-base font-outfit-bold text-mine-white">
-                      {preset.timeLabel}
+                    <Text
+                      numberOfLines={1}
+                      className="mt-0.5 text-xs font-outfit-bold text-mine-white"
+                      style={{ includeFontPadding: false }}
+                    >
+                      {preset.timeLabel.replace(":00 ", " ")}
                     </Text>
                   </TouchableOpacity>
                 );
