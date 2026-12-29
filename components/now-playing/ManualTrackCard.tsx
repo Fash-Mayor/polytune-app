@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -10,6 +11,11 @@ import {
 } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useTheme } from "../../hooks/useTheme";
+import {
+  formatSuggestionDuration,
+  searchLrclibTracks,
+  type TrackSuggestion,
+} from "../../services/trackSearchService";
 
 export type ManualLookupEntry = {
   title: string;
@@ -34,7 +40,11 @@ export function ManualTrackCard({
   const { accentColor } = useTheme();
   const [title, setTitle] = useState(initialTitle);
   const [artist, setArtist] = useState(initialArtist);
+  const [suggestions, setSuggestions] = useState<TrackSuggestion[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const artistInputRef = useRef<TextInput>(null);
+  const suppressQueryRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (initialTitle) setTitle(initialTitle);
@@ -47,15 +57,78 @@ export function ManualTrackCard({
   const trimmedTitle = title.trim();
   const trimmedArtist = artist.trim();
   const canSubmit = trimmedTitle.length > 0 && trimmedArtist.length > 0;
+  const searchQuery = [trimmedTitle, trimmedArtist]
+    .filter(Boolean)
+    .join(" ")
+    .trim();
+
+  useEffect(() => {
+    if (
+      !suggestionsOpen ||
+      searchQuery.length < 2 ||
+      suppressQueryRef.current === searchQuery
+    ) {
+      setSuggestions([]);
+      setIsSearching(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      setIsSearching(true);
+      void searchLrclibTracks(searchQuery, controller.signal).then(
+        (results) => {
+          if (controller.signal.aborted) return;
+          setSuggestions(results);
+          setIsSearching(false);
+        },
+      );
+    }, 350);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [searchQuery, suggestionsOpen]);
+
+  const handleChangeTitle = (next: string) => {
+    suppressQueryRef.current = null;
+    setTitle(next);
+    setSuggestionsOpen(true);
+  };
+
+  const handleChangeArtist = (next: string) => {
+    suppressQueryRef.current = null;
+    setArtist(next);
+    setSuggestionsOpen(true);
+  };
 
   const handleSubmit = () => {
     if (!canSubmit) return;
+    suppressQueryRef.current = searchQuery;
+    setSuggestionsOpen(false);
+    setSuggestions([]);
+    setIsSearching(false);
     onSubmit(trimmedTitle, trimmedArtist);
   };
 
+  const handlePickSuggestion = (item: TrackSuggestion) => {
+    suppressQueryRef.current = `${item.title} ${item.artist}`.trim();
+    setTitle(item.title);
+    setArtist(item.artist);
+    setSuggestionsOpen(false);
+    setSuggestions([]);
+    setIsSearching(false);
+    onSubmit(item.title, item.artist);
+  };
+
   const handlePickRecent = (entry: ManualLookupEntry) => {
+    suppressQueryRef.current = `${entry.title} ${entry.artist}`.trim();
     setTitle(entry.title);
     setArtist(entry.artist);
+    setSuggestionsOpen(false);
+    setSuggestions([]);
+    setIsSearching(false);
     onSubmit(entry.title, entry.artist);
   };
 
@@ -104,8 +177,8 @@ export function ManualTrackCard({
               Look up any song
             </Text>
             <Text className="mt-1.5 text-xs leading-5 text-center font-sans text-mine-muted">
-              Enter a song title and artist to translate lyrics, open Deep
-              Dives, and unlock Song Lessons & Quizzes.
+              Type a song title or artist to pick from live suggestions — or
+              enter both manually to study lyrics, Deep Dives, and Quizzes.
             </Text>
           </View>
 
@@ -116,7 +189,7 @@ export function ManualTrackCard({
               </Text>
               <TextInput
                 value={title}
-                onChangeText={setTitle}
+                onChangeText={handleChangeTitle}
                 placeholder="e.g. Anytime Anywhere"
                 placeholderTextColor="#71717A"
                 returnKeyType="next"
@@ -135,7 +208,7 @@ export function ManualTrackCard({
               <TextInput
                 ref={artistInputRef}
                 value={artist}
-                onChangeText={setArtist}
+                onChangeText={handleChangeArtist}
                 placeholder="e.g. milet"
                 placeholderTextColor="#71717A"
                 returnKeyType="search"
@@ -146,6 +219,89 @@ export function ManualTrackCard({
                 accessibilityLabel="Artist name"
               />
             </View>
+
+            {suggestionsOpen &&
+            searchQuery.length >= 2 &&
+            (isSearching || suggestions.length > 0) ? (
+              <View className="mt-1 overflow-hidden border rounded-2xl border-mine-border bg-mine-bg">
+                <View className="flex-row items-center justify-between px-3.5 py-2 border-b border-mine-border/70">
+                  <View className="flex-row items-center gap-2">
+                    <Text className="text-[11px] uppercase tracking-wider font-outfit-semibold text-mine-muted">
+                      Suggestions
+                    </Text>
+                    {isSearching ? (
+                      <ActivityIndicator size="small" color={accentColor} />
+                    ) : null}
+                  </View>
+                  <TouchableOpacity
+                    onPress={() => setSuggestionsOpen(false)}
+                    hitSlop={{ top: 8, bottom: 8, left: 10, right: 6 }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Hide suggestions"
+                  >
+                    <Text className="text-[11px] font-outfit-semibold text-mine-muted">
+                      Hide
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
+                {suggestions.map((item, idx) => {
+                  const durationLabel = formatSuggestionDuration(
+                    item.durationSec,
+                  );
+                  return (
+                    <TouchableOpacity
+                      key={`${item.title}::${item.artist}::${idx}`}
+                      onPress={() => handlePickSuggestion(item)}
+                      activeOpacity={0.75}
+                      className={`flex-row items-center justify-between px-3.5 py-2.5 ${idx > 0 ? "border-t border-mine-border/50" : ""}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Select ${item.title} by ${item.artist}`}
+                    >
+                      <View className="flex-1 min-w-0 pr-2">
+                        <Text
+                          numberOfLines={1}
+                          className="text-xs font-outfit-semibold text-mine-white"
+                        >
+                          {item.title}
+                        </Text>
+                        <Text
+                          numberOfLines={1}
+                          className="mt-0.5 text-[11px] font-sans text-mine-muted"
+                        >
+                          {item.artist}
+                          {durationLabel ? ` · ${durationLabel}` : ""}
+                        </Text>
+                      </View>
+
+                      <View className="flex-row items-center flex-shrink-0 gap-1.5">
+                        {item.hasSynced ? (
+                          <View
+                            className="px-1.5 py-0.5 rounded"
+                            style={{ backgroundColor: `${accentColor}1E` }}
+                          >
+                            <Text
+                              className="text-[9px] font-outfit-bold"
+                              style={{
+                                color: accentColor,
+                                includeFontPadding: false,
+                              }}
+                            >
+                              SYNCED
+                            </Text>
+                          </View>
+                        ) : null}
+                        <MaterialCommunityIcons
+                          name="chevron-right"
+                          size={16}
+                          color="#71717A"
+                        />
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            ) : null}
 
             <TouchableOpacity
               onPress={handleSubmit}
