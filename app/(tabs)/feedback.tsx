@@ -51,7 +51,7 @@ const LYRICS_TABS: { key: LyricsTab; label: string; placeholder: string }[] = [
 
 export default function FeedbackScreen() {
   const insets = useSafeAreaInsets();
-  const { accentColor } = useTheme();
+  const { accentColor, colors } = useTheme();
   const [type, setType] = useState<FeedbackType>("bug");
   const [details, setDetails] = useState("");
   const [songTitle, setSongTitle] = useState("");
@@ -342,7 +342,7 @@ export default function FeedbackScreen() {
       >
         {submitting ? (
           <>
-            <ActivityIndicator size="small" color="#121212" />
+            <ActivityIndicator size="small" color={colors.onAccent} />
             <Text className="ml-2 text-lg font-outfit-bold text-mine-bg">
               {type === "lyrics" ? "Uploading..." : "Submitting..."}
             </Text>

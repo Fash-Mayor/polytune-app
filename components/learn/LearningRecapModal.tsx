@@ -46,7 +46,7 @@ export function LearningRecapModal({
   visible,
   onClose,
 }: LearningRecapModalProps) {
-  const { accentColor } = useTheme();
+  const { accentColor, colors } = useTheme();
   const insets = useSafeAreaInsets();
   const posthog = usePostHog();
   const { isPro, presentPaywall } = usePurchases();
@@ -595,15 +595,18 @@ export function LearningRecapModal({
               }}
             >
               {sharing ? (
-                <ActivityIndicator size="small" color="#121212" />
+                <ActivityIndicator size="small" color={colors.onAccent} />
               ) : (
                 <>
                   <MaterialCommunityIcons
                     name="share-variant"
                     size={19}
-                    color="#121212"
+                    color={colors.onAccent}
                   />
-                  <Text className="ml-2 text-sm font-outfit-bold text-[#121212]">
+                  <Text
+                    className="ml-2 text-sm font-outfit-bold"
+                    style={{ color: colors.onAccent }}
+                  >
                     Share Recap Card
                   </Text>
                 </>

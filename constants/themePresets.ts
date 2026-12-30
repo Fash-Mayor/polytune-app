@@ -6,6 +6,36 @@ export type ThemeMode =
   | "custom"
   | "disco";
 
+export type ThemeSurface = "dark" | "tinted" | "light";
+
+export type ThemeSurfaceOption = {
+  id: ThemeSurface;
+  name: string;
+  shortName: string;
+  description: string;
+};
+
+export const THEME_SURFACES: readonly ThemeSurfaceOption[] = [
+  {
+    id: "dark",
+    name: "Obsidian Dark",
+    shortName: "Dark",
+    description: "Pure obsidian canvas with vibrant accents.",
+  },
+  {
+    id: "tinted",
+    name: "Theme Tint",
+    shortName: "Tinted",
+    description: "Deep color-infused surfaces matched to your accent.",
+  },
+  {
+    id: "light",
+    name: "Warm Light",
+    shortName: "Light",
+    description: "Soft warm paper surfaces with high-contrast ink.",
+  },
+] as const;
+
 export type ThemePreset = {
   id: Exclude<ThemeMode, "custom" | "disco">;
   name: string;

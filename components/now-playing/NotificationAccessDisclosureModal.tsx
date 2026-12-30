@@ -19,7 +19,7 @@ export function NotificationAccessDisclosureModal({
   onContinue,
 }: NotificationAccessDisclosureModalProps) {
   const insets = useSafeAreaInsets();
-  const { accentColor } = useTheme();
+  const { accentColor, colors } = useTheme();
 
   return (
     <Modal
@@ -133,9 +133,12 @@ export function NotificationAccessDisclosureModal({
               <MaterialCommunityIcons
                 name="headphones"
                 size={18}
-                color="#121212"
+                color={colors.onAccent}
               />
-              <Text className="ml-2 text-xs font-outfit-bold text-[#121212]">
+              <Text
+                className="ml-2 text-xs font-outfit-bold"
+                style={{ color: colors.onAccent }}
+              >
                 Continue to Settings
               </Text>
             </TouchableOpacity>

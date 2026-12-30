@@ -42,7 +42,7 @@ const LINE_KIND_META: Record<
 
 export default function KaraokeAndLyricsLayoutScreen() {
   const insets = useSafeAreaInsets();
-  const { accentColor } = useTheme();
+  const { accentColor, colors } = useTheme();
   const {
     karaokeMode,
     setKaraokeMode,
@@ -121,7 +121,7 @@ export default function KaraokeAndLyricsLayoutScreen() {
           <Switch
             value={karaokeMode}
             onValueChange={setKaraokeMode}
-            trackColor={{ false: "#3F3F46", true: `${accentColor}88` }}
+            trackColor={{ false: colors.border, true: `${accentColor}88` }}
             thumbColor={karaokeMode ? accentColor : "#A1A1AA"}
           />
         </View>
@@ -153,7 +153,7 @@ export default function KaraokeAndLyricsLayoutScreen() {
                   style={{
                     backgroundColor: isEnabled
                       ? `${accentColor}26`
-                      : "#3F3F46",
+                      : colors.border,
                   }}
                 >
                   <Text
@@ -209,7 +209,7 @@ export default function KaraokeAndLyricsLayoutScreen() {
                   <Switch
                     value={isEnabled}
                     onValueChange={(val) => handleToggleLine(kind, val)}
-                    trackColor={{ false: "#3F3F46", true: `${accentColor}88` }}
+                    trackColor={{ false: colors.border, true: `${accentColor}88` }}
                     thumbColor={isEnabled ? accentColor : "#A1A1AA"}
                   />
                 </View>

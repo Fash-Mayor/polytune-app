@@ -93,7 +93,7 @@ export function SongLessonModal({
   onTogglePlayback,
   onClose,
 }: SongLessonModalProps) {
-  const { accentColor } = useTheme();
+  const { accentColor, colors } = useTheme();
   const insets = useSafeAreaInsets();
   const posthog = usePostHog();
   const { user } = useAuth();
@@ -1017,8 +1017,8 @@ export function SongLessonModal({
                                       backgroundColor: "#10B98122",
                                     }
                                   : {
-                                      borderColor: "#3F3F46",
-                                      backgroundColor: "#1E1E1E",
+                                      borderColor: colors.border,
+                                      backgroundColor: colors.surface,
                                     }
                               }
                             >
@@ -1122,7 +1122,10 @@ export function SongLessonModal({
                     size={18}
                     color="#121212"
                   />
-                  <Text className="ml-1.5 text-sm font-outfit-bold text-[#121212]">
+                  <Text
+                    className="ml-1.5 text-sm font-outfit-bold"
+                    style={{ color: colors.onAccent }}
+                  >
                     Start Quiz ({shuffledQuiz.length} Questions)
                   </Text>
                 </TouchableOpacity>
@@ -1303,7 +1306,10 @@ export function SongLessonModal({
                       className="items-center justify-center flex-1 py-3.5 rounded-2xl"
                       style={{ backgroundColor: accentColor }}
                     >
-                      <Text className="text-sm font-outfit-bold text-[#121212]">
+                      <Text
+                        className="text-sm font-outfit-bold"
+                        style={{ color: colors.onAccent }}
+                      >
                         Done
                       </Text>
                     </TouchableOpacity>
@@ -1417,7 +1423,7 @@ export function SongLessonModal({
                       const isCorrect = idx === currentQuestion.correctIndex;
                       const isPicked = idx === selectedOption;
 
-                      let borderColor = "#3F3F46";
+                      let borderColor = colors.border;
                       let backgroundColor = "#2A2A2A";
                       let textColor = "#FFFFFF";
 
@@ -1432,7 +1438,7 @@ export function SongLessonModal({
                           textColor = "#FCA5A5";
                         } else {
                           borderColor = "#2E2E33";
-                          backgroundColor = "#1E1E1E";
+                          backgroundColor = colors.surface;
                           textColor = "#71717A";
                         }
                       }
@@ -1506,7 +1512,10 @@ export function SongLessonModal({
                         className="flex-row items-center justify-center py-4 rounded-2xl"
                         style={{ backgroundColor: accentColor }}
                       >
-                        <Text className="text-sm font-outfit-bold text-[#121212]">
+                        <Text
+                          className="text-sm font-outfit-bold"
+                          style={{ color: colors.onAccent }}
+                        >
                           {questionIndex + 1 < shuffledQuiz.length
                             ? "Next Question"
                             : "See Results"}
@@ -1514,7 +1523,7 @@ export function SongLessonModal({
                         <MaterialCommunityIcons
                           name="chevron-right"
                           size={18}
-                          color="#121212"
+                          color={colors.onAccent}
                         />
                       </TouchableOpacity>
                     </View>

@@ -70,7 +70,7 @@ export function FlashcardReviewModal({
   onRateCard,
   onClose,
 }: FlashcardReviewModalProps) {
-  const { accentColor } = useTheme();
+  const { accentColor, colors } = useTheme();
   const { isPro, presentPaywall } = usePurchases();
   const insets = useSafeAreaInsets();
 
@@ -349,8 +349,12 @@ export function FlashcardReviewModal({
                 textBreakStrategy="simple"
                 ellipsizeMode="clip"
                 maxFontSizeMultiplier={1.2}
-                className="w-full text-center text-base font-outfit-bold text-[#121212]"
-                style={{ fontFamily: "Outfit_700Bold", includeFontPadding: false }}
+                className="w-full text-center text-base font-outfit-bold"
+                style={{
+                  fontFamily: "Outfit_700Bold",
+                  includeFontPadding: false,
+                  color: colors.onAccent,
+                }}
               >
                 Done
               </Text>
@@ -589,7 +593,7 @@ export function FlashcardReviewModal({
                         ) : null}
                         {currentCard.lyricTranslation &&
                         currentCard.lyricTranslation !== currentCard.meaning ? (
-                          <Text className="mt-2 text-sm leading-5 text-zinc-200">
+                          <Text className="mt-2 text-sm leading-5 text-mine-white">
                             “{currentCard.lyricTranslation}”
                           </Text>
                         ) : null}
@@ -615,7 +619,7 @@ export function FlashcardReviewModal({
                         <Text className="text-[10px] tracking-widest font-outfit-bold text-mine-muted">
                           GRAMMAR & NUANCE
                         </Text>
-                        <Text className="mt-1.5 text-sm leading-5 text-zinc-200">
+                        <Text className="mt-1.5 text-sm leading-5 text-mine-white">
                           {currentCard.nuance}
                         </Text>
                       </View>
@@ -645,10 +649,11 @@ export function FlashcardReviewModal({
                     textBreakStrategy="simple"
                     ellipsizeMode="clip"
                     maxFontSizeMultiplier={1.2}
-                    className="w-full text-center text-base font-outfit-bold text-[#121212]"
+                    className="w-full text-center text-base font-outfit-bold"
                     style={{
                       fontFamily: "Outfit_700Bold",
                       includeFontPadding: false,
+                      color: colors.onAccent,
                     }}
                   >
                     Show Answer

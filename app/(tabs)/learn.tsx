@@ -104,6 +104,7 @@ const VocabCardRow = React.memo(function VocabCardRow({
   onDelete,
   onToggleKnown,
 }: VocabCardRowProps) {
+  const { colors } = useTheme();
   const langMeta = getTargetLanguageMeta(item.targetLanguage);
   const sourceCode = resolveVocabSourceLanguage(item);
   const sourceDisplay = sourceCode ? getSourceLanguageDisplay(sourceCode) : null;
@@ -141,7 +142,7 @@ const VocabCardRow = React.memo(function VocabCardRow({
               {pron.phoneticLine}
             </Text>
           ) : null}
-          <Text className="mt-1 text-sm leading-5 text-zinc-200">
+          <Text className="mt-1 text-sm leading-5 text-mine-white">
             {item.meaning}
           </Text>
         </View>
@@ -154,7 +155,7 @@ const VocabCardRow = React.memo(function VocabCardRow({
                 ? { backgroundColor: "#10B98124" }
                 : badge.tone === "due"
                   ? { backgroundColor: `${accentColor}26` }
-                  : { backgroundColor: "#252525" }
+                  : { backgroundColor: colors.card }
             }
           >
             {badge.tone === "known" ? (
@@ -264,7 +265,7 @@ const VocabCardRow = React.memo(function VocabCardRow({
               ) : null}
               {item.lyricTranslation &&
               item.lyricTranslation !== item.meaning ? (
-                <Text className="mt-1 text-xs text-zinc-300">
+                <Text className="mt-1 text-xs text-mine-muted">
                   “{item.lyricTranslation}”
                 </Text>
               ) : null}
@@ -276,7 +277,7 @@ const VocabCardRow = React.memo(function VocabCardRow({
               <Text className="text-[10px] tracking-widest font-outfit-bold text-mine-dim">
                 GRAMMAR & NUANCE
               </Text>
-              <Text className="mt-1 text-xs leading-5 text-zinc-300">
+              <Text className="mt-1 text-xs leading-5 text-mine-muted">
                 {item.nuance}
               </Text>
             </View>
@@ -302,20 +303,20 @@ const VocabCardRow = React.memo(function VocabCardRow({
                       backgroundColor: "#10B98122",
                     }
                   : {
-                      borderColor: "#3F3F46",
-                      backgroundColor: "#252525",
+                      borderColor: colors.border,
+                      backgroundColor: colors.card,
                     }
               }
             >
               <MaterialCommunityIcons
                 name={item.manuallyKnown ? "refresh" : "check-circle-outline"}
                 size={13}
-                color={item.manuallyKnown ? "#10B981" : "#E4E4E7"}
+                color={item.manuallyKnown ? "#10B981" : colors.text}
               />
               <Text
                 className="ml-1 text-xs font-outfit-semibold"
                 style={{
-                  color: item.manuallyKnown ? "#10B981" : "#E4E4E7",
+                  color: item.manuallyKnown ? "#10B981" : colors.text,
                 }}
               >
                 {item.manuallyKnown ? "Resume Learning" : "Mark Known"}
@@ -339,6 +340,7 @@ const SongCardRow = React.memo(function SongCardRow({
   accentColor,
   onOpenLesson,
 }: SongCardRowProps) {
+  const { colors } = useTheme();
   const langMeta = getTargetLanguageMeta(item.targetLanguage);
   const quizPct =
     item.quizTotal > 0
@@ -451,7 +453,10 @@ const SongCardRow = React.memo(function SongCardRow({
               className="px-3 py-1.5 rounded-pill"
               style={{ backgroundColor: accentColor }}
             >
-              <Text className="text-xs font-outfit-bold text-[#121212]">
+              <Text
+                className="text-xs font-outfit-bold"
+                style={{ color: colors.onAccent }}
+              >
                 {item.quizAttempts > 0 ? "Retake Quiz" : "Take Quiz"}
               </Text>
             </TouchableOpacity>
@@ -477,7 +482,7 @@ export default function LearnScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const posthog = usePostHog();
-  const { accentColor } = useTheme();
+  const { accentColor, colors } = useTheme();
   const { studyReminder, dismissReminderPrompt } = usePreferences();
   const { isPro, isPaidPro, isTrialActive, presentPaywall } = usePurchases();
   const {
@@ -1072,9 +1077,12 @@ export default function LearnScreen() {
                 <MaterialCommunityIcons
                   name="play-circle-outline"
                   size={22}
-                  color="#121212"
+                  color={colors.onAccent}
                 />
-                <Text className="text-base font-outfit-bold text-[#121212]">
+                <Text
+                  className="text-base font-outfit-bold"
+                  style={{ color: colors.onAccent }}
+                >
                   Review Due Cards ({dueCount})
                 </Text>
               </TouchableOpacity>
@@ -1201,7 +1209,10 @@ export default function LearnScreen() {
                           borderColor: accentColor,
                           backgroundColor: `${accentColor}26`,
                         }
-                      : { borderColor: "#3F3F46", backgroundColor: "#1E1E1E" }
+                      : {
+                          borderColor: colors.border,
+                          backgroundColor: colors.surface,
+                        }
                   }
                 >
                   <Text
@@ -1229,8 +1240,8 @@ export default function LearnScreen() {
                               backgroundColor: `${accentColor}26`,
                             }
                           : {
-                              borderColor: "#3F3F46",
-                              backgroundColor: "#1E1E1E",
+                              borderColor: colors.border,
+                              backgroundColor: colors.surface,
                             }
                       }
                     >
@@ -1251,6 +1262,7 @@ export default function LearnScreen() {
     ),
     [
       accentColor,
+      colors,
       activeSection,
       availableLanguages,
       dueCount,
@@ -1320,9 +1332,12 @@ export default function LearnScreen() {
             <MaterialCommunityIcons
               name="music-circle"
               size={20}
-              color="#121212"
+              color={colors.onAccent}
             />
-            <Text className="text-sm font-outfit-bold text-[#121212]">
+            <Text
+              className="text-sm font-outfit-bold"
+              style={{ color: colors.onAccent }}
+            >
               Go to Now Playing
             </Text>
           </TouchableOpacity>
@@ -1373,7 +1388,7 @@ export default function LearnScreen() {
             <View className="h-6 w-6 items-center justify-center rounded-full bg-mine-card">
               <Text className="text-xs font-outfit-bold text-mine-white">1</Text>
             </View>
-            <Text className="flex-1 text-xs leading-5 text-zinc-200">
+            <Text className="flex-1 text-xs leading-5 text-mine-white">
               Play any song and view its live lyrics on{" "}
               <Text className="font-outfit-bold">Now Playing</Text>.
             </Text>
@@ -1383,7 +1398,7 @@ export default function LearnScreen() {
             <View className="h-6 w-6 items-center justify-center rounded-full bg-mine-card">
               <Text className="text-xs font-outfit-bold text-mine-white">2</Text>
             </View>
-            <Text className="flex-1 text-xs leading-5 text-zinc-200">
+            <Text className="flex-1 text-xs leading-5 text-mine-white">
               <Text className="font-outfit-bold">
                 Tap ✦ or long-press any lyric line
               </Text>{" "}
@@ -1397,7 +1412,7 @@ export default function LearnScreen() {
             <View className="h-6 w-6 items-center justify-center rounded-full bg-mine-card">
               <Text className="text-xs font-outfit-bold text-mine-white">3</Text>
             </View>
-            <Text className="flex-1 text-xs leading-5 text-zinc-200">
+            <Text className="flex-1 text-xs leading-5 text-mine-white">
               Save words to practice here with lyric Cloze flashcards & phonetic
               guides.
             </Text>
@@ -1413,9 +1428,12 @@ export default function LearnScreen() {
           <MaterialCommunityIcons
             name="music-circle"
             size={20}
-            color="#121212"
+            color={colors.onAccent}
           />
-          <Text className="text-sm font-outfit-bold text-[#121212]">
+          <Text
+            className="text-sm font-outfit-bold"
+            style={{ color: colors.onAccent }}
+          >
             Go to Now Playing
           </Text>
         </TouchableOpacity>
@@ -1423,6 +1441,7 @@ export default function LearnScreen() {
     );
   }, [
     accentColor,
+    colors,
     activeSection,
     filteredVocab.length,
     isLoading,

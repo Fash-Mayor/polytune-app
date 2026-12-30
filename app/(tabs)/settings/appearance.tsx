@@ -18,9 +18,13 @@ import { usePurchases } from "../../../hooks/usePurchases";
 import {
   DISCO_THEME_COLORS,
   THEME_PRESETS,
+  THEME_SURFACES,
   type ThemeMode,
 } from "../../../constants/themePresets";
-import { clampAccentForDarkMode } from "../../../utils/color";
+import {
+  clampAccentForDarkMode,
+  resolveAppThemePalette,
+} from "../../../utils/color";
 
 function EncorePill({ accentColor }: { accentColor: string }) {
   return (
@@ -43,21 +47,31 @@ export default function AppearanceSettingsScreen() {
   const insets = useSafeAreaInsets();
   const {
     accentColor,
+    rawAccentColor,
+    surface,
+    colors,
     themeMode,
     setThemeMode,
+    setSurface,
     setCustomAccentColor,
     resetTheme,
     isDiscoMode,
   } = useTheme();
   const { isPro, presentPaywall } = usePurchases();
-  const [draftAccent, setDraftAccent] = useState(accentColor);
+  const [draftAccent, setDraftAccent] = useState(rawAccentColor);
   const [paywallBusy, setPaywallBusy] = useState(false);
   const [isDraggingColorPicker, setIsDraggingColorPicker] = useState(false);
 
   useEffect(() => {
     if (isDiscoMode) return;
-    setDraftAccent(accentColor);
-  }, [accentColor, isDiscoMode]);
+    setDraftAccent(rawAccentColor);
+  }, [rawAccentColor, isDiscoMode]);
+
+  const previewApplyColors = resolveAppThemePalette(
+    clampAccentForDarkMode(draftAccent).hex,
+    surface,
+    false,
+  );
 
   const handlePresetSelection = async (
     mode: Exclude<ThemeMode, "custom" | "disco">,
@@ -136,13 +150,98 @@ export default function AppearanceSettingsScreen() {
       >
         <SettingsSubHeader
           title="Theme"
-          description="Pick a curated theme preset or dial in your own PolyTune accent color."
+          description="Pick your app look, accent preset, or dial in your own PolyTune color."
         />
+
+        <SettingsSection
+          icon="theme-light-dark"
+          title="App Look"
+          description="Choose how backgrounds, cards, and text respond to your theme."
+          accentColor={accentColor}
+        >
+          <View className="flex-row gap-2.5">
+            {THEME_SURFACES.map((option) => {
+              const selected = surface === option.id;
+              const preview = resolveAppThemePalette(
+                rawAccentColor,
+                option.id,
+                false,
+              );
+              return (
+                <TouchableOpacity
+                  key={option.id}
+                  onPress={() => void setSurface(option.id)}
+                  activeOpacity={0.82}
+                  className="flex-1 p-2 border rounded-2xl"
+                  style={{
+                    borderColor: selected ? accentColor : colors.border,
+                    backgroundColor: selected
+                      ? `${accentColor}16`
+                      : colors.card,
+                  }}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={`${option.name} app look`}
+                >
+                  {/* Mini App Surface Preview */}
+                  <View
+                    className="p-2 mb-2 border rounded-xl"
+                    style={{
+                      backgroundColor: preview.bg,
+                      borderColor: preview.border,
+                    }}
+                  >
+                    <View
+                      className="w-8 h-1.5 rounded-full"
+                      style={{ backgroundColor: preview.text, opacity: 0.9 }}
+                    />
+                    <View
+                      className="p-1.5 mt-1.5 border rounded-lg"
+                      style={{
+                        backgroundColor: preview.card,
+                        borderColor: preview.border,
+                      }}
+                    >
+                      <View
+                        className="w-10 h-1 rounded-full"
+                        style={{ backgroundColor: preview.muted, opacity: 0.7 }}
+                      />
+                      <View
+                        className="w-full h-2.5 mt-1.5 rounded-full"
+                        style={{ backgroundColor: preview.accent }}
+                      />
+                    </View>
+                  </View>
+
+                  <View className="flex-row items-center justify-between px-0.5">
+                    <Text
+                      numberOfLines={1}
+                      className="text-xs font-outfit-bold text-mine-white"
+                      style={{
+                        color: selected ? accentColor : colors.text,
+                        includeFontPadding: false,
+                      }}
+                    >
+                      {option.shortName}
+                    </Text>
+                    {selected ? (
+                      <MaterialCommunityIcons
+                        name="check-circle"
+                        size={14}
+                        color={accentColor}
+                      />
+                    ) : null}
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </SettingsSection>
 
         <SettingsSection
           icon="palette-outline"
           title="Presets"
-          description="Vibrant dark-mode themes."
+          description="Curated accent colors paired with your App Look."
           accentColor={accentColor}
         >
           <View className="gap-3">
@@ -154,8 +253,10 @@ export default function AppearanceSettingsScreen() {
                   onPress={() => void handlePresetSelection(preset.id)}
                   className="flex-row items-center justify-between px-4 py-3 border rounded-xl"
                   style={{
-                    borderColor: selected ? accentColor : "#3F3F46",
-                    backgroundColor: selected ? `${accentColor}18` : "#252525",
+                    borderColor: selected ? accentColor : colors.border,
+                    backgroundColor: selected
+                      ? `${accentColor}18`
+                      : colors.card,
                   }}
                 >
                   <View className="flex-1">
@@ -167,8 +268,11 @@ export default function AppearanceSettingsScreen() {
                     </Text>
                   </View>
                   <View
-                    className="w-5 h-5 ml-3 border rounded-full border-white/30"
-                    style={{ backgroundColor: preset.accent }}
+                    className="w-5 h-5 ml-3 border rounded-full"
+                    style={{
+                      backgroundColor: preset.accent,
+                      borderColor: colors.border,
+                    }}
                   />
                 </TouchableOpacity>
               );
@@ -179,8 +283,8 @@ export default function AppearanceSettingsScreen() {
               disabled={paywallBusy}
               className="flex-row items-center justify-between px-4 py-3 border rounded-xl"
               style={{
-                borderColor: isDiscoMode ? accentColor : "#3F3F46",
-                backgroundColor: isDiscoMode ? `${accentColor}18` : "#252525",
+                borderColor: isDiscoMode ? accentColor : colors.border,
+                backgroundColor: isDiscoMode ? `${accentColor}18` : colors.card,
               }}
             >
               <View className="flex-1 pr-2">
@@ -198,8 +302,11 @@ export default function AppearanceSettingsScreen() {
                 {DISCO_THEME_COLORS.slice(0, 4).map((color) => (
                   <View
                     key={color}
-                    className="w-4 h-4 border rounded-full border-white/30"
-                    style={{ backgroundColor: color }}
+                    className="w-4 h-4 border rounded-full"
+                    style={{
+                      backgroundColor: color,
+                      borderColor: colors.border,
+                    }}
                   />
                 ))}
               </View>
@@ -233,7 +340,7 @@ export default function AppearanceSettingsScreen() {
             disabled={paywallBusy}
             className="flex-row items-center justify-center px-4 py-3.5 mt-5 rounded-pill"
             style={{
-              backgroundColor: clampAccentForDarkMode(draftAccent).hex,
+              backgroundColor: previewApplyColors.accent,
               opacity: paywallBusy ? 0.65 : 1,
             }}
           >
@@ -241,11 +348,14 @@ export default function AppearanceSettingsScreen() {
               <MaterialCommunityIcons
                 name="crown"
                 size={16}
-                color="#121212"
+                color={previewApplyColors.onAccent}
                 style={{ marginRight: 6 }}
               />
             ) : null}
-            <Text className="text-sm text-center font-outfit-bold text-mine-bg">
+            <Text
+              className="text-sm text-center font-outfit-bold"
+              style={{ color: previewApplyColors.onAccent }}
+            >
               {paywallBusy
                 ? "Loading..."
                 : isPro
@@ -259,7 +369,7 @@ export default function AppearanceSettingsScreen() {
             className="px-4 py-3 mt-3 border rounded-pill border-mine-border"
           >
             <Text className="text-sm text-center font-outfit-semibold text-mine-white">
-              Reset to Classic Green
+              Reset to Classic Green &amp; Obsidian Dark
             </Text>
           </TouchableOpacity>
         </SettingsSection>

@@ -90,7 +90,7 @@ export function PronunciationCheckModal({
   targetLanguage,
   onClose,
 }: PronunciationCheckModalProps) {
-  const { accentColor } = useTheme();
+  const { accentColor, colors } = useTheme();
   const insets = useSafeAreaInsets();
   const posthog = usePostHog();
   const { isPro, isPaidPro, presentPaywall } = usePurchases();
@@ -478,7 +478,10 @@ export function PronunciationCheckModal({
                       opacity: paywallBusy ? 0.65 : 1,
                     }}
                   >
-                    <Text className="text-sm font-outfit-bold text-[#121212]">
+                    <Text
+                      className="text-sm font-outfit-bold"
+                      style={{ color: colors.onAccent }}
+                    >
                       {paywallBusy ? "Loading..." : "Unlock Encore"}
                     </Text>
                   </TouchableOpacity>
@@ -628,7 +631,7 @@ export function PronunciationCheckModal({
                               </Text>
                             </View>
                             {w.note ? (
-                              <Text className="mt-0.5 text-[11px] font-sans text-zinc-200">
+                              <Text className="mt-0.5 text-[11px] font-sans text-mine-white">
                                 {w.note}
                               </Text>
                             ) : null}

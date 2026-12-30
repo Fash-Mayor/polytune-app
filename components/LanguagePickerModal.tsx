@@ -31,7 +31,7 @@ export function LanguagePickerModal({
   onSelect,
   onClose,
 }: LanguagePickerModalProps) {
-  const { accentColor } = useTheme();
+  const { accentColor, colors } = useTheme();
   const insets = useSafeAreaInsets();
   const isOnboarding = mode === "onboarding";
   const [draftLanguage, setDraftLanguage] =
@@ -117,7 +117,7 @@ export function LanguagePickerModal({
                       borderColor: isSelected ? accentColor : "#2A2A2A",
                       backgroundColor: isSelected
                         ? `${accentColor}16`
-                        : "#1E1E1E",
+                        : colors.surface,
                     }}
                     accessibilityRole="button"
                     accessibilityState={{ selected: isSelected }}

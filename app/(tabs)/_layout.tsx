@@ -5,7 +5,7 @@ import { useTheme } from "../../hooks/useTheme";
 import { useLearning } from "../../hooks/useLearning";
 
 export default function TabLayout() {
-  const { accentColor } = useTheme();
+  const { accentColor, colors } = useTheme();
   const { dueCount } = useLearning();
   const insets = useSafeAreaInsets();
   const bottomInset = Math.max(insets.bottom, 10);
@@ -15,7 +15,7 @@ export default function TabLayout() {
       screenOptions={{
         headerShown: false,
         tabBarStyle: {
-          backgroundColor: "#121212",
+          backgroundColor: colors.bg,
           borderTopColor: accentColor,
           borderTopWidth: 1,
           height: 62 + bottomInset,
@@ -23,7 +23,7 @@ export default function TabLayout() {
           paddingTop: 8,
         },
         tabBarActiveTintColor: accentColor,
-        tabBarInactiveTintColor: "#71717A",
+        tabBarInactiveTintColor: colors.dim,
         tabBarLabelStyle: {
           fontSize: 11,
           fontFamily: "Outfit_600SemiBold",
@@ -52,7 +52,7 @@ export default function TabLayout() {
             dueCount > 0 ? (dueCount > 99 ? "99+" : dueCount) : undefined,
           tabBarBadgeStyle: {
             backgroundColor: accentColor,
-            color: "#121212",
+            color: colors.onAccent,
             fontSize: 10,
             fontFamily: "Outfit_700Bold",
           },

@@ -67,7 +67,7 @@ export function StudyModePickerModal({
   onSelectMode,
   onClose,
 }: StudyModePickerModalProps) {
-  const { accentColor } = useTheme();
+  const { accentColor, colors } = useTheme();
   const insets = useSafeAreaInsets();
 
   return (
@@ -133,15 +133,19 @@ export function StudyModePickerModal({
                   activeOpacity={0.8}
                   className="flex-row items-center p-3.5 border rounded-2xl"
                   style={{
-                    borderColor: selected ? accentColor : "#3F3F46",
-                    backgroundColor: selected ? `${accentColor}1C` : "#1E1E1E",
+                    borderColor: selected ? accentColor : colors.border,
+                    backgroundColor: selected
+                      ? `${accentColor}1C`
+                      : colors.surface,
                     opacity: disabledBlur ? 0.45 : 1,
                   }}
                 >
                   <View
                     className="items-center justify-center w-10 h-10 mr-3 rounded-xl"
                     style={{
-                      backgroundColor: selected ? `${accentColor}28` : "#252525",
+                      backgroundColor: selected
+                        ? `${accentColor}28`
+                        : colors.card,
                     }}
                   >
                     <MaterialCommunityIcons

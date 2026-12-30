@@ -25,7 +25,7 @@ export default function WelcomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width, height, logoSize, isCompact } = useResponsiveLayout();
-  const { accentColor } = useTheme();
+  const { accentColor, colors } = useTheme();
   const [checking, setChecking] = useState(true);
 
   const goToAppIfPermitted = useCallback(
@@ -203,7 +203,7 @@ export default function WelcomeScreen() {
             <MaterialCommunityIcons
               name="headphones"
               size={20}
-              color="#121212"
+              color={colors.onAccent}
             />
             <Text
               numberOfLines={1}
@@ -212,11 +212,12 @@ export default function WelcomeScreen() {
               maxFontSizeMultiplier={1.2}
               adjustsFontSizeToFit
               minimumFontScale={0.85}
-              className="ml-2 text-base font-outfit-bold text-mine-bg"
+              className="ml-2 text-base font-outfit-bold"
               style={{
                 fontFamily: "Outfit_700Bold",
                 includeFontPadding: false,
                 flexShrink: 1,
+                color: colors.onAccent,
               }}
             >
               Enable Notification Access

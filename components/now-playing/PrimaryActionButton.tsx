@@ -13,7 +13,7 @@ export function PrimaryActionButton({
   onPress,
   compact = false,
 }: PrimaryActionButtonProps) {
-  const { accentColor } = useTheme();
+  const { accentColor, colors } = useTheme();
 
   return (
     <TouchableOpacity
@@ -29,12 +29,12 @@ export function PrimaryActionButton({
       <MaterialCommunityIcons
         name={hasTrack ? "text-box-search-outline" : "music-circle-outline"}
         size={compact ? 18 : 20}
-        color="#121212"
+        color={colors.onAccent}
         style={{ marginRight: 8 }}
       />
       <Text
-        className="font-outfit-bold text-[#121212]"
-        style={{ fontSize: compact ? 15 : 16 }}
+        className="font-outfit-bold"
+        style={{ fontSize: compact ? 15 : 16, color: colors.onAccent }}
       >
         {hasTrack ? "View Lyrics" : "Check What's Playing"}
       </Text>

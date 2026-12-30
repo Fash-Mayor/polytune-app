@@ -30,7 +30,7 @@ export function LearningLevelModal({
   visible,
   onClose,
 }: LearningLevelModalProps) {
-  const { accentColor } = useTheme();
+  const { accentColor, colors } = useTheme();
   const insets = useSafeAreaInsets();
   const posthog = usePostHog();
   const { learnerLevel, levelQuizPasses, setLearnerLevel } = useLearning();
@@ -239,10 +239,10 @@ export function LearningLevelModal({
                     activeOpacity={0.82}
                     className="flex-row items-start p-4 border rounded-2xl"
                     style={{
-                      borderColor: selected ? accentColor : "#3F3F46",
+                      borderColor: selected ? accentColor : colors.border,
                       backgroundColor: selected
                         ? `${accentColor}1C`
-                        : "#1E1E1E",
+                        : colors.surface,
                     }}
                   >
                     <View className="flex-1 pr-3">

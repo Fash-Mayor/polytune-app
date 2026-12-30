@@ -148,7 +148,7 @@ export function ShareLyricsCardModal({
 }: ShareLyricsCardModalProps) {
   const insets = useSafeAreaInsets();
   const posthog = usePostHog();
-  const { accentColor, themeMode, isDiscoMode } = useTheme();
+  const { accentColor, colors, themeMode, isDiscoMode } = useTheme();
 
   const cardRef = useRef<View>(null);
   const [cardAccent, setCardAccent] = useState(accentColor);
@@ -739,15 +739,18 @@ export function ShareLyricsCardModal({
               }}
             >
               {sharing ? (
-                <ActivityIndicator size="small" color="#121212" />
+                <ActivityIndicator size="small" color={colors.onAccent} />
               ) : (
                 <>
                   <MaterialCommunityIcons
                     name="share-variant"
                     size={19}
-                    color="#121212"
+                    color={colors.onAccent}
                   />
-                  <Text className="ml-2 text-sm font-outfit-bold text-[#121212]">
+                  <Text
+                    className="ml-2 text-sm font-outfit-bold"
+                    style={{ color: colors.onAccent }}
+                  >
                     Share Lyrics Card
                   </Text>
                 </>

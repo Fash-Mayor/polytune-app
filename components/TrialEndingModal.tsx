@@ -152,7 +152,7 @@ export function TrialEndingModal({
                   Your Progress Is Safe
                 </Text>
               </View>
-              <Text className="text-xs leading-4 font-sans text-zinc-200">
+              <Text className="text-xs leading-4 font-sans text-mine-white">
                 {savedSummary}
               </Text>
             </View>
@@ -170,7 +170,7 @@ export function TrialEndingModal({
                       color={accentColor}
                       style={{ marginTop: 1 }}
                     />
-                    <Text className="flex-1 ml-2 text-xs leading-4 font-sans text-zinc-200">
+                    <Text className="flex-1 ml-2 text-xs leading-4 font-sans text-mine-white">
                       {perk}
                     </Text>
                   </View>

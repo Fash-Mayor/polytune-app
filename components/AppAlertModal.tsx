@@ -29,7 +29,7 @@ export function AppAlertModal({
   onBackdropDismiss,
 }: AppAlertModalProps) {
   const insets = useSafeAreaInsets();
-  const { accentColor } = useTheme();
+  const { accentColor, colors } = useTheme();
   const lastHapticIdRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -124,9 +124,10 @@ export function AppAlertModal({
         <Text
           numberOfLines={1}
           adjustsFontSizeToFit
+          style={isPrimary ? { color: colors.onAccent } : undefined}
           className={`text-sm text-center ${
             isPrimary
-              ? "font-outfit-bold text-[#121212]"
+              ? "font-outfit-bold"
               : isDestructive
                 ? "font-outfit-bold text-white"
                 : "font-outfit-semibold text-mine-white"

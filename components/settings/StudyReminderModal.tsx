@@ -32,7 +32,7 @@ export function StudyReminderModal({
   visible,
   onClose,
 }: StudyReminderModalProps) {
-  const { accentColor } = useTheme();
+  const { accentColor, colors } = useTheme();
   const insets = useSafeAreaInsets();
   const posthog = usePostHog();
   const { studyReminder, setStudyReminder } = usePreferences();
@@ -221,7 +221,7 @@ export function StudyReminderModal({
                 value={studyReminder.enabled}
                 disabled={busy}
                 onValueChange={(val) => void handleToggleEnabled(val)}
-                trackColor={{ false: "#3F3F46", true: `${accentColor}88` }}
+                trackColor={{ false: colors.border, true: `${accentColor}88` }}
                 thumbColor={studyReminder.enabled ? accentColor : "#E4E4E7"}
               />
             </View>
@@ -266,8 +266,10 @@ export function StudyReminderModal({
                     activeOpacity={0.8}
                     className="items-center flex-1 px-1 py-2 border rounded-xl"
                     style={{
-                      borderColor: selected ? accentColor : "#3F3F46",
-                      backgroundColor: selected ? `${accentColor}1E` : "#1E1E1E",
+                      borderColor: selected ? accentColor : colors.border,
+                      backgroundColor: selected
+                        ? `${accentColor}1E`
+                        : colors.surface,
                     }}
                   >
                     <Text

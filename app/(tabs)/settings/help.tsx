@@ -228,7 +228,7 @@ export default function HelpSettingsScreen() {
                         className="w-1.5 h-1.5 mt-1.5 rounded-full"
                         style={{ backgroundColor: accentColor }}
                       />
-                      <Text className="flex-1 ml-2.5 text-xs leading-5 font-sans text-zinc-200">
+                      <Text className="flex-1 ml-2.5 text-xs leading-5 font-sans text-mine-white">
                         {bullet}
                       </Text>
                     </View>

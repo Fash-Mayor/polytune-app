@@ -22,6 +22,7 @@ import { usePurchases } from "../../../hooks/usePurchases";
 import {
   DISCO_THEME_COLORS,
   THEME_PRESETS,
+  THEME_SURFACES,
 } from "../../../constants/themePresets";
 
 const LINE_KIND_LABELS: Record<LineKind, string> = {
@@ -95,7 +96,8 @@ function SectionHeader({ label }: { label: string }) {
 export default function SettingsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { accentColor, themeMode, isDiscoMode, isCustomTheme } = useTheme();
+  const { accentColor, surface, themeMode, isDiscoMode, isCustomTheme } =
+    useTheme();
   const {
     karaokeMode,
     lineLayout,
@@ -126,6 +128,10 @@ export default function SettingsScreen() {
       ? `Custom (${accentColor.toUpperCase()})`
       : (THEME_PRESETS.find((preset) => preset.id === themeMode)?.name ??
         "Classic Green");
+
+  const activeSurfaceLabel =
+    THEME_SURFACES.find((entry) => entry.id === surface)?.name ??
+    "Obsidian Dark";
 
   const activeLayoutSummary = lineLayout
     .map((kind) => LINE_KIND_LABELS[kind])
@@ -203,7 +209,7 @@ export default function SettingsScreen() {
       <SettingsLinkCard
         icon="palette-outline"
         title="Theme"
-        subtitle={`${activeThemeLabel} • Accent color & presets`}
+        subtitle={`${activeThemeLabel} • ${activeSurfaceLabel}`}
         accentColor={accentColor}
         trailingAccessory={
           isDiscoMode ? (

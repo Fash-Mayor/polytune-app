@@ -19,6 +19,7 @@ import {
 import { LearningProvider } from "../providers/LearningProvider";
 import { useAuth } from "../hooks/useAuth";
 import { usePurchases } from "../hooks/usePurchases";
+import { useTheme } from "../hooks/useTheme";
 import { SignInScreen } from "../components/SignInScreen";
 import { AppErrorBoundary } from "../components/AppErrorBoundary";
 import { EncoreDowngradeModalHost } from "../components/EncoreDowngradeModalHost";
@@ -52,8 +53,14 @@ if (SENTRY_DSN) {
 // of a route-level redirect - means a sign-out from deep inside Settings
 // drops straight back to the sign-in screen too, from any screen, since
 // it's driven by the same `user` state rather than a one-time route check.
+function ThemedStatusBar() {
+  const { colors } = useTheme();
+  return <StatusBar style={colors.isLight ? "dark" : "light"} />;
+}
+
 function Gate() {
   const { user, isLoading } = useAuth();
+  const { colors } = useTheme();
 
   if (isLoading) {
     return <View className="flex-1 bg-mine-bg" />;
@@ -67,7 +74,7 @@ function Gate() {
     <Stack
       screenOptions={{
         headerShown: false,
-        contentStyle: { backgroundColor: "#121212" },
+        contentStyle: { backgroundColor: colors.bg },
       }}
     >
       <Stack.Screen name="index" />
@@ -199,7 +206,7 @@ function RootLayout() {
             <PreferencesProvider>
               <LearningProvider>
                 <SafeAreaProvider>
-                  <StatusBar style="light" />
+                  <ThemedStatusBar />
                   <AppErrorBoundary>
                     <NotificationResponseBridge />
                     <Gate />

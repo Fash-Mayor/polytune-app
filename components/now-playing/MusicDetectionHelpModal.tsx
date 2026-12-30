@@ -28,7 +28,7 @@ export function MusicDetectionHelpModal({
   onOpenNotificationAccess,
 }: MusicDetectionHelpModalProps) {
   const insets = useSafeAreaInsets();
-  const { accentColor } = useTheme();
+  const { accentColor, colors } = useTheme();
 
   return (
     <Modal
@@ -96,7 +96,10 @@ export function MusicDetectionHelpModal({
                   className="items-center justify-center w-6 h-6 mt-0.5 mr-3 rounded-full"
                   style={{ backgroundColor: accentColor }}
                 >
-                  <Text className="text-xs font-outfit-bold text-[#121212]">
+                  <Text
+                    className="text-xs font-outfit-bold"
+                    style={{ color: colors.onAccent }}
+                  >
                     1
                   </Text>
                 </View>
@@ -142,9 +145,12 @@ export function MusicDetectionHelpModal({
                 <MaterialCommunityIcons
                   name="cog-outline"
                   size={17}
-                  color="#121212"
+                  color={colors.onAccent}
                 />
-                <Text className="ml-2 text-xs font-outfit-bold text-[#121212]">
+                <Text
+                  className="ml-2 text-xs font-outfit-bold"
+                  style={{ color: colors.onAccent }}
+                >
                   Open App Battery Settings
                 </Text>
               </TouchableOpacity>

@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { CURATED_ACCENT_SWATCHES } from "../../constants/themePresets";
+import { useTheme } from "../../hooks/useTheme";
 import {
   ACCENT_MAX_LIGHTNESS,
   ACCENT_MIN_LIGHTNESS,
@@ -16,6 +17,7 @@ import {
   hexToHsl,
   hslToHex,
   isValidHexColor,
+  resolveAppThemePalette,
 } from "../../utils/color";
 
 const HUE_STOPS = Array.from({ length: 24 }, (_, idx) =>
@@ -53,6 +55,7 @@ export function VisualColorPicker({
   onChange,
   onDragStateChange,
 }: VisualColorPickerProps) {
+  const { surface, colors } = useTheme();
   const initialHsl = useMemo(() => hexToHsl(value), []);
   const initialHue = initialHsl.h;
   const initialSat = clampSaturation(initialHsl.s || 0.8);
@@ -376,28 +379,49 @@ export function VisualColorPicker({
     }
   };
 
+  const miniPalette = resolveAppThemePalette(previewHex, surface, false);
+
   return (
     <View className="mt-4">
       {/* Live Mini Preview */}
-      <View className="p-3.5 border rounded-2xl border-mine-border bg-mine-bg">
-        <Text className="text-[10px] tracking-widest uppercase font-outfit-bold text-mine-muted">
+      <View
+        className="p-3.5 border rounded-2xl"
+        style={{
+          backgroundColor: miniPalette.bg,
+          borderColor: miniPalette.border,
+        }}
+      >
+        <Text
+          className="text-[10px] tracking-widest uppercase font-outfit-bold"
+          style={{ color: miniPalette.muted }}
+        >
           Live Preview
         </Text>
         <Text
           className="mt-2 text-base font-outfit-bold"
-          style={{ color: previewHex }}
+          style={{ color: miniPalette.accent }}
         >
           君の声を聴かせて
         </Text>
-        <Text className="mt-0.5 text-xs font-sans text-mine-muted">
+        <Text
+          className="mt-0.5 text-xs font-sans"
+          style={{ color: miniPalette.muted }}
+        >
           Let me hear your voice
         </Text>
         <View
           className="self-start flex-row items-center px-4 py-2 mt-3 rounded-pill"
-          style={{ backgroundColor: previewHex }}
+          style={{ backgroundColor: miniPalette.accent }}
         >
-          <MaterialCommunityIcons name="translate" size={14} color="#121212" />
-          <Text className="ml-1.5 text-xs font-outfit-bold text-[#121212]">
+          <MaterialCommunityIcons
+            name="translate"
+            size={14}
+            color={miniPalette.onAccent}
+          />
+          <Text
+            className="ml-1.5 text-xs font-outfit-bold"
+            style={{ color: miniPalette.onAccent }}
+          >
             Start Translation
           </Text>
         </View>
@@ -436,7 +460,7 @@ export function VisualColorPicker({
               className="items-center justify-center w-9 h-9 border rounded-full"
               style={{
                 backgroundColor: swatch.hex,
-                borderColor: selected ? "#FFFFFF" : "rgba(255,255,255,0.22)",
+                borderColor: selected ? colors.text : colors.border,
                 borderWidth: selected ? 2.5 : 1,
               }}
             >

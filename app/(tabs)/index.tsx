@@ -24,6 +24,8 @@ import Animated, {
 import { useIsFocused, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePostHog } from "posthog-react-native";
+import { vars } from "nativewind";
+import { DARK_STAGE_CSS_VARS } from "../../utils/color";
 import { FloatingLyricActions } from "../../components/now-playing/FloatingLyricActions";
 import { KaraokeBackdrop } from "../../components/now-playing/KaraokeBackdrop";
 import { LyricDeepDiveModal } from "../../components/now-playing/LyricDeepDiveModal";
@@ -104,7 +106,8 @@ export default function NowPlayingScreen() {
   const router = useRouter();
   const isScreenFocused = useIsFocused();
   const insets = useSafeAreaInsets();
-  const { accentColor } = useTheme();
+  const { accentColor, rawAccentColor, colors } = useTheme();
+  const karaokeStageVarsStyle = useMemo(() => vars(DARK_STAGE_CSS_VARS), []);
   const {
     karaokeMode,
     lineLayout,
@@ -347,7 +350,7 @@ export default function NowPlayingScreen() {
   const dominantColor = useDominantColor(
     karaokeMode ? track?.albumArt : undefined,
   );
-  const lyricsBackgroundColor = karaokeMode ? dominantColor : "#121212";
+  const lyricsBackgroundColor = karaokeMode ? dominantColor : colors.bg;
 
   useEffect(() => {
     if (!track?.title) {
@@ -1906,6 +1909,7 @@ export default function NowPlayingScreen() {
         }
         style={[
           lyricsAnimatedStyle,
+          karaokeMode ? karaokeStageVarsStyle : undefined,
           {
             position: "absolute",
             top: insets.top + squeezedHeaderHeight,
@@ -1913,7 +1917,7 @@ export default function NowPlayingScreen() {
             right: 0,
             bottom: 0,
             // Karaoke Mode: themed by the album art's dominant color
-            // instead of flat black. Falls back to mine-bg when off.
+            // instead of flat black. Falls back to theme bg when off.
             backgroundColor: lyricsBackgroundColor,
           },
         ]}
@@ -1929,7 +1933,7 @@ export default function NowPlayingScreen() {
             active={karaokeMode && lyricsVisible}
             albumArt={track?.albumArt}
             dominantColor={dominantColor}
-            accentColor={accentColor}
+            accentColor={karaokeMode ? rawAccentColor : accentColor}
           />
         </View>
 
@@ -2227,7 +2231,10 @@ export default function NowPlayingScreen() {
                   className="px-2.5 py-1 ml-2 rounded-pill"
                   style={{ backgroundColor: accentColor }}
                 >
-                  <Text className="text-[11px] font-outfit-bold text-[#121212]">
+                  <Text
+                    className="text-[11px] font-outfit-bold"
+                    style={{ color: colors.onAccent }}
+                  >
                     Quiz
                   </Text>
                 </View>
@@ -2287,7 +2294,10 @@ export default function NowPlayingScreen() {
                   opacity: shareSelectedIndices.length === 0 ? 0.45 : 1,
                 }}
               >
-                <Text className="text-xs font-outfit-bold text-[#121212]">
+                <Text
+                  className="text-xs font-outfit-bold"
+                  style={{ color: colors.onAccent }}
+                >
                   Preview
                 </Text>
               </TouchableOpacity>

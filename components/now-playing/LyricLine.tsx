@@ -41,6 +41,7 @@ type LyricLineProps = {
   karaokeProximity?: KaraokeProximity;
   karaokeSweep?: KaraokeSweepConfig | null;
   accentColor: string;
+  onAccentColor?: string;
   studyMode?: StudyMode;
   isLineRevealed?: boolean;
   isLineSelected?: boolean;
@@ -87,6 +88,7 @@ export const LyricLine = memo(function LyricLine({
   karaokeProximity,
   karaokeSweep = null,
   accentColor,
+  onAccentColor = "#121212",
   studyMode = "learn",
   isLineRevealed = false,
   isLineSelected = false,
@@ -530,7 +532,10 @@ export const LyricLine = memo(function LyricLine({
               }
             >
               {isShareSelected && shareSelectionOrder !== null ? (
-                <Text className="text-xs font-outfit-bold text-[#121212]">
+                <Text
+                  className="text-xs font-outfit-bold"
+                  style={{ color: onAccentColor }}
+                >
                   {shareSelectionOrder}
                 </Text>
               ) : null}

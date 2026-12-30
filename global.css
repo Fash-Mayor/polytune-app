@@ -1,3 +1,14 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+:root {
+  --mine-bg: 18 18 18;
+  --mine-surface: 30 30 30;
+  --mine-card: 37 37 37;
+  --mine-input: 42 42 42;
+  --mine-text: 255 255 255;
+  --mine-muted: 161 161 170;
+  --mine-dim: 113 113 122;
+  --mine-border: 63 63 70;
+}

@@ -66,7 +66,7 @@ export function LyricDeepDiveModal({
   onTogglePlayback,
   onClose,
 }: LyricDeepDiveModalProps) {
-  const { accentColor } = useTheme();
+  const { accentColor, colors } = useTheme();
   const insets = useSafeAreaInsets();
   const posthog = usePostHog();
   const { isPro, presentPaywall } = usePurchases();
@@ -534,10 +534,10 @@ export function LyricDeepDiveModal({
                       disabled={isLineSaved || savingKey === "line"}
                       className="flex-row items-center px-3 py-1.5 rounded-pill border"
                       style={{
-                        borderColor: isLineSaved ? accentColor : "#3F3F46",
+                        borderColor: isLineSaved ? accentColor : colors.border,
                         backgroundColor: isLineSaved
                           ? `${accentColor}22`
-                          : "#1E1E1E",
+                          : colors.surface,
                       }}
                     >
                       {savingKey === "line" ? (
@@ -547,7 +547,7 @@ export function LyricDeepDiveModal({
                           <MaterialCommunityIcons
                             name={isLineSaved ? "bookmark-check" : "bookmark-plus-outline"}
                             size={15}
-                            color={isLineSaved ? accentColor : "#FFFFFF"}
+                            color={isLineSaved ? accentColor : colors.text}
                           />
                           <Text
                             className="ml-1.5 text-xs font-outfit-semibold"
@@ -699,8 +699,8 @@ export function LyricDeepDiveModal({
                                       backgroundColor: "#10B98122",
                                     }
                                   : {
-                                      borderColor: "#3F3F46",
-                                      backgroundColor: "#1E1E1E",
+                                      borderColor: colors.border,
+                                      backgroundColor: colors.surface,
                                     }
                               }
                               accessibilityLabel={
@@ -731,7 +731,7 @@ export function LyricDeepDiveModal({
                                   ? accentColor
                                   : tok.isKeyVocab
                                     ? `${accentColor}77`
-                                    : "#3F3F46",
+                                    : colors.border,
                                 backgroundColor: saved
                                   ? `${accentColor}22`
                                   : "#121212",
@@ -816,7 +816,7 @@ export function LyricDeepDiveModal({
                                 {exPron.readingLine}
                               </Text>
                             ) : null}
-                            <Text className="mt-1.5 text-sm font-sans text-zinc-200">
+                            <Text className="mt-1.5 text-sm font-sans text-mine-white">
                               {ex.translation}
                             </Text>
                             <View className="mt-2.5">

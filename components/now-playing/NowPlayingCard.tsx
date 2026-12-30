@@ -34,7 +34,7 @@ export function NowPlayingCard({
 }: NowPlayingCardProps) {
   const hasArt = isValidAlbumArtUri(track?.albumArt);
   const progress = durationMs > 0 ? Math.min(positionMs / durationMs, 1) : 0;
-  const { accentColor } = useTheme();
+  const { accentColor, colors } = useTheme();
   const sideBtnSize = isCompact ? 42 : 48;
 
   return (
@@ -46,9 +46,11 @@ export function NowPlayingCard({
             width: artSize,
             height: artSize,
             borderRadius: 24,
-            backgroundColor: "#1E1E1E",
+            backgroundColor: colors.surface,
             borderWidth: 1,
-            borderColor: "rgba(255,255,255,0.08)",
+            borderColor: colors.isLight
+              ? "rgba(20,20,22,0.08)"
+              : "rgba(255,255,255,0.08)",
             shadowColor: "#000000",
             shadowOpacity: 0.45,
             shadowRadius: 20,
@@ -105,7 +107,11 @@ export function NowPlayingCard({
       >
         <View
           className="w-full h-1.5 overflow-hidden rounded-full"
-          style={{ backgroundColor: "rgba(255,255,255,0.12)" }}
+          style={{
+            backgroundColor: colors.isLight
+              ? "rgba(20,20,22,0.10)"
+              : "rgba(255,255,255,0.12)",
+          }}
         >
           <View
             className="h-full rounded-full"
@@ -147,7 +153,9 @@ export function NowPlayingCard({
               width: sideBtnSize,
               height: sideBtnSize,
               borderRadius: sideBtnSize / 2,
-              backgroundColor: "rgba(255,255,255,0.08)",
+              backgroundColor: colors.isLight
+                ? "rgba(20,20,22,0.08)"
+                : "rgba(255,255,255,0.08)",
               opacity: track ? 1 : 0.4,
             }}
             accessibilityLabel="Previous track"
@@ -155,7 +163,7 @@ export function NowPlayingCard({
             <MaterialCommunityIcons
               name="skip-previous"
               size={isCompact ? 20 : 22}
-              color="#E4E4E7"
+              color={colors.text}
             />
           </TouchableOpacity>
 
@@ -167,7 +175,7 @@ export function NowPlayingCard({
             style={{
               width: playButtonSize,
               height: playButtonSize,
-              backgroundColor: "#EDEDEA",
+              backgroundColor: colors.isLight ? colors.text : "#EDEDEA",
               opacity: track ? 1 : 0.55,
             }}
             accessibilityLabel={isPlaying ? "Pause" : "Play"}
@@ -175,7 +183,7 @@ export function NowPlayingCard({
             <MaterialCommunityIcons
               name={isPlaying ? "pause" : "play"}
               size={isCompact ? 26 : 30}
-              color="#121212"
+              color={colors.bg}
               style={isPlaying ? undefined : { marginLeft: 2 }}
             />
           </TouchableOpacity>
@@ -189,7 +197,9 @@ export function NowPlayingCard({
               width: sideBtnSize,
               height: sideBtnSize,
               borderRadius: sideBtnSize / 2,
-              backgroundColor: "rgba(255,255,255,0.08)",
+              backgroundColor: colors.isLight
+                ? "rgba(20,20,22,0.08)"
+                : "rgba(255,255,255,0.08)",
               opacity: track ? 1 : 0.4,
             }}
             accessibilityLabel="Next track"
@@ -197,7 +207,7 @@ export function NowPlayingCard({
             <MaterialCommunityIcons
               name="skip-next"
               size={isCompact ? 20 : 22}
-              color="#E4E4E7"
+              color={colors.text}
             />
           </TouchableOpacity>
         </View>

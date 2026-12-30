@@ -25,7 +25,7 @@ export function SqueezedTrackHeader({
   resyncing = false,
 }: SqueezedTrackHeaderProps) {
   const hasArt = isValidAlbumArtUri(track?.albumArt);
-  const { accentColor } = useTheme();
+  const { accentColor, colors } = useTheme();
 
   return (
     <Pressable
@@ -45,7 +45,7 @@ export function SqueezedTrackHeader({
           height: 44,
           borderRadius: 8,
           marginRight: 12,
-          backgroundColor: "#252525",
+          backgroundColor: colors.card,
         }}
         resizeMode="cover"
       />

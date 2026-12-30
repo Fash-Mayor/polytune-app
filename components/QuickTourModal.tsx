@@ -66,7 +66,7 @@ export function QuickTourModal({
   trialEndsAt = null,
 }: QuickTourModalProps) {
   const insets = useSafeAreaInsets();
-  const { accentColor } = useTheme();
+  const { accentColor, colors } = useTheme();
   const [step, setStep] = useState(0);
 
   useEffect(() => {
@@ -177,7 +177,7 @@ export function QuickTourModal({
                 className="h-2 rounded-full"
                 style={{
                   width: idx === step ? 20 : 8,
-                  backgroundColor: idx === step ? accentColor : "#3F3F46",
+                  backgroundColor: idx === step ? accentColor : colors.border,
                 }}
               />
             ))}

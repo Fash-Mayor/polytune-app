@@ -44,7 +44,7 @@ export function SyncIssueModal({
   onClose,
   onSubmit,
 }: SyncIssueModalProps) {
-  const { accentColor } = useTheme();
+  const { accentColor, colors } = useTheme();
   const insets = useSafeAreaInsets();
   const [note, setNote] = useState("");
   const [state, setState] = useState<SubmitState>("form");
@@ -241,9 +241,13 @@ export function SyncIssueModal({
                       className="items-center justify-center px-4 py-2 border rounded-xl min-w-[76px]"
                       style={{
                         borderColor:
-                          lyricOffsetMs !== 0 ? `${accentColor}88` : "#3F3F46",
+                          lyricOffsetMs !== 0
+                            ? `${accentColor}88`
+                            : colors.border,
                         backgroundColor:
-                          lyricOffsetMs !== 0 ? `${accentColor}1E` : "#252525",
+                          lyricOffsetMs !== 0
+                            ? `${accentColor}1E`
+                            : colors.card,
                       }}
                     >
                       <Text

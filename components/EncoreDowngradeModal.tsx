@@ -201,7 +201,7 @@ export function EncoreDowngradeModal({
                     color="#34D399"
                     style={{ marginTop: 2 }}
                   />
-                  <Text className="flex-1 ml-2 text-xs leading-4 font-sans text-zinc-200">
+                  <Text className="flex-1 ml-2 text-xs leading-4 font-sans text-mine-white">
                     {vocabSafeText}
                   </Text>
                 </View>
@@ -213,7 +213,7 @@ export function EncoreDowngradeModal({
                     color="#34D399"
                     style={{ marginTop: 2 }}
                   />
-                  <Text className="flex-1 ml-2 text-xs leading-4 font-sans text-zinc-200">
+                  <Text className="flex-1 ml-2 text-xs leading-4 font-sans text-mine-white">
                     {songsSafeText}
                   </Text>
                 </View>
@@ -225,7 +225,7 @@ export function EncoreDowngradeModal({
                     color="#34D399"
                     style={{ marginTop: 2 }}
                   />
-                  <Text className="flex-1 ml-2 text-xs leading-4 font-sans text-zinc-200">
+                  <Text className="flex-1 ml-2 text-xs leading-4 font-sans text-mine-white">
                     Your Study Depth progress ({cappedPasses}/{LEVEL_UP_QUIZ_PASS_TARGET} song quizzes passed) and free synced lyrics remain intact.
                   </Text>
                 </View>
