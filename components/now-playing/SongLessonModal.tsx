@@ -364,7 +364,7 @@ export function SongLessonModal({
             ],
           );
         } else {
-          showAppAlert("High Demand Right Now", err.message);
+          showAppAlert("Daily Limit Reached", err.message);
         }
       } else {
         showAppAlert(

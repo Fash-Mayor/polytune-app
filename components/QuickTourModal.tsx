@@ -22,7 +22,7 @@ const TOUR_SLIDES: TourSlide[] = [
       "Play any song in Spotify, YouTube Music, or your favorite player, then tap View Lyrics on the Now Playing tab.",
     highlights: [
       "Show Original, Romanised, and Translation lines together",
-      "Switch Target Translation Language anytime in Settings",
+      "Switch your explanation language anytime in Settings -> Explain Songs In",
       "Tap Sync Fix if lyrics arrive slightly early or late",
     ],
   },

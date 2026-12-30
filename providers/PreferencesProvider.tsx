@@ -25,6 +25,8 @@ export const DEFAULT_LINE_LAYOUT: LineKind[] = ["o", "tr"];
 type PreferencesContextValue = {
   karaokeMode: boolean;
   setKaraokeMode: (enabled: boolean) => void;
+  autoDetectEnabled: boolean;
+  setAutoDetectEnabled: (enabled: boolean) => void;
   lineLayout: LineKind[];
   setLineLayout: (layout: LineKind[]) => void;
   resetLineLayout: () => void;
@@ -53,6 +55,7 @@ const PREFERENCES_STORAGE_KEY = "@polytune:preferences";
 
 type StoredPreferences = {
   karaokeMode?: boolean;
+  autoDetectEnabled?: boolean;
   lineLayout?: unknown;
   targetLanguage?: unknown;
   studyMode?: unknown;
@@ -140,6 +143,7 @@ export function PreferencesProvider({
   children: React.ReactNode;
 }) {
   const [karaokeMode, setKaraokeModeState] = useState(false);
+  const [autoDetectEnabled, setAutoDetectEnabledState] = useState(true);
   const [lineLayout, setLineLayoutState] =
     useState<LineKind[]>(DEFAULT_LINE_LAYOUT);
   const [targetLanguage, setTargetLanguageState] =
@@ -169,6 +173,11 @@ export function PreferencesProvider({
         } else {
           const stored = parseStoredPreferences(storedValue);
           setKaraokeModeState(stored.karaokeMode ?? false);
+          setAutoDetectEnabledState(
+            typeof stored.autoDetectEnabled === "boolean"
+              ? stored.autoDetectEnabled
+              : true,
+          );
           setLineLayoutState(sanitizeLineLayout(stored.lineLayout));
           setTargetLanguageState(sanitizeTargetLanguage(stored.targetLanguage));
           setStudyModeState(
@@ -203,6 +212,7 @@ export function PreferencesProvider({
       PREFERENCES_STORAGE_KEY,
       JSON.stringify({
         karaokeMode,
+        autoDetectEnabled,
         lineLayout,
         targetLanguage,
         studyMode,
@@ -215,6 +225,7 @@ export function PreferencesProvider({
   }, [
     isLoaded,
     karaokeMode,
+    autoDetectEnabled,
     lineLayout,
     targetLanguage,
     studyMode,
@@ -225,6 +236,10 @@ export function PreferencesProvider({
 
   const setKaraokeMode = useCallback((enabled: boolean) => {
     setKaraokeModeState(enabled);
+  }, []);
+
+  const setAutoDetectEnabled = useCallback((enabled: boolean) => {
+    setAutoDetectEnabledState(enabled);
   }, []);
 
   const setLineLayout = useCallback((layout: LineKind[]) => {
@@ -278,6 +293,8 @@ export function PreferencesProvider({
     () => ({
       karaokeMode,
       setKaraokeMode,
+      autoDetectEnabled,
+      setAutoDetectEnabled,
       lineLayout,
       setLineLayout,
       resetLineLayout,
@@ -299,6 +316,8 @@ export function PreferencesProvider({
     [
       karaokeMode,
       setKaraokeMode,
+      autoDetectEnabled,
+      setAutoDetectEnabled,
       lineLayout,
       setLineLayout,
       resetLineLayout,

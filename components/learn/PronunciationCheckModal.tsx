@@ -460,7 +460,7 @@ export function PronunciationCheckModal({
                 />
                 <Text className="mt-3 text-lg text-center font-outfit-bold text-mine-white">
                   {quotaHit.isProCap
-                    ? "High Demand Right Now"
+                    ? "Daily Speaking Limit Reached"
                     : quotaHit.isTrialCap
                       ? "Trial Access Paused"
                       : "PolyTune Encore Required"}

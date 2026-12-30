@@ -30,6 +30,7 @@ type WheelColumnProps = {
   accessibilityLabel: string;
   selectedColor?: string;
   onSelectIndex: (index: number) => void;
+  onDragStateChange?: (dragging: boolean) => void;
 };
 
 function WheelColumn({
@@ -40,6 +41,7 @@ function WheelColumn({
   accessibilityLabel,
   selectedColor,
   onSelectIndex,
+  onDragStateChange,
 }: WheelColumnProps) {
   const scrollRef = useRef<ScrollView>(null);
   const hasLaidOutRef = useRef(false);
@@ -139,7 +141,8 @@ function WheelColumn({
     programmaticTargetRef.current = null;
     clearProgrammaticTimer();
     isMomentumRef.current = false;
-  }, [clearDragEndTimer, clearProgrammaticTimer]);
+    onDragStateChange?.(true);
+  }, [clearDragEndTimer, clearProgrammaticTimer, onDragStateChange]);
 
   const handleMomentumScrollBegin = useCallback(() => {
     isMomentumRef.current = true;
@@ -154,10 +157,11 @@ function WheelColumn({
         dragEndTimerRef.current = null;
         if (!isMomentumRef.current) {
           commitOffset(y, true);
+          onDragStateChange?.(false);
         }
       }, 70);
     },
-    [clearDragEndTimer, commitOffset],
+    [clearDragEndTimer, commitOffset, onDragStateChange],
   );
 
   const handleMomentumScrollEnd = useCallback(
@@ -165,8 +169,9 @@ function WheelColumn({
       clearDragEndTimer();
       isMomentumRef.current = false;
       commitOffset(e.nativeEvent.contentOffset.y, false);
+      onDragStateChange?.(false);
     },
-    [clearDragEndTimer, commitOffset],
+    [clearDragEndTimer, commitOffset, onDragStateChange],
   );
 
   const handlePressItem = useCallback(
@@ -194,6 +199,9 @@ function WheelColumn({
       nestedScrollEnabled
       accessibilityLabel={accessibilityLabel}
       onLayout={handleLayout}
+      onTouchStart={() => onDragStateChange?.(true)}
+      onTouchEnd={() => onDragStateChange?.(false)}
+      onTouchCancel={() => onDragStateChange?.(false)}
       onScrollBeginDrag={handleScrollBeginDrag}
       onMomentumScrollBegin={handleMomentumScrollBegin}
       onScrollEndDrag={handleScrollEndDrag}
@@ -241,6 +249,7 @@ type ScrollTimePickerProps = {
   minute: number; // 0..59
   accentColor: string;
   onChange: (hour: number, minute: number) => void;
+  onDragStateChange?: (dragging: boolean) => void;
 };
 
 export function ScrollTimePicker({
@@ -248,6 +257,7 @@ export function ScrollTimePicker({
   minute,
   accentColor,
   onChange,
+  onDragStateChange,
 }: ScrollTimePickerProps) {
   const { hour12, period } = useMemo(() => to12HourParts(hour), [hour]);
   const safeMinute = ((Math.floor(minute) % 60) + 60) % 60;
@@ -303,6 +313,7 @@ export function ScrollTimePicker({
         width={68}
         accessibilityLabel="Reminder hour"
         onSelectIndex={handleSelectHour}
+        onDragStateChange={onDragStateChange}
       />
 
       <Text
@@ -319,6 +330,7 @@ export function ScrollTimePicker({
         width={68}
         accessibilityLabel="Reminder minute"
         onSelectIndex={handleSelectMinute}
+        onDragStateChange={onDragStateChange}
       />
 
       <View className="ml-3">
@@ -330,6 +342,7 @@ export function ScrollTimePicker({
           selectedColor={accentColor}
           accessibilityLabel="AM or PM"
           onSelectIndex={handleSelectPeriod}
+          onDragStateChange={onDragStateChange}
         />
       </View>
     </View>

@@ -37,7 +37,6 @@ import {
 import { FlashcardReviewModal } from "../../components/learn/FlashcardReviewModal";
 import { LearningRecapModal } from "../../components/learn/LearningRecapModal";
 import { PronunciationPlayButtons } from "../../components/learn/PronunciationPlayButtons";
-import { StudyReminderModal } from "../../components/settings/StudyReminderModal";
 import { SpeechService } from "../../services/speechService";
 import {
   SongLessonModal,
@@ -515,7 +514,6 @@ export default function LearnScreen() {
     "briefing",
   );
   const [showRecapModal, setShowRecapModal] = useState(false);
-  const [showReminderModal, setShowReminderModal] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [paywallBusy, setPaywallBusy] = useState(false);
 
@@ -1008,7 +1006,7 @@ export default function LearnScreen() {
             </View>
 
             <TouchableOpacity
-              onPress={() => setShowReminderModal(true)}
+              onPress={() => router.push("/(tabs)/settings/notifications")}
               activeOpacity={0.82}
               className="px-3 py-1.5 rounded-pill mr-1.5"
               style={{ backgroundColor: `${accentColor}24` }}
@@ -1535,10 +1533,6 @@ export default function LearnScreen() {
         onClose={() => setShowRecapModal(false)}
       />
 
-      <StudyReminderModal
-        visible={showReminderModal}
-        onClose={() => setShowReminderModal(false)}
-      />
     </View>
   );
 }

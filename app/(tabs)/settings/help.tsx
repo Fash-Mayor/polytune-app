@@ -32,10 +32,10 @@ const HELP_SECTIONS: HelpSection[] = [
     id: "live_lyrics",
     icon: "microphone-variant",
     title: "Live Lyrics, Karaoke, Study Modes & Sync",
-    summary: "Customize lyric layers, Study Language, Karaoke stage, loops, and timing.",
+    summary: "Customize lyric layers, explanation language, Karaoke stage, loops, and timing.",
     bullets: [
       "Use Settings -> Karaoke & Lyrics Layout to reorder or toggle Original, Romanised, and Translation lines, or turn on blurred album-art Karaoke Mode.",
-      "Change your Study Language anytime in Settings -> Study Language — it sets the language for translations, Deep Dives, Song Lessons, and Quizzes.",
+      "Change the language for translations, Deep Dives, Song Lessons, and Quizzes anytime in Settings -> Explain Songs In.",
       "Use the floating bottom bar on lyrics to switch Study Modes (Learn, Blur, Smart Cloze, Immersion), set a Chorus A/B Loop, save tracks Offline (Encore), or open Sync Fix to nudge timing (-5.0s to +5.0s) and report drift.",
     ],
   },
@@ -70,7 +70,7 @@ const HELP_SECTIONS: HelpSection[] = [
       "Choose your starting Learning Level in Settings -> Learning Level. Every Deep Dive, Song Lesson, and Quiz adapts its explanation depth to your setting.",
       "Pass 30 unique song quizzes (≥80%) at your current depth as a milestone to unlock deeper grammar & nuance breakdowns — or adjust depth freely anytime.",
       "Save words as Flashcards on the Learn tab (FSRS spaced repetition), or mark easy words as Known so they never take up deck slots.",
-      "Set a daily Study Reminder for any exact time using the scrollable time picker (or quick presets) in Settings -> Study Reminders — it only nudges when cards are due or your streak is at risk.",
+      "Set a daily Study Reminder for any exact time using the scrollable time picker (or quick presets) in Settings -> Notifications & Reminders — where you can also pause Auto-Detect or manage Android Notification Access.",
     ],
   },
   {

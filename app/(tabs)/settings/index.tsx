@@ -6,7 +6,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Constants from "expo-constants";
 import { LanguagePickerModal } from "../../../components/LanguagePickerModal";
 import { LearningLevelModal } from "../../../components/settings/LearningLevelModal";
-import { StudyReminderModal } from "../../../components/settings/StudyReminderModal";
 import { getTargetLanguageMeta } from "../../../constants/languages";
 import {
   LEARNER_LEVEL_META,
@@ -100,6 +99,7 @@ export default function SettingsScreen() {
     useTheme();
   const {
     karaokeMode,
+    autoDetectEnabled,
     lineLayout,
     targetLanguage,
     setTargetLanguage,
@@ -107,7 +107,6 @@ export default function SettingsScreen() {
   } = usePreferences();
   const [showLanguagePicker, setShowLanguagePicker] = useState(false);
   const [showLevelModal, setShowLevelModal] = useState(false);
-  const [showReminderModal, setShowReminderModal] = useState(false);
   const { user } = useAuth();
   const { isPaidPro, isTrialActive } = usePurchases();
   const { learnerLevel, levelQuizPasses } = useLearning();
@@ -185,7 +184,7 @@ export default function SettingsScreen() {
 
       <SettingsLinkCard
         icon="translate"
-        title="Study Language"
+        title="Explain Songs In"
         subtitle={`${activeLanguageLabel} • Translations, lessons, quizzes & AI notes`}
         accentColor={accentColor}
         trailingAccessory={
@@ -270,11 +269,11 @@ export default function SettingsScreen() {
 
       <SettingsLinkCard
         icon="bell-ring-outline"
-        title="Study Reminders"
+        title="Notifications & Reminders"
         subtitle={
           studyReminder.enabled
-            ? `Daily at ${formatReminderTime(studyReminder.hour, studyReminder.minute)} • Only when due or streak at risk`
-            : "Off • Gentle nudges when lyric flashcards are due"
+            ? `Daily at ${formatReminderTime(studyReminder.hour, studyReminder.minute)} • Auto-detect ${autoDetectEnabled ? "On" : "Paused"}`
+            : `Reminders off • Auto-detect ${autoDetectEnabled ? "On" : "Paused"}`
         }
         accentColor={accentColor}
         trailingAccessory={
@@ -292,7 +291,7 @@ export default function SettingsScreen() {
             </View>
           ) : null
         }
-        onPress={() => setShowReminderModal(true)}
+        onPress={() => navigateTo("/settings/notifications")}
       />
 
       <SectionHeader label="Account & About" />
@@ -322,11 +321,6 @@ export default function SettingsScreen() {
         selectedLanguage={targetLanguage}
         onSelect={setTargetLanguage}
         onClose={() => setShowLanguagePicker(false)}
-      />
-
-      <StudyReminderModal
-        visible={showReminderModal}
-        onClose={() => setShowReminderModal(false)}
       />
 
       <LearningLevelModal

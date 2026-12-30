@@ -110,6 +110,8 @@ export default function NowPlayingScreen() {
   const karaokeStageVarsStyle = useMemo(() => vars(DARK_STAGE_CSS_VARS), []);
   const {
     karaokeMode,
+    autoDetectEnabled,
+    setAutoDetectEnabled,
     lineLayout,
     targetLanguage,
     studyMode,
@@ -275,6 +277,7 @@ export default function NowPlayingScreen() {
         setHasNotificationAccess(granted);
         if (granted) {
           if (justGranted) {
+            setAutoDetectEnabled(true);
             setInputMode("auto");
           }
           void AsyncStorage.removeItem("@polytune:notif_access_skipped").catch(
@@ -295,23 +298,24 @@ export default function NowPlayingScreen() {
     return () => sub.remove();
   }, []);
 
+  const canAutoDetect = hasNotificationAccess && autoDetectEnabled;
   const {
     track: detectedTrack,
     isPlaying,
     osPositionMs,
     refresh,
   } = useMediaSession({
-    enabled: hasNotificationAccess,
+    enabled: canAutoDetect,
   });
-  const isManualMode = !hasNotificationAccess || inputMode === "manual";
-  const isAutoSessionActive = hasNotificationAccess && inputMode === "auto";
+  const isManualMode = !canAutoDetect || inputMode === "manual";
+  const isAutoSessionActive = canAutoDetect && inputMode === "auto";
   const hasDetectedTrack = Boolean(detectedTrack?.title?.trim());
   const hasManualTrack = Boolean(manualTrack?.title?.trim());
   const track = isAutoSessionActive ? detectedTrack : manualTrack;
 
   useEffect(() => {
     const MODE_SLIDE_MS = 280;
-    if (!hasNotificationAccess) {
+    if (!canAutoDetect) {
       modeProgress.value = 0;
       return;
     }
@@ -319,7 +323,7 @@ export default function NowPlayingScreen() {
       duration: MODE_SLIDE_MS,
       easing: Easing.out(Easing.cubic),
     });
-  }, [hasNotificationAccess, inputMode, modeProgress]);
+  }, [canAutoDetect, inputMode, modeProgress]);
   const trackKey = track ? `${track.title}::${track.artist}` : null;
   const isPlayingRef = useRef(isPlaying);
   isPlayingRef.current = isAutoSessionActive ? isPlaying : false;
@@ -505,14 +509,14 @@ export default function NowPlayingScreen() {
   );
 
   const silentSessionResync = useCallback(async () => {
-    if (!hasNotificationAccess) return;
+    if (!canAutoDetect) return;
     try {
       await refresh();
       await resync();
     } catch {
       // Ignore transient OS media session lookup failures during auto-sync
     }
-  }, [hasNotificationAccess, refresh, resync]);
+  }, [canAutoDetect, refresh, resync]);
 
   const prevAppIsActiveRef = useRef(appIsActive);
   const prevFocusedRef = useRef(isScreenFocused);
@@ -527,14 +531,14 @@ export default function NowPlayingScreen() {
       (returnedToForeground || regainedFocus) &&
       appIsActive &&
       isScreenFocused &&
-      hasNotificationAccess
+      canAutoDetect
     ) {
       void silentSessionResync();
     }
   }, [
     appIsActive,
     isScreenFocused,
-    hasNotificationAccess,
+    canAutoDetect,
     silentSessionResync,
   ]);
 
@@ -1579,7 +1583,7 @@ export default function NowPlayingScreen() {
           </View>
         ) : null}
 
-        {!hasNotificationAccess ? (
+        {!canAutoDetect ? (
           <View className="flex-row items-center justify-between px-3.5 py-2.5 mx-4 mt-2 mb-1 border rounded-2xl border-mine-border bg-mine-card">
             <View className="flex-row items-center flex-1 min-w-0 pr-2">
               <MaterialCommunityIcons
@@ -1592,11 +1596,20 @@ export default function NowPlayingScreen() {
                 numberOfLines={1}
                 style={{ flexShrink: 1, includeFontPadding: false }}
               >
-                Auto-detect is off
+                {hasNotificationAccess
+                  ? "Auto-detect is paused"
+                  : "Auto-detect is off"}
               </Text>
             </View>
             <TouchableOpacity
-              onPress={() => setShowNotificationDisclosure(true)}
+              onPress={() => {
+                if (hasNotificationAccess) {
+                  setAutoDetectEnabled(true);
+                  setInputMode("auto");
+                } else {
+                  setShowNotificationDisclosure(true);
+                }
+              }}
               activeOpacity={0.82}
               className="px-3 py-1 border rounded-pill"
               style={{
@@ -1604,13 +1617,17 @@ export default function NowPlayingScreen() {
                 backgroundColor: `${accentColor}1E`,
               }}
               accessibilityRole="button"
-              accessibilityLabel="Enable auto-detect notification access"
+              accessibilityLabel={
+                hasNotificationAccess
+                  ? "Turn on music auto-detect"
+                  : "Enable auto-detect notification access"
+              }
             >
               <Text
                 className="text-[11px] font-outfit-bold"
                 style={{ color: accentColor }}
               >
-                Enable
+                {hasNotificationAccess ? "Turn On" : "Enable"}
               </Text>
             </TouchableOpacity>
           </View>
@@ -1736,7 +1753,7 @@ export default function NowPlayingScreen() {
           </View>
         )}
 
-        {!hasNotificationAccess ? (
+        {!canAutoDetect ? (
           <>
             <View className="flex-1 min-h-0">
               <ManualTrackCard

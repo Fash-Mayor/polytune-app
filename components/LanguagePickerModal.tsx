@@ -84,12 +84,12 @@ export function LanguagePickerModal({
               />
             </View>
             <Text className="text-xl text-center font-outfit-bold text-mine-white">
-              {isOnboarding ? "Choose Your Study Language" : "Study Language"}
+              {isOnboarding ? "Explain Songs In..." : "Explain Songs In"}
             </Text>
             <Text className="mt-1 text-sm text-center font-sans text-mine-muted">
               {isOnboarding
-                ? "Sets the language for lyric translations, Deep Dives, song briefings, quizzes, and speaking feedback. You can change this anytime in Settings."
-                : "Choose the language for lyric translations, Deep Dives, song briefings, quizzes, and speaking feedback."}
+                ? "Translations, grammar notes, and quizzes will be written in this language. You can change this anytime in Settings."
+                : "Translations, grammar notes, and quizzes will be written in this language."}
             </Text>
           </View>
 
@@ -114,7 +114,7 @@ export function LanguagePickerModal({
                     activeOpacity={0.75}
                     className="flex-row items-center px-3.5 py-3 border rounded-2xl bg-mine-input"
                     style={{
-                      borderColor: isSelected ? accentColor : "#2A2A2A",
+                      borderColor: isSelected ? accentColor : colors.border,
                       backgroundColor: isSelected
                         ? `${accentColor}16`
                         : colors.surface,
@@ -128,13 +128,13 @@ export function LanguagePickerModal({
                       style={{
                         backgroundColor: isSelected
                           ? `${accentColor}2A`
-                          : "#2A2A2A",
+                          : colors.input,
                       }}
                     >
                       <Text
                         className="text-xs font-outfit-bold"
                         style={{
-                          color: isSelected ? accentColor : "#D4D4D8",
+                          color: isSelected ? accentColor : colors.muted,
                         }}
                       >
                         {lang.shortLabel}
