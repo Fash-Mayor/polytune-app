@@ -7,7 +7,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon } from "../ui/AppIcon";
 import type { LineKind, LyricLine, LyricsSource } from "../../types/lyrics";
 import type { StudyMode } from "../../types/learning";
 import type { LoopRange } from "../../utils/loopController";
@@ -638,7 +638,7 @@ export function LyricsList({
           style={{ top: 14 }}
         >
           <View className="flex-row items-center px-3 py-1.5 border rounded-pill border-mine-border bg-mine-card">
-            <MaterialCommunityIcons
+            <AppIcon
               name={lyricsSource === "user" ? "account-music-outline" : "sync-off"}
               size={14}
               color={accentColor}
@@ -733,7 +733,7 @@ export function LyricsList({
           {showDeepDiveHint ? (
             <View className="flex-row items-center justify-between px-3.5 py-2.5 mb-6 border rounded-2xl border-mine-border bg-mine-card/90">
               <View className="flex-row items-center flex-1 pr-2">
-                <MaterialCommunityIcons
+                <AppIcon
                   name="auto-fix"
                   size={15}
                   color={accentColor}
@@ -756,7 +756,7 @@ export function LyricsList({
                   hitSlop={10}
                   accessibilityLabel="Dismiss tip"
                 >
-                  <MaterialCommunityIcons
+                  <AppIcon
                     name="close"
                     size={16}
                     color="#71717A"

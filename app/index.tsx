@@ -8,7 +8,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon } from "../components/ui/AppIcon";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useResponsiveLayout } from "../hooks/useResponsiveLayout";
@@ -154,7 +154,7 @@ export default function WelcomeScreen() {
                 className="items-center justify-center w-8 h-8 mr-3 rounded-lg"
                 style={{ backgroundColor: `${accentColor}1E` }}
               >
-                <MaterialCommunityIcons
+                <AppIcon
                   name="shield-check-outline"
                   size={18}
                   color={accentColor}
@@ -173,7 +173,7 @@ export default function WelcomeScreen() {
 
             <View className="flex-row items-start pt-3 mt-3 border-t border-mine-border">
               <View className="items-center justify-center w-8 h-8 mr-3 rounded-lg bg-amber-500/15">
-                <MaterialCommunityIcons
+                <AppIcon
                   name="information-outline"
                   size={18}
                   color="#F59E0B"
@@ -200,7 +200,7 @@ export default function WelcomeScreen() {
             accessibilityRole="button"
             accessibilityLabel="Enable notification access"
           >
-            <MaterialCommunityIcons
+            <AppIcon
               name="headphones"
               size={20}
               color={colors.onAccent}

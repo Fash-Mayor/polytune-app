@@ -7,7 +7,7 @@ import {
   View,
   type LayoutChangeEvent,
 } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon } from "../ui/AppIcon";
 import { CURATED_ACCENT_SWATCHES } from "../../constants/themePresets";
 import { useTheme } from "../../hooks/useTheme";
 import {
@@ -413,7 +413,7 @@ export function VisualColorPicker({
           className="self-start flex-row items-center px-4 py-2 mt-3 rounded-pill"
           style={{ backgroundColor: miniPalette.accent }}
         >
-          <MaterialCommunityIcons
+          <AppIcon
             name="translate"
             size={14}
             color={miniPalette.onAccent}
@@ -465,7 +465,7 @@ export function VisualColorPicker({
               }}
             >
               {selected ? (
-                <MaterialCommunityIcons
+                <AppIcon
                   name="check"
                   size={16}
                   color="#121212"
@@ -560,7 +560,7 @@ export function VisualColorPicker({
         activeOpacity={0.75}
         className="flex-row items-center self-start mt-4"
       >
-        <MaterialCommunityIcons
+        <AppIcon
           name={showAdvancedHex ? "chevron-up" : "chevron-down"}
           size={16}
           color="#A1A1AA"

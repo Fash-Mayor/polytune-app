@@ -9,6 +9,8 @@ class ExpoAmbientListenerModule extends NativeModule<{
   refreshActiveSession: () => Promise<MediaEvent>;
   isNotificationAccessEnabled: () => Promise<boolean>;
   openNotificationAccessSettings: () => Promise<void>;
+  canScheduleExactAlarms: () => Promise<boolean>;
+  openExactAlarmSettings: () => Promise<void>;
 }> {
   async togglePlayback(): Promise<void> {}
 
@@ -35,6 +37,12 @@ class ExpoAmbientListenerModule extends NativeModule<{
   }
 
   async openNotificationAccessSettings(): Promise<void> {}
+
+  async canScheduleExactAlarms(): Promise<boolean> {
+    return true;
+  }
+
+  async openExactAlarmSettings(): Promise<void> {}
 }
 
 export default registerWebModule(

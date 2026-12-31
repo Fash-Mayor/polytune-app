@@ -9,7 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon } from "../ui/AppIcon";
 import { useTheme } from "../../hooks/useTheme";
 import {
   formatSuggestionDuration,
@@ -164,7 +164,7 @@ export function ManualTrackCard({
                 backgroundColor: `${accentColor}20`,
               }}
             >
-              <MaterialCommunityIcons
+              <AppIcon
                 name="music-note-plus"
                 size={isCompact ? 24 : 28}
                 color={accentColor}
@@ -291,7 +291,7 @@ export function ManualTrackCard({
                             </Text>
                           </View>
                         ) : null}
-                        <MaterialCommunityIcons
+                        <AppIcon
                           name="chevron-right"
                           size={16}
                           color="#71717A"
@@ -315,7 +315,7 @@ export function ManualTrackCard({
               accessibilityRole="button"
               accessibilityLabel="View lyrics and study"
             >
-              <MaterialCommunityIcons
+              <AppIcon
                 name="magnify"
                 size={19}
                 color="#121212"
@@ -343,7 +343,7 @@ export function ManualTrackCard({
                     activeOpacity={0.78}
                     className="flex-row items-center max-w-full px-3 py-1.5 border rounded-full border-mine-border bg-mine-card"
                   >
-                    <MaterialCommunityIcons
+                    <AppIcon
                       name="history"
                       size={13}
                       color={accentColor}

@@ -1,6 +1,6 @@
 import React, { memo, useCallback, useEffect } from "react";
 import { Pressable, Text, TouchableOpacity, View } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon } from "../ui/AppIcon";
 import * as Haptics from "expo-haptics";
 import Animated, {
   Easing,
@@ -360,7 +360,7 @@ export const LyricLine = memo(function LyricLine({
                     } px-3 py-1.5 mt-1.5 border rounded-xl border-mine-border bg-mine-card/80`}
                     style={{ opacity: isDimmed ? 0.35 : 0.85 }}
                   >
-                    <MaterialCommunityIcons
+                    <AppIcon
                       name="eye-off-outline"
                       size={14}
                       color="#A1A1AA"
@@ -562,7 +562,7 @@ export const LyricLine = memo(function LyricLine({
                     backgroundColor: `${accentColor}1E`,
                   }}
                 >
-                  <MaterialCommunityIcons
+                  <AppIcon
                     name="star-four-points"
                     size={16}
                     color={accentColor}
@@ -595,7 +595,7 @@ export const LyricLine = memo(function LyricLine({
                 : "rgba(18, 18, 22, 0.88)",
             }}
           >
-            <MaterialCommunityIcons
+            <AppIcon
               name="star-four-points"
               size={14}
               color={accentColor}

@@ -7,7 +7,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon } from "../ui/AppIcon";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../../hooks/useTheme";
 import { usePurchases } from "../../hooks/usePurchases";
@@ -220,7 +220,7 @@ export function FlashcardReviewModal({
             className="h-10 w-10 items-center justify-center rounded-full border border-mine-border bg-mine-surface"
             accessibilityLabel="Close review session"
           >
-            <MaterialCommunityIcons name="close" size={20} color={colors.text} />
+            <AppIcon name="close" size={20} color={colors.text} />
           </TouchableOpacity>
 
           <View className="items-center">
@@ -237,7 +237,7 @@ export function FlashcardReviewModal({
           <View className="h-10 w-10 items-center justify-center">
             {currentStreak > 0 ? (
               <View className="flex-row items-center gap-0.5 rounded-full bg-mine-surface px-2 py-1 border border-mine-border">
-                <MaterialCommunityIcons
+                <AppIcon
                   name="fire"
                   size={14}
                   color="#F97316"
@@ -271,7 +271,7 @@ export function FlashcardReviewModal({
                 borderColor: accentColor,
               }}
             >
-              <MaterialCommunityIcons
+              <AppIcon
                 name="check-decagram"
                 size={42}
                 color={accentColor}
@@ -289,7 +289,7 @@ export function FlashcardReviewModal({
 
             <View className="mt-6 w-full flex-row gap-3">
               <View className="flex-1 items-center rounded-2xl border border-mine-border bg-mine-surface p-4">
-                <MaterialCommunityIcons
+                <AppIcon
                   name="cards-outline"
                   size={22}
                   color={accentColor}
@@ -310,7 +310,7 @@ export function FlashcardReviewModal({
               </View>
 
               <View className="flex-1 items-center rounded-2xl border border-mine-border bg-mine-surface p-4">
-                <MaterialCommunityIcons
+                <AppIcon
                   name="fire"
                   size={22}
                   color="#F97316"
@@ -469,7 +469,7 @@ export function FlashcardReviewModal({
                         activeOpacity={0.75}
                         className="mt-3 flex-row items-center gap-1.5 rounded-full border border-mine-border bg-mine-card px-3 py-1.5"
                       >
-                        <MaterialCommunityIcons
+                        <AppIcon
                           name="eye-outline"
                           size={14}
                           color="#A1A1AA"
@@ -510,7 +510,7 @@ export function FlashcardReviewModal({
                       }}
                       accessibilityLabel="Check your pronunciation with AI"
                     >
-                      <MaterialCommunityIcons
+                      <AppIcon
                         name="microphone-outline"
                         size={15}
                         color={accentColor}
@@ -543,7 +543,7 @@ export function FlashcardReviewModal({
                     ) : null}
 
                     <View className="mt-3 flex-row items-center gap-1.5">
-                      <MaterialCommunityIcons
+                      <AppIcon
                         name="music-note"
                         size={14}
                         color={accentColor}
@@ -598,7 +598,7 @@ export function FlashcardReviewModal({
                           </Text>
                         ) : null}
                         <View className="mt-3 flex-row items-center gap-1.5">
-                          <MaterialCommunityIcons
+                          <AppIcon
                             name="music-note"
                             size={14}
                             color={accentColor}

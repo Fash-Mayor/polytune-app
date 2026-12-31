@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Text, View } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon, type AppIconName } from "../ui/AppIcon";
 
 export function SettingsSection({
   icon,
@@ -9,7 +9,7 @@ export function SettingsSection({
   accentColor,
   children,
 }: {
-  icon: keyof typeof MaterialCommunityIcons.glyphMap;
+  icon: AppIconName;
   title: string;
   description: string;
   accentColor: string;
@@ -30,7 +30,7 @@ export function SettingsSection({
           className="p-3 rounded-full"
           style={{ backgroundColor: `${accentColor}22` }}
         >
-          <MaterialCommunityIcons name={icon} size={24} color={accentColor} />
+          <AppIcon name={icon} size={24} color={accentColor} weight="duotone" />
         </View>
       </View>
       {children}

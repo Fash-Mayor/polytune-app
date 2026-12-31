@@ -1,6 +1,6 @@
 import React from "react";
 import { Text, TouchableOpacity, View } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon } from "../ui/AppIcon";
 import { useTheme } from "../../hooks/useTheme";
 import type { SongMasteryBreakdown } from "../../types/learning";
 
@@ -47,7 +47,7 @@ export function SongStudyBar({
         {hasExactMastery ? (
           <View>
             <View className="flex-row items-center gap-1.5">
-              <MaterialCommunityIcons
+              <AppIcon
                 name="check-decagram"
                 size={14}
                 color={accentColor}
@@ -82,7 +82,7 @@ export function SongStudyBar({
           </View>
         ) : hasLocalMatches ? (
           <View className="flex-row items-center gap-1.5">
-            <MaterialCommunityIcons
+            <AppIcon
               name="book-open-page-variant-outline"
               size={14}
               color={accentColor}
@@ -106,7 +106,7 @@ export function SongStudyBar({
           </View>
         ) : (
           <View className="flex-row items-center gap-1.5">
-            <MaterialCommunityIcons
+            <AppIcon
               name="book-open-page-variant-outline"
               size={14}
               color={colors.muted}
@@ -135,7 +135,7 @@ export function SongStudyBar({
             : "Unlock Song Lesson and Quiz"
         }
       >
-        <MaterialCommunityIcons
+        <AppIcon
           name="school-outline"
           size={15}
           color={accentColor}

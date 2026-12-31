@@ -1,4 +1,4 @@
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon, type AppIconName } from "./ui/AppIcon";
 import {
   ActivityIndicator,
   Modal,
@@ -27,7 +27,7 @@ export type EncoreFeatureKey =
 type FeatureSpotlight = {
   title: string;
   subtitle: string;
-  icon: keyof typeof MaterialCommunityIcons.glyphMap;
+  icon: AppIconName;
 };
 
 const FEATURE_SPOTLIGHTS: Record<EncoreFeatureKey, FeatureSpotlight> = {
@@ -191,7 +191,7 @@ export function EncoreComparisonModal({
                 className="flex-row items-center px-2.5 py-1 rounded-full"
                 style={{ backgroundColor: `${accentColor}22` }}
               >
-                <MaterialCommunityIcons
+                <AppIcon
                   name="crown"
                   size={14}
                   color={accentColor}
@@ -218,7 +218,7 @@ export function EncoreComparisonModal({
                   className="items-center justify-center w-8 h-8 rounded-full bg-mine-input"
                   accessibilityLabel="Close Encore comparison"
                 >
-                  <MaterialCommunityIcons name="close" size={18} color="#A1A1AA" />
+                  <AppIcon name="close" size={18} color="#A1A1AA" />
                 </TouchableOpacity>
               )}
             </View>
@@ -238,10 +238,11 @@ export function EncoreComparisonModal({
                 className="items-center justify-center w-8 h-8 mr-3 rounded-full"
                 style={{ backgroundColor: `${accentColor}28` }}
               >
-                <MaterialCommunityIcons
+                <AppIcon
                   name={spotlight.icon}
                   size={17}
                   color={accentColor}
+                  weight="duotone"
                 />
               </View>
               <View className="flex-1">
@@ -334,7 +335,7 @@ export function EncoreComparisonModal({
                 <ActivityIndicator size="small" color="#121212" />
               ) : (
                 <>
-                  <MaterialCommunityIcons
+                  <AppIcon
                     name="crown"
                     size={17}
                     color="#121212"

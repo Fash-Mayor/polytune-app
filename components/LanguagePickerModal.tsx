@@ -7,7 +7,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon } from "./ui/AppIcon";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../hooks/useTheme";
 import {
@@ -77,7 +77,7 @@ export function LanguagePickerModal({
               className="items-center justify-center mb-3 rounded-full w-14 h-14"
               style={{ backgroundColor: `${accentColor}22` }}
             >
-              <MaterialCommunityIcons
+              <AppIcon
                 name="translate"
                 size={28}
                 color={accentColor}
@@ -159,7 +159,7 @@ export function LanguagePickerModal({
                     </View>
 
                     {isSelected ? (
-                      <MaterialCommunityIcons
+                      <AppIcon
                         name="check-circle"
                         size={22}
                         color={accentColor}

@@ -11,7 +11,7 @@ import {
   View,
 } from "react-native";
 import { showAppAlert } from "../../utils/appAlert";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon } from "../../components/ui/AppIcon";
 import * as Haptics from "expo-haptics";
 import Animated, {
   Easing,
@@ -1403,7 +1403,7 @@ export default function NowPlayingScreen() {
       className={`flex-row items-center justify-between px-3.5 py-2.5 mx-4 border rounded-2xl border-mine-border/80 bg-mine-surface ${addBottomMargin ? "mb-3" : ""}`}
     >
       <View className="flex-row items-center flex-1 min-w-0 pr-2.5">
-        <MaterialCommunityIcons
+        <AppIcon
           name="book-open-page-variant-outline"
           size={16}
           color={status.hasActivity ? accentColor : "#A1A1AA"}
@@ -1432,7 +1432,7 @@ export default function NowPlayingScreen() {
         }}
         accessibilityLabel="Open Song Lesson and Quiz"
       >
-        <MaterialCommunityIcons
+        <AppIcon
           name="school-outline"
           size={14}
           color={accentColor}
@@ -1505,7 +1505,7 @@ export default function NowPlayingScreen() {
             }
           >
             <View className="flex-row items-center flex-1 min-w-0 pr-2">
-              <MaterialCommunityIcons
+              <AppIcon
                 name="timer-sand"
                 size={16}
                 color={
@@ -1548,7 +1548,7 @@ export default function NowPlayingScreen() {
                 hitSlop={10}
                 accessibilityLabel="Dismiss trial ending notice"
               >
-                <MaterialCommunityIcons name="close" size={16} color="#A1A1AA" />
+                <AppIcon name="close" size={16} color="#A1A1AA" />
               </TouchableOpacity>
             </View>
           </View>
@@ -1561,7 +1561,7 @@ export default function NowPlayingScreen() {
             }}
           >
             <View className="flex-row items-center flex-1 pr-2">
-              <MaterialCommunityIcons
+              <AppIcon
                 name="crown"
                 size={16}
                 color={accentColor}
@@ -1579,7 +1579,7 @@ export default function NowPlayingScreen() {
               hitSlop={10}
               accessibilityLabel="Dismiss trial notice"
             >
-              <MaterialCommunityIcons name="close" size={16} color="#A1A1AA" />
+              <AppIcon name="close" size={16} color="#A1A1AA" />
             </TouchableOpacity>
           </View>
         ) : null}
@@ -1587,7 +1587,7 @@ export default function NowPlayingScreen() {
         {!canAutoDetect ? (
           <View className="flex-row items-center justify-between px-3.5 py-2.5 mx-4 mt-2 mb-1 border rounded-2xl border-mine-border bg-mine-card">
             <View className="flex-row items-center flex-1 min-w-0 pr-2">
-              <MaterialCommunityIcons
+              <AppIcon
                 name="bell-off-outline"
                 size={16}
                 color="#A1A1AA"
@@ -1684,7 +1684,7 @@ export default function NowPlayingScreen() {
                 accessibilityState={{ selected: inputMode === "auto" }}
                 accessibilityLabel="Auto-detect Now Playing"
               >
-                <MaterialCommunityIcons
+                <AppIcon
                   name="headphones"
                   size={14}
                   color={inputMode === "auto" ? accentColor : "#A1A1AA"}
@@ -1729,7 +1729,7 @@ export default function NowPlayingScreen() {
                 accessibilityState={{ selected: inputMode === "manual" }}
                 accessibilityLabel="Search a song manually"
               >
-                <MaterialCommunityIcons
+                <AppIcon
                   name="magnify"
                   size={15}
                   color={inputMode === "manual" ? accentColor : "#A1A1AA"}
@@ -1849,7 +1849,7 @@ export default function NowPlayingScreen() {
                         accessibilityRole="button"
                         accessibilityLabel="Not detecting your music?"
                       >
-                        <MaterialCommunityIcons
+                        <AppIcon
                           name="help-circle-outline"
                           size={14}
                           color="#A1A1AA"
@@ -1869,7 +1869,7 @@ export default function NowPlayingScreen() {
                         accessibilityRole="button"
                         accessibilityLabel="Search a song manually"
                       >
-                        <MaterialCommunityIcons
+                        <AppIcon
                           name="magnify"
                           size={14}
                           color={accentColor}
@@ -1996,7 +1996,7 @@ export default function NowPlayingScreen() {
             ) : !showLoading ? (
               quotaExceeded ? (
                 <View className="items-center justify-center flex-1 px-8">
-                  <MaterialCommunityIcons name="star-outline" size={40} color={accentColor} />
+                  <AppIcon name="star-outline" size={40} color={accentColor} />
                   <Text className="mt-4 text-lg text-center font-outfit-bold text-mine-white">
                     Daily free limit reached
                   </Text>
@@ -2079,7 +2079,7 @@ export default function NowPlayingScreen() {
               style={{ bottom: shareSelectionMode ? 92 : 84 }}
             >
               <View className="flex-row items-center px-4 py-2.5 border rounded-pill border-mine-border bg-mine-card">
-                <MaterialCommunityIcons
+                <AppIcon
                   name="alert-circle-outline"
                   size={16}
                   color={accentColor}
@@ -2103,7 +2103,7 @@ export default function NowPlayingScreen() {
                   className="items-center justify-center w-8 h-8 mr-2.5 rounded-full"
                   style={{ backgroundColor: `${accentColor}22` }}
                 >
-                  <MaterialCommunityIcons
+                  <AppIcon
                     name="repeat"
                     size={17}
                     color={accentColor}
@@ -2153,7 +2153,7 @@ export default function NowPlayingScreen() {
                   className="items-center justify-center w-8 h-8 mr-2.5 rounded-full"
                   style={{ backgroundColor: `${accentColor}22` }}
                 >
-                  <MaterialCommunityIcons
+                  <AppIcon
                     name="repeat-once"
                     size={17}
                     color={accentColor}
@@ -2184,7 +2184,7 @@ export default function NowPlayingScreen() {
                   className="px-2.5 py-1.5 border rounded-pill border-mine-border bg-mine-input"
                   accessibilityLabel="Restart loop from line A"
                 >
-                  <MaterialCommunityIcons
+                  <AppIcon
                     name="restart"
                     size={15}
                     color={accentColor}
@@ -2224,7 +2224,7 @@ export default function NowPlayingScreen() {
                   className="items-center justify-center w-8 h-8 mr-2.5 rounded-full"
                   style={{ backgroundColor: `${accentColor}22` }}
                 >
-                  <MaterialCommunityIcons
+                  <AppIcon
                     name="lightning-bolt"
                     size={17}
                     color={accentColor}
@@ -2263,7 +2263,7 @@ export default function NowPlayingScreen() {
                 className="ml-1.5"
                 accessibilityLabel="Dismiss quiz prompt"
               >
-                <MaterialCommunityIcons name="close" size={16} color="#A1A1AA" />
+                <AppIcon name="close" size={16} color="#A1A1AA" />
               </TouchableOpacity>
             </View>
           ) : null}

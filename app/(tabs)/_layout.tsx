@@ -1,5 +1,5 @@
 import { Tabs } from "expo-router";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon } from "../../components/ui/AppIcon";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../../hooks/useTheme";
 import { useLearning } from "../../hooks/useLearning";
@@ -35,11 +35,12 @@ export default function TabLayout() {
         name="index"
         options={{
           title: "Now Playing",
-          tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons
+          tabBarIcon: ({ focused, color, size }) => (
+            <AppIcon
               name="music-circle"
               size={size + 2}
               color={color}
+              weight={focused ? "duotone" : "regular"}
             />
           ),
         }}
@@ -56,11 +57,12 @@ export default function TabLayout() {
             fontSize: 10,
             fontFamily: "Outfit_700Bold",
           },
-          tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons
+          tabBarIcon: ({ focused, color, size }) => (
+            <AppIcon
               name="book-open-variant"
               size={size}
               color={color}
+              weight={focused ? "duotone" : "regular"}
             />
           ),
         }}
@@ -69,11 +71,12 @@ export default function TabLayout() {
         name="feedback"
         options={{
           title: "Feedback",
-          tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons
+          tabBarIcon: ({ focused, color, size }) => (
+            <AppIcon
               name="message-text-outline"
               size={size}
               color={color}
+              weight={focused ? "duotone" : "regular"}
             />
           ),
         }}
@@ -82,11 +85,12 @@ export default function TabLayout() {
         name="settings"
         options={{
           title: "Settings",
-          tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons
+          tabBarIcon: ({ focused, color, size }) => (
+            <AppIcon
               name="cog-outline"
               size={size}
               color={color}
+              weight={focused ? "duotone" : "regular"}
             />
           ),
         }}

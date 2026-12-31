@@ -1,6 +1,6 @@
 import React, { useCallback } from "react";
 import { Text, TouchableOpacity, View } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon } from "../ui/AppIcon";
 import { useTheme } from "../../hooks/useTheme";
 import {
   SpeechService,
@@ -67,7 +67,7 @@ export function PronunciationPlayButtons({
           isNormalActive ? "Stop pronunciation" : `Listen to ${text}`
         }
       >
-        <MaterialCommunityIcons
+        <AppIcon
           name={isNormalActive ? "stop" : "volume-high"}
           size={isMd ? 15 : 13}
           color={isNormalActive ? accentColor : colors.text}
@@ -99,7 +99,7 @@ export function PronunciationPlayButtons({
             : `Listen slowly (0.7x) to ${text}`
         }
       >
-        <MaterialCommunityIcons
+        <AppIcon
           name={isSlowActive ? "stop" : "speedometer-slow"}
           size={isMd ? 14 : 12}
           color={isSlowActive ? accentColor : colors.muted}

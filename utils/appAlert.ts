@@ -1,4 +1,4 @@
-import type { MaterialCommunityIcons } from "@expo/vector-icons";
+import type { AppIconName } from "../components/ui/AppIcon";
 
 export type AppAlertButtonStyle = "default" | "cancel" | "destructive";
 
@@ -10,7 +10,7 @@ export type AppAlertButton = {
 
 export type AppAlertTone = "default" | "success" | "warning" | "error" | "encore";
 
-export type AppAlertIconName = keyof typeof MaterialCommunityIcons.glyphMap;
+export type AppAlertIconName = AppIconName;
 
 export type AppAlertOptions = {
   tone?: AppAlertTone;

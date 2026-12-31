@@ -9,7 +9,7 @@ import {
   Pressable,
 } from "react-native";
 import { useState } from "react";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon } from "../../components/ui/AppIcon";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   MAX_BUG_DETAILS_CHARS,
@@ -196,7 +196,7 @@ export default function FeedbackScreen() {
           className="flex-1 items-center rounded-xl border border-mine-border bg-mine-card p-4"
           style={type === "bug" ? { borderColor: accentColor } : undefined}
         >
-          <MaterialCommunityIcons
+          <AppIcon
             name="bug-outline"
             size={22}
             color={type === "bug" ? accentColor : "#71717A"}
@@ -215,7 +215,7 @@ export default function FeedbackScreen() {
           className="flex-1 items-center rounded-xl border border-mine-border bg-mine-card p-4"
           style={type === "lyrics" ? { borderColor: accentColor } : undefined}
         >
-          <MaterialCommunityIcons
+          <AppIcon
             name="file-upload-outline"
             size={22}
             color={type === "lyrics" ? accentColor : "#71717A"}
@@ -378,7 +378,7 @@ export default function FeedbackScreen() {
                       : `${accentColor}22`,
                 }}
               >
-                <MaterialCommunityIcons
+                <AppIcon
                   name={
                     notice?.variant === "error"
                       ? "alert-circle-outline"

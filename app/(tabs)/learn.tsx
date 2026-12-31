@@ -10,7 +10,7 @@ import {
   View,
 } from "react-native";
 import { showAppAlert } from "../../utils/appAlert";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon } from "../../components/ui/AppIcon";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { usePostHog } from "posthog-react-native";
@@ -158,7 +158,7 @@ const VocabCardRow = React.memo(function VocabCardRow({
             }
           >
             {badge.tone === "known" ? (
-              <MaterialCommunityIcons
+              <AppIcon
                 name="check-decagram"
                 size={12}
                 color="#10B981"
@@ -185,7 +185,7 @@ const VocabCardRow = React.memo(function VocabCardRow({
             className="h-8 w-8 items-center justify-center rounded-full bg-mine-card"
             accessibilityLabel={`Delete ${item.term}`}
           >
-            <MaterialCommunityIcons
+            <AppIcon
               name="trash-can-outline"
               size={16}
               color="#A1A1AA"
@@ -217,7 +217,7 @@ const VocabCardRow = React.memo(function VocabCardRow({
           </View>
         ) : null}
         <View className="flex-1 flex-row items-center gap-1">
-          <MaterialCommunityIcons
+          <AppIcon
             name="music-note"
             size={12}
             color="#71717A"
@@ -226,7 +226,7 @@ const VocabCardRow = React.memo(function VocabCardRow({
             {item.songTitle} — {item.songArtist}
           </Text>
         </View>
-        <MaterialCommunityIcons
+        <AppIcon
           name={isExpanded ? "chevron-up" : "chevron-down"}
           size={16}
           color="#71717A"
@@ -307,7 +307,7 @@ const VocabCardRow = React.memo(function VocabCardRow({
                     }
               }
             >
-              <MaterialCommunityIcons
+              <AppIcon
                 name={item.manuallyKnown ? "refresh" : "check-circle-outline"}
                 size={13}
                 color={item.manuallyKnown ? "#10B981" : colors.text}
@@ -420,7 +420,7 @@ const SongCardRow = React.memo(function SongCardRow({
       {item.hasLesson ? (
         <View className="mt-3.5 pt-3 border-t border-mine-border/70 flex-row items-center justify-between gap-2">
           <View className="flex-row items-center gap-1.5 flex-1">
-            <MaterialCommunityIcons
+            <AppIcon
               name="trophy-outline"
               size={15}
               color={item.quizAttempts > 0 ? accentColor : "#71717A"}
@@ -463,7 +463,7 @@ const SongCardRow = React.memo(function SongCardRow({
         </View>
       ) : (
         <View className="mt-3 pt-2.5 border-t border-mine-border/60 flex-row items-center gap-1.5">
-          <MaterialCommunityIcons
+          <AppIcon
             name="school-outline"
             size={14}
             color="#71717A"
@@ -837,7 +837,7 @@ export default function LearnScreen() {
               className="flex-row items-center gap-1 rounded-full border border-mine-border bg-mine-surface px-3 py-1.5"
               accessibilityLabel="Share your Learning Recap"
             >
-              <MaterialCommunityIcons
+              <AppIcon
                 name="share-variant-outline"
                 size={14}
                 color={accentColor}
@@ -852,7 +852,7 @@ export default function LearnScreen() {
                 className="flex-row items-center gap-1 rounded-full px-3 py-1"
                 style={{ backgroundColor: `${accentColor}24` }}
               >
-                <MaterialCommunityIcons
+                <AppIcon
                   name="crown-outline"
                   size={14}
                   color={accentColor}
@@ -871,7 +871,7 @@ export default function LearnScreen() {
                 activeOpacity={0.8}
                 className="flex-row items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5"
               >
-                <MaterialCommunityIcons
+                <AppIcon
                   name="crown-outline"
                   size={14}
                   color="#34D399"
@@ -887,7 +887,7 @@ export default function LearnScreen() {
                 activeOpacity={0.8}
                 className="flex-row items-center gap-1 rounded-full border border-mine-border bg-mine-surface px-3 py-1.5"
               >
-                <MaterialCommunityIcons
+                <AppIcon
                   name="crown-outline"
                   size={14}
                   color={accentColor}
@@ -914,7 +914,7 @@ export default function LearnScreen() {
                 backgroundColor: "#10B98116",
               }}
             >
-              <MaterialCommunityIcons
+              <AppIcon
                 name="check-decagram"
                 size={13}
                 color="#10B981"
@@ -925,7 +925,7 @@ export default function LearnScreen() {
               </Text>
             </View>
             <View className="flex-row items-center gap-1.5 rounded-full px-3 py-1 border border-mine-border bg-mine-surface">
-              <MaterialCommunityIcons
+              <AppIcon
                 name="school-outline"
                 size={13}
                 color={accentColor}
@@ -941,7 +941,7 @@ export default function LearnScreen() {
         {/* Stats summary bar */}
         <View className="mt-4 flex-row gap-3">
           <View className="flex-1 items-center rounded-2xl border border-mine-border bg-mine-surface py-3.5 px-2">
-            <MaterialCommunityIcons
+            <AppIcon
               name="fire"
               size={20}
               color={stats.currentStreak > 0 ? "#F97316" : "#71717A"}
@@ -953,7 +953,7 @@ export default function LearnScreen() {
           </View>
 
           <View className="flex-1 items-center rounded-2xl border border-mine-border bg-mine-surface py-3.5 px-2">
-            <MaterialCommunityIcons
+            <AppIcon
               name="cards-outline"
               size={20}
               color={dueCount > 0 ? accentColor : "#71717A"}
@@ -965,7 +965,7 @@ export default function LearnScreen() {
           </View>
 
           <View className="flex-1 items-center rounded-2xl border border-mine-border bg-mine-surface py-3.5 px-2">
-            <MaterialCommunityIcons
+            <AppIcon
               name="bookmark-outline"
               size={20}
               color={colors.text}
@@ -989,7 +989,7 @@ export default function LearnScreen() {
                 className="items-center justify-center w-8 h-8 mr-2.5 rounded-full"
                 style={{ backgroundColor: `${accentColor}20` }}
               >
-                <MaterialCommunityIcons
+                <AppIcon
                   name="bell-ring-outline"
                   size={16}
                   color={accentColor}
@@ -1024,7 +1024,7 @@ export default function LearnScreen() {
               hitSlop={8}
               accessibilityLabel="Dismiss study reminder prompt"
             >
-              <MaterialCommunityIcons name="close" size={16} color="#71717A" />
+              <AppIcon name="close" size={16} color="#71717A" />
             </TouchableOpacity>
           </View>
         ) : null}
@@ -1054,7 +1054,7 @@ export default function LearnScreen() {
                 Dives.
               </Text>
             </View>
-            <MaterialCommunityIcons
+            <AppIcon
               name="chevron-right"
               size={20}
               color={accentColor}
@@ -1072,7 +1072,7 @@ export default function LearnScreen() {
                 className="flex-row items-center justify-center gap-2 rounded-2xl py-4"
                 style={{ backgroundColor: accentColor }}
               >
-                <MaterialCommunityIcons
+                <AppIcon
                   name="play-circle-outline"
                   size={22}
                   color={colors.onAccent}
@@ -1162,7 +1162,7 @@ export default function LearnScreen() {
         {activeSection === "vocab" && vocab.length > 0 ? (
           <View className="mb-3">
             <View className="flex-row items-center rounded-xl border border-mine-border bg-mine-input px-3.5 py-2.5">
-              <MaterialCommunityIcons
+              <AppIcon
                 name="magnify"
                 size={18}
                 color="#71717A"
@@ -1181,7 +1181,7 @@ export default function LearnScreen() {
                   onPress={() => setSearchQuery("")}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
-                  <MaterialCommunityIcons
+                  <AppIcon
                     name="close-circle"
                     size={16}
                     color="#71717A"
@@ -1305,7 +1305,7 @@ export default function LearnScreen() {
             className="h-12 w-12 items-center justify-center rounded-2xl"
             style={{ backgroundColor: `${accentColor}22` }}
           >
-            <MaterialCommunityIcons
+            <AppIcon
               name="school-outline"
               size={26}
               color={accentColor}
@@ -1327,7 +1327,7 @@ export default function LearnScreen() {
             className="mt-6 flex-row items-center justify-center gap-2 rounded-2xl py-3.5"
             style={{ backgroundColor: accentColor }}
           >
-            <MaterialCommunityIcons
+            <AppIcon
               name="music-circle"
               size={20}
               color={colors.onAccent}
@@ -1346,7 +1346,7 @@ export default function LearnScreen() {
     if (vocab.length > 0 && filteredVocab.length === 0) {
       return (
         <View className="items-center rounded-2xl border border-mine-border bg-mine-surface p-8">
-          <MaterialCommunityIcons
+          <AppIcon
             name="magnify-close"
             size={32}
             color="#71717A"
@@ -1367,7 +1367,7 @@ export default function LearnScreen() {
           className="h-12 w-12 items-center justify-center rounded-2xl"
           style={{ backgroundColor: `${accentColor}22` }}
         >
-          <MaterialCommunityIcons
+          <AppIcon
             name="book-music-outline"
             size={26}
             color={accentColor}
@@ -1423,7 +1423,7 @@ export default function LearnScreen() {
           className="mt-6 flex-row items-center justify-center gap-2 rounded-2xl py-3.5"
           style={{ backgroundColor: accentColor }}
         >
-          <MaterialCommunityIcons
+          <AppIcon
             name="music-circle"
             size={20}
             color={colors.onAccent}

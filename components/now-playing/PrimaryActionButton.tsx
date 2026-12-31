@@ -1,5 +1,5 @@
 import { Text, TouchableOpacity, View } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon } from "../ui/AppIcon";
 import { useTheme } from "../../hooks/useTheme";
 
 type PrimaryActionButtonProps = {
@@ -26,7 +26,7 @@ export function PrimaryActionButton({
       }}
       accessibilityLabel={hasTrack ? "View lyrics" : "Check what's playing"}
     >
-      <MaterialCommunityIcons
+      <AppIcon
         name={hasTrack ? "text-box-search-outline" : "music-circle-outline"}
         size={compact ? 18 : 20}
         color={colors.onAccent}

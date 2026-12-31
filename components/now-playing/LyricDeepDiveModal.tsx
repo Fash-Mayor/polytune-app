@@ -9,7 +9,7 @@ import {
   View,
 } from "react-native";
 import { showAppAlert } from "../../utils/appAlert";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon } from "../ui/AppIcon";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePostHog } from "posthog-react-native";
 import { useTheme } from "../../hooks/useTheme";
@@ -376,7 +376,7 @@ export function LyricDeepDiveModal({
               className="items-center justify-center w-10 h-10 mr-3 rounded-full"
               style={{ backgroundColor: `${accentColor}22` }}
             >
-              <MaterialCommunityIcons
+              <AppIcon
                 name="auto-fix"
                 size={20}
                 color={accentColor}
@@ -419,7 +419,7 @@ export function LyricDeepDiveModal({
                 className="items-center justify-center mr-2 border rounded-full w-9 h-9 border-mine-border bg-mine-input"
                 accessibilityLabel={isPlaying ? "Pause song" : "Resume song"}
               >
-                <MaterialCommunityIcons
+                <AppIcon
                   name={isPlaying ? "pause" : "play"}
                   size={18}
                   color={colors.text}
@@ -432,7 +432,7 @@ export function LyricDeepDiveModal({
               className="items-center justify-center border rounded-full w-9 h-9 border-mine-border bg-mine-input"
               accessibilityLabel="Close AI Deep Dive"
             >
-              <MaterialCommunityIcons name="close" size={18} color="#A1A1AA" />
+              <AppIcon name="close" size={18} color="#A1A1AA" />
             </TouchableOpacity>
           </View>
 
@@ -475,7 +475,7 @@ export function LyricDeepDiveModal({
                     }}
                     accessibilityLabel="Check your pronunciation with AI"
                   >
-                    <MaterialCommunityIcons
+                    <AppIcon
                       name="microphone-outline"
                       size={15}
                       color={accentColor}
@@ -544,7 +544,7 @@ export function LyricDeepDiveModal({
                         <ActivityIndicator size="small" color={accentColor} />
                       ) : (
                         <>
-                          <MaterialCommunityIcons
+                          <AppIcon
                             name={isLineSaved ? "bookmark-check" : "bookmark-plus-outline"}
                             size={15}
                             color={isLineSaved ? accentColor : colors.text}
@@ -576,7 +576,7 @@ export function LyricDeepDiveModal({
             ) : quotaHit ? (
               /* Free daily Deep Dive limit hit -> Pro paywall */
               <View className="items-center px-4 py-6 border rounded-2xl border-mine-border bg-mine-bg">
-                <MaterialCommunityIcons
+                <AppIcon
                   name="star-outline"
                   size={36}
                   color={accentColor}
@@ -709,7 +709,7 @@ export function LyricDeepDiveModal({
                                   : `Mark ${saveTerm} as known`
                               }
                             >
-                              <MaterialCommunityIcons
+                              <AppIcon
                                 name={known ? "check-decagram" : "check-circle-outline"}
                                 size={14}
                                 color={known ? "#10B981" : "#A1A1AA"}
@@ -746,7 +746,7 @@ export function LyricDeepDiveModal({
                                 <ActivityIndicator size="small" color={accentColor} />
                               ) : (
                                 <>
-                                  <MaterialCommunityIcons
+                                  <AppIcon
                                     name={saved ? "check" : "plus"}
                                     size={14}
                                     color={saved ? accentColor : "#FFFFFF"}

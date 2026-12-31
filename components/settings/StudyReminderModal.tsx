@@ -9,7 +9,7 @@ import {
   View,
 } from "react-native";
 import { showAppAlert } from "../../utils/appAlert";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon } from "../ui/AppIcon";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePostHog } from "posthog-react-native";
 import { useTheme } from "../../hooks/useTheme";
@@ -181,7 +181,7 @@ export function StudyReminderModal({
                 className="items-center justify-center w-9 h-9 mr-3 rounded-full"
                 style={{ backgroundColor: `${accentColor}22` }}
               >
-                <MaterialCommunityIcons
+                <AppIcon
                   name="bell-ring-outline"
                   size={19}
                   color={accentColor}
@@ -202,7 +202,7 @@ export function StudyReminderModal({
               className="items-center justify-center border rounded-full w-9 h-9 border-mine-border bg-mine-input"
               accessibilityLabel="Close Study Reminders"
             >
-              <MaterialCommunityIcons name="close" size={18} color="#A1A1AA" />
+              <AppIcon name="close" size={18} color="#A1A1AA" />
             </TouchableOpacity>
           </View>
 
@@ -297,7 +297,7 @@ export function StudyReminderModal({
             {/* Live Next-Reminder Preview */}
             <View className="p-3.5 mt-5 border rounded-2xl border-mine-border bg-mine-bg">
               <View className="flex-row items-center gap-1.5">
-                <MaterialCommunityIcons
+                <AppIcon
                   name={
                     studyReminder.enabled
                       ? "calendar-clock"

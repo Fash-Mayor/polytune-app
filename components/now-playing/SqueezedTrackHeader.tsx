@@ -6,7 +6,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon } from "../ui/AppIcon";
 import { isValidAlbumArtUri, PLACEHOLDER_ART } from "../../utils/albumArt";
 import type { CurrentTrack } from "../../types/media";
 import { useTheme } from "../../hooks/useTheme";
@@ -69,7 +69,7 @@ export function SqueezedTrackHeader({
         {resyncing ? (
           <ActivityIndicator size="small" color={accentColor} />
         ) : (
-          <MaterialCommunityIcons name="sync" size={20} color={accentColor} />
+          <AppIcon name="sync" size={20} color={accentColor} />
         )}
       </TouchableOpacity>
     </Pressable>

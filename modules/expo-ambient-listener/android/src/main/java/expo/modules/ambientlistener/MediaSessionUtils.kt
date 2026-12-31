@@ -1,5 +1,7 @@
 package expo.modules.ambientlistener
 
+import android.app.AlarmManager
+import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -7,6 +9,7 @@ import android.media.AudioManager
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.view.KeyEvent
@@ -31,6 +34,33 @@ object MediaSessionUtils {
       addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
     context.startActivity(intent)
+  }
+
+  fun canScheduleExactAlarms(context: Context): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+    val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
+    return alarmManager?.canScheduleExactAlarms() == true
+  }
+
+  fun openExactAlarmSettings(context: Context) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+      val packageUri = Uri.parse("package:${context.packageName}")
+      try {
+        val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, packageUri).apply {
+          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+        return
+      } catch (_: ActivityNotFoundException) {
+        // Fall through to app details screen on OEMs missing the dedicated screen.
+      } catch (_: Exception) {
+        // Fall through to app details screen.
+      }
+      val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      }
+      context.startActivity(fallback)
+    }
   }
 
   fun refreshActiveSessions(context: Context) {

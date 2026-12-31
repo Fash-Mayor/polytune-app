@@ -108,6 +108,18 @@ class ExpoAmbientListenerModule : Module() {
       }
     }
 
+    AsyncFunction("canScheduleExactAlarms") {
+      val context = appContext.reactContext
+      context != null && MediaSessionUtils.canScheduleExactAlarms(context)
+    }
+
+    AsyncFunction("openExactAlarmSettings") {
+      val context = appContext.reactContext
+      if (context != null) {
+        MediaSessionUtils.openExactAlarmSettings(context)
+      }
+    }
+
     OnCreate {
       emitMediaEvent = { event ->
         sendEvent("onMediaChanged", event)

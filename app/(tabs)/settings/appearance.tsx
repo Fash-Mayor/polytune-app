@@ -8,7 +8,7 @@ import {
   View,
 } from "react-native";
 import { showAppAlert } from "../../../utils/appAlert";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon } from "../../../components/ui/AppIcon";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SettingsSection } from "../../../components/settings/SettingsSection";
 import { SettingsSubHeader } from "../../../components/settings/SettingsSubHeader";
@@ -32,7 +32,7 @@ function EncorePill({ accentColor }: { accentColor: string }) {
       className="flex-row items-center px-2 py-0.5 rounded-md"
       style={{ backgroundColor: `${accentColor}26` }}
     >
-      <MaterialCommunityIcons name="crown" size={11} color={accentColor} />
+      <AppIcon name="crown" size={11} color={accentColor} />
       <Text
         className="ml-1 text-[10px] font-outfit-bold"
         style={{ color: accentColor }}
@@ -225,7 +225,7 @@ export default function AppearanceSettingsScreen() {
                       {option.shortName}
                     </Text>
                     {selected ? (
-                      <MaterialCommunityIcons
+                      <AppIcon
                         name="check-circle"
                         size={14}
                         color={accentColor}
@@ -345,7 +345,7 @@ export default function AppearanceSettingsScreen() {
             }}
           >
             {!isPro ? (
-              <MaterialCommunityIcons
+              <AppIcon
                 name="crown"
                 size={16}
                 color={previewApplyColors.onAccent}

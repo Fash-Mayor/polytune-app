@@ -1,4 +1,4 @@
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon } from "./ui/AppIcon";
 import {
   ActivityIndicator,
   Modal,
@@ -92,7 +92,7 @@ export function TrialEndingModal({
                     : undefined
                 }
               >
-                <MaterialCommunityIcons
+                <AppIcon
                   name="timer-sand"
                   size={14}
                   color={badgeColor}
@@ -114,7 +114,7 @@ export function TrialEndingModal({
                 className="items-center justify-center w-8 h-8 rounded-full bg-mine-input"
                 accessibilityLabel="Dismiss trial reminder"
               >
-                <MaterialCommunityIcons name="close" size={18} color="#A1A1AA" />
+                <AppIcon name="close" size={18} color="#A1A1AA" />
               </TouchableOpacity>
             </View>
 
@@ -143,7 +143,7 @@ export function TrialEndingModal({
           >
             <View className="p-3.5 border rounded-2xl border-emerald-500/35 bg-emerald-500/10">
               <View className="flex-row items-center mb-1.5">
-                <MaterialCommunityIcons
+                <AppIcon
                   name="shield-check-outline"
                   size={16}
                   color="#34D399"
@@ -164,7 +164,7 @@ export function TrialEndingModal({
               <View className="gap-2">
                 {ENCORE_PERKS.map((perk) => (
                   <View key={perk} className="flex-row items-start">
-                    <MaterialCommunityIcons
+                    <AppIcon
                       name="check-circle"
                       size={14}
                       color={accentColor}
@@ -194,7 +194,7 @@ export function TrialEndingModal({
                 <ActivityIndicator size="small" color="#121212" />
               ) : (
                 <>
-                  <MaterialCommunityIcons
+                  <AppIcon
                     name="crown"
                     size={17}
                     color="#121212"

@@ -12,7 +12,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon } from "./ui/AppIcon";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../hooks/useTheme";
 import { MAX_SYNC_NOTE_CHARS } from "../services/reportingService";
@@ -147,7 +147,7 @@ export function SyncIssueModal({
                 className="items-center justify-center w-14 h-14 mb-4 rounded-full"
                 style={{ backgroundColor: `${accentColor}22` }}
               >
-                <MaterialCommunityIcons
+                <AppIcon
                   name="check-circle-outline"
                   size={30}
                   color={accentColor}
@@ -176,7 +176,7 @@ export function SyncIssueModal({
                   className="items-center justify-center w-14 h-14 mb-3 rounded-full"
                   style={{ backgroundColor: `${accentColor}22` }}
                 >
-                  <MaterialCommunityIcons
+                  <AppIcon
                     name="alert-circle-outline"
                     size={28}
                     color={accentColor}

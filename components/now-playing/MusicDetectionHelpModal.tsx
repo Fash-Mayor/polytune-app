@@ -6,7 +6,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon } from "../ui/AppIcon";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../../hooks/useTheme";
 
@@ -59,7 +59,7 @@ export function MusicDetectionHelpModal({
                 className="items-center justify-center w-10 h-10 mr-3 rounded-full"
                 style={{ backgroundColor: `${accentColor}22` }}
               >
-                <MaterialCommunityIcons
+                <AppIcon
                   name="music-note-off-outline"
                   size={20}
                   color={accentColor}
@@ -81,7 +81,7 @@ export function MusicDetectionHelpModal({
               className="items-center justify-center border rounded-full w-9 h-9 border-mine-border bg-mine-input"
               accessibilityLabel="Close music detection help"
             >
-              <MaterialCommunityIcons name="close" size={18} color="#A1A1AA" />
+              <AppIcon name="close" size={18} color="#A1A1AA" />
             </TouchableOpacity>
           </View>
 
@@ -142,7 +142,7 @@ export function MusicDetectionHelpModal({
                 className="flex-row items-center justify-center py-3 mt-4 rounded-pill"
                 style={{ backgroundColor: accentColor }}
               >
-                <MaterialCommunityIcons
+                <AppIcon
                   name="cog-outline"
                   size={17}
                   color={colors.onAccent}
@@ -180,7 +180,7 @@ export function MusicDetectionHelpModal({
                 activeOpacity={0.8}
                 className="flex-row items-center justify-center py-3 mt-4 border rounded-pill border-mine-border bg-mine-input"
               >
-                <MaterialCommunityIcons
+                <AppIcon
                   name="bell-ring-outline"
                   size={16}
                   color={colors.text}

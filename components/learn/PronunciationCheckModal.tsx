@@ -11,7 +11,7 @@ import {
   View,
 } from "react-native";
 import { showAppAlert } from "../../utils/appAlert";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon, type AppIconName } from "../ui/AppIcon";
 import {
   requestRecordingPermissionsAsync,
   setAudioModeAsync,
@@ -53,7 +53,7 @@ type PronunciationCheckModalProps = {
 
 const WORD_STATUS_STYLES: Record<
   PronunciationWordStatus,
-  { border: string; bg: string; text: string; icon: keyof typeof MaterialCommunityIcons.glyphMap }
+  { border: string; bg: string; text: string; icon: AppIconName }
 > = {
   good: {
     border: "#10B98166",
@@ -392,7 +392,7 @@ export function PronunciationCheckModal({
                 className="items-center justify-center w-10 h-10 mr-3 rounded-full"
                 style={{ backgroundColor: `${accentColor}22` }}
               >
-                <MaterialCommunityIcons
+                <AppIcon
                   name="microphone-outline"
                   size={20}
                   color={accentColor}
@@ -413,7 +413,7 @@ export function PronunciationCheckModal({
               className="items-center justify-center border rounded-full w-9 h-9 border-mine-border bg-mine-input"
               accessibilityLabel="Close Pronunciation Coach"
             >
-              <MaterialCommunityIcons name="close" size={18} color="#A1A1AA" />
+              <AppIcon name="close" size={18} color="#A1A1AA" />
             </TouchableOpacity>
           </View>
 
@@ -453,7 +453,7 @@ export function PronunciationCheckModal({
             {/* Recording Control or Loading or Quota Hit */}
             {quotaHit ? (
               <View className="items-center px-4 py-6 border rounded-2xl border-mine-border bg-mine-bg">
-                <MaterialCommunityIcons
+                <AppIcon
                   name={quotaHit.isProCap ? "clock-outline" : "star-outline"}
                   size={34}
                   color={accentColor}
@@ -526,7 +526,7 @@ export function PronunciationCheckModal({
                       : "Start recording pronunciation"
                   }
                 >
-                  <MaterialCommunityIcons
+                  <AppIcon
                     name={recorderState.isRecording ? "stop" : "microphone"}
                     size={36}
                     color={recorderState.isRecording ? "#EF4444" : accentColor}
@@ -618,7 +618,7 @@ export function PronunciationCheckModal({
                             }}
                           >
                             <View className="flex-row items-center gap-1">
-                              <MaterialCommunityIcons
+                              <AppIcon
                                 name={st.icon}
                                 size={13}
                                 color={st.text}
@@ -653,7 +653,7 @@ export function PronunciationCheckModal({
                           key={`tip-${idx}`}
                           className="flex-row items-start gap-2"
                         >
-                          <MaterialCommunityIcons
+                          <AppIcon
                             name="lightbulb-outline"
                             size={15}
                             color={accentColor}

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { ScrollView, Text, TouchableOpacity, View } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon, type AppIconName } from "../../../components/ui/AppIcon";
 import { useRouter, type Href } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Constants from "expo-constants";
@@ -31,7 +31,7 @@ const LINE_KIND_LABELS: Record<LineKind, string> = {
 };
 
 type SettingsLinkCardProps = {
-  icon: keyof typeof MaterialCommunityIcons.glyphMap;
+  icon: AppIconName;
   title: string;
   subtitle: string;
   accentColor: string;
@@ -57,7 +57,7 @@ function SettingsLinkCard({
         className="items-center justify-center w-12 h-12 rounded-full"
         style={{ backgroundColor: `${accentColor}22` }}
       >
-        <MaterialCommunityIcons name={icon} size={24} color={accentColor} />
+        <AppIcon name={icon} size={24} color={accentColor} />
       </View>
 
       <View className="flex-1 px-3.5">
@@ -74,7 +74,7 @@ function SettingsLinkCard({
 
       <View className="flex-row items-center gap-2">
         {trailingAccessory}
-        <MaterialCommunityIcons
+        <AppIcon
           name="chevron-right"
           size={22}
           color="#71717A"

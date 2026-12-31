@@ -6,7 +6,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon, type AppIconName } from "../ui/AppIcon";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../../hooks/useTheme";
 import type { StudyMode } from "../../types/learning";
@@ -24,7 +24,7 @@ type ModeOption = {
   mode: StudyMode;
   title: string;
   description: string;
-  icon: keyof typeof MaterialCommunityIcons.glyphMap;
+  icon: AppIconName;
   isProOnly: boolean;
 };
 
@@ -94,7 +94,7 @@ export function StudyModePickerModal({
                 className="items-center justify-center w-9 h-9 mr-3 rounded-full"
                 style={{ backgroundColor: `${accentColor}22` }}
               >
-                <MaterialCommunityIcons
+                <AppIcon
                   name="school-outline"
                   size={19}
                   color={accentColor}
@@ -115,7 +115,7 @@ export function StudyModePickerModal({
               className="items-center justify-center border rounded-full w-9 h-9 border-mine-border bg-mine-input"
               accessibilityLabel="Close Study Mode picker"
             >
-              <MaterialCommunityIcons name="close" size={18} color="#A1A1AA" />
+              <AppIcon name="close" size={18} color="#A1A1AA" />
             </TouchableOpacity>
           </View>
 
@@ -148,7 +148,7 @@ export function StudyModePickerModal({
                         : colors.card,
                     }}
                   >
-                    <MaterialCommunityIcons
+                    <AppIcon
                       name={opt.icon}
                       size={20}
                       color={selected ? accentColor : colors.text}
@@ -165,7 +165,7 @@ export function StudyModePickerModal({
                           className="flex-row items-center px-1.5 py-0.5 rounded-md"
                           style={{ backgroundColor: `${accentColor}26` }}
                         >
-                          <MaterialCommunityIcons
+                          <AppIcon
                             name="crown"
                             size={10}
                             color={accentColor}
@@ -187,7 +187,7 @@ export function StudyModePickerModal({
                   </View>
 
                   {selected ? (
-                    <MaterialCommunityIcons
+                    <AppIcon
                       name="check-circle"
                       size={20}
                       color={accentColor}

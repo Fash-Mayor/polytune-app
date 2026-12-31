@@ -8,7 +8,7 @@ import {
   View,
 } from "react-native";
 import { showAppAlert } from "../../utils/appAlert";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon } from "../ui/AppIcon";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePostHog } from "posthog-react-native";
 import * as Haptics from "expo-haptics";
@@ -127,7 +127,7 @@ export function LearningLevelModal({
                 className="items-center justify-center w-9 h-9 mr-3 rounded-full"
                 style={{ backgroundColor: `${accentColor}22` }}
               >
-                <MaterialCommunityIcons
+                <AppIcon
                   name="stairs-up"
                   size={19}
                   color={accentColor}
@@ -148,7 +148,7 @@ export function LearningLevelModal({
               className="items-center justify-center border rounded-full w-9 h-9 border-mine-border bg-mine-input"
               accessibilityLabel="Close Learning Level"
             >
-              <MaterialCommunityIcons name="close" size={18} color="#A1A1AA" />
+              <AppIcon name="close" size={18} color="#A1A1AA" />
             </TouchableOpacity>
           </View>
 
@@ -209,7 +209,7 @@ export function LearningLevelModal({
                   className="flex-row items-center justify-center py-3 mt-3 rounded-xl"
                   style={{ backgroundColor: "#10B981" }}
                 >
-                  <MaterialCommunityIcons
+                  <AppIcon
                     name="arrow-up-bold-circle-outline"
                     size={17}
                     color="#0B0B0C"
@@ -274,7 +274,7 @@ export function LearningLevelModal({
                     </View>
 
                     {selected ? (
-                      <MaterialCommunityIcons
+                      <AppIcon
                         name="check-circle"
                         size={20}
                         color={accentColor}

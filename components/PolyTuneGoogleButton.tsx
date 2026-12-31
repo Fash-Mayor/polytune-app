@@ -1,5 +1,5 @@
 import { ActivityIndicator, Text, TouchableOpacity } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon } from "./ui/AppIcon";
 import { useTheme } from "../hooks/useTheme";
 
 type PolyTuneGoogleButtonProps = {
@@ -54,7 +54,7 @@ export function PolyTuneGoogleButton({
         </>
       ) : (
         <>
-          <MaterialCommunityIcons name="google" size={20} color="#121212" />
+          <AppIcon name="google" size={20} color="#121212" />
           <Text
             numberOfLines={1}
             textBreakStrategy="simple"

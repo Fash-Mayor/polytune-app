@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { Modal, Text, TouchableOpacity, View } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon, type AppIconName } from "./ui/AppIcon";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../hooks/useTheme";
 import { formatTrialRemaining } from "../utils/entitlement";
 
 type TourSlide = {
-  icon: keyof typeof MaterialCommunityIcons.glyphMap;
+  icon: AppIconName;
   eyebrow: string;
   title: string;
   description: string;
@@ -126,10 +126,11 @@ export function QuickTourModal({
                 backgroundColor: `${accentColor}1E`,
               }}
             >
-              <MaterialCommunityIcons
+              <AppIcon
                 name={slide.icon}
                 size={32}
                 color={accentColor}
+                weight="duotone"
               />
             </View>
 
@@ -145,7 +146,7 @@ export function QuickTourModal({
           <View className="p-4 mt-5 border rounded-2xl border-mine-border bg-mine-bg gap-3">
             {slide.highlights.map((bullet) => (
               <View key={bullet} className="flex-row items-start">
-                <MaterialCommunityIcons
+                <AppIcon
                   name="check-circle"
                   size={16}
                   color={accentColor}
@@ -161,7 +162,7 @@ export function QuickTourModal({
           {/* Active 3-Day Trial Callout on Final Slide */}
           {isLast && isTrialActive ? (
             <View className="flex-row items-center px-3.5 py-2.5 mt-4 border rounded-xl border-emerald-500/40 bg-emerald-500/15">
-              <MaterialCommunityIcons name="crown" size={16} color="#34D399" />
+              <AppIcon name="crown" size={16} color="#34D399" />
               <Text className="flex-1 ml-2 text-xs font-outfit-semibold text-emerald-300">
                 Your 3-day PolyTune Encore trial is active
                 {trialCountdown ? ` (${trialCountdown})` : ""}!

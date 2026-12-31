@@ -1,5 +1,5 @@
 import { Text, TouchableOpacity, View } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon } from "../ui/AppIcon";
 import { useRouter } from "expo-router";
 import { useTheme } from "../../hooks/useTheme";
 
@@ -23,7 +23,7 @@ export function SettingsSubHeader({
         hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
         className="self-start -ml-2 mb-3 p-1"
       >
-        <MaterialCommunityIcons
+        <AppIcon
           name="chevron-left"
           size={30}
           color={colors.text}

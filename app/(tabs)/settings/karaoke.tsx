@@ -6,7 +6,7 @@ import {
   View,
 } from "react-native";
 import { showAppAlert } from "../../../utils/appAlert";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon } from "../../../components/ui/AppIcon";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SettingsSection } from "../../../components/settings/SettingsSection";
 import { SettingsSubHeader } from "../../../components/settings/SettingsSubHeader";
@@ -185,7 +185,7 @@ export default function KaraokeAndLyricsLayoutScreen() {
                     className="items-center justify-center w-8 h-8 border rounded-lg border-mine-border"
                     style={{ opacity: canMoveUp ? 1 : 0.3 }}
                   >
-                    <MaterialCommunityIcons
+                    <AppIcon
                       name="chevron-up"
                       size={20}
                       color={colors.text}
@@ -199,7 +199,7 @@ export default function KaraokeAndLyricsLayoutScreen() {
                     className="items-center justify-center w-8 h-8 mr-1 border rounded-lg border-mine-border"
                     style={{ opacity: canMoveDown ? 1 : 0.3 }}
                   >
-                    <MaterialCommunityIcons
+                    <AppIcon
                       name="chevron-down"
                       size={20}
                       color={colors.text}

@@ -222,9 +222,50 @@ object MediaSessionStateHolder {
   }
 
   fun getCurrentPositionMs(): Long {
+    val nowElapsed = SystemClock.elapsedRealtime()
+    if (nowElapsed >= seekGuardUntilElapsedMs) {
+      val playbackState = try {
+        activeController?.playbackState
+      } catch (_: Exception) {
+        null
+      }
+      if (
+        playbackState != null &&
+        playbackState.position != PlaybackState.PLAYBACK_POSITION_UNKNOWN &&
+        playbackState.position >= 0L
+      ) {
+        when (playbackState.state) {
+          PlaybackState.STATE_PLAYING -> {
+            if (playbackState.lastPositionUpdateTime > 0L) {
+              val elapsedSinceUpdate =
+                (nowElapsed - playbackState.lastPositionUpdateTime).coerceAtLeast(0L)
+              val speed =
+                if (playbackState.playbackSpeed > 0f) playbackState.playbackSpeed else 1f
+              val livePosition =
+                (playbackState.position + (elapsedSinceUpdate * speed).toLong()).coerceAtLeast(0L)
+              lastPositionMs = livePosition
+              lastPositionUpdateTimeMs = nowElapsed
+              return livePosition
+            }
+          }
+          PlaybackState.STATE_PAUSED,
+          PlaybackState.STATE_BUFFERING,
+          PlaybackState.STATE_STOPPED,
+          PlaybackState.STATE_SKIPPING_TO_NEXT,
+          PlaybackState.STATE_SKIPPING_TO_PREVIOUS,
+          PlaybackState.STATE_SKIPPING_TO_QUEUE_ITEM -> {
+            val clamped = playbackState.position.coerceAtLeast(0L)
+            lastPositionMs = clamped
+            lastPositionUpdateTimeMs = nowElapsed
+            return clamped
+          }
+        }
+      }
+    }
+
     if (!isPlaying) return lastPositionMs
-    val elapsed = (SystemClock.elapsedRealtime() - lastPositionUpdateTimeMs).coerceAtLeast(0L)
-    return (lastPositionMs + elapsed).coerceAtLeast(0)
+    val elapsed = (nowElapsed - lastPositionUpdateTimeMs).coerceAtLeast(0L)
+    return (lastPositionMs + elapsed).coerceAtLeast(0L)
   }
 
   fun toEventMap(): Map<String, Any?> = mapOf(

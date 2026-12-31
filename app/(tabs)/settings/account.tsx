@@ -13,7 +13,7 @@ import {
 } from "react-native";
 import { showAppAlert } from "../../../utils/appAlert";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon } from "../../../components/ui/AppIcon";
 import { PolyTuneGoogleButton } from "../../../components/PolyTuneGoogleButton";
 import { useIsFocused } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -213,7 +213,7 @@ export default function AccountSettingsScreen() {
                   className="items-center justify-center w-10 h-10 mr-3 rounded-full"
                   style={{ backgroundColor: `${accentColor}33` }}
                 >
-                  <MaterialCommunityIcons
+                  <AppIcon
                     name="account"
                     size={20}
                     color={accentColor}
@@ -278,7 +278,7 @@ export default function AccountSettingsScreen() {
           </View>
         ) : isPaidPro ? (
           <View className="flex-row items-center px-4 py-3 border rounded-xl border-mine-border bg-mine-input">
-            <MaterialCommunityIcons name="crown" size={20} color={accentColor} />
+            <AppIcon name="crown" size={20} color={accentColor} />
             <Text className="ml-2 text-sm font-outfit-semibold text-mine-white">
               PolyTune Encore — Active
             </Text>
@@ -311,7 +311,7 @@ export default function AccountSettingsScreen() {
                 }}
               >
                 <View className="flex-row items-center flex-1 pr-2">
-                  <MaterialCommunityIcons
+                  <AppIcon
                     name="crown-outline"
                     size={20}
                     color={accentColor}
@@ -334,7 +334,7 @@ export default function AccountSettingsScreen() {
                     : "border-mine-border bg-mine-input"
                 }`}
               >
-                <MaterialCommunityIcons
+                <AppIcon
                   name={
                     lastExpiredEvent.hasBillingIssue
                       ? "alert-circle-outline"
@@ -416,7 +416,7 @@ export default function AccountSettingsScreen() {
           <Text className="text-sm font-outfit-semibold text-mine-white">
             Privacy Policy
           </Text>
-          <MaterialCommunityIcons
+          <AppIcon
             name="open-in-new"
             size={16}
             color="#A1A1AA"
@@ -430,7 +430,7 @@ export default function AccountSettingsScreen() {
           <Text className="text-sm font-outfit-semibold text-mine-white">
             Terms &amp; Conditions
           </Text>
-          <MaterialCommunityIcons
+          <AppIcon
             name="open-in-new"
             size={16}
             color="#A1A1AA"
@@ -478,7 +478,7 @@ export default function AccountSettingsScreen() {
         >
           <View className="p-5 border rounded-3xl border-red-500/40 bg-mine-card">
             <View className="flex-row items-center">
-              <MaterialCommunityIcons
+              <AppIcon
                 name="alert-octagon-outline"
                 size={24}
                 color="#F87171"

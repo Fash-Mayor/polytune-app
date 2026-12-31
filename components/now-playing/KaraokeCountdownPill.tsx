@@ -1,6 +1,6 @@
 import { memo, useEffect } from "react";
 import { Text, View } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon } from "../ui/AppIcon";
 import Animated, {
   Easing,
   cancelAnimation,
@@ -81,7 +81,7 @@ export const KaraokeCountdownPill = memo(function KaraokeCountdownPill({
       >
         {cue === "instrumental" ? (
           <>
-            <MaterialCommunityIcons
+            <AppIcon
               name="music-note"
               size={14}
               color={accentColor}

@@ -8,7 +8,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon } from "./ui/AppIcon";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import { useTheme } from "../hooks/useTheme";
@@ -183,10 +183,11 @@ export function AppAlertModal({
                   borderColor: badgeBorderColor,
                 }}
               >
-                <MaterialCommunityIcons
+                <AppIcon
                   name={request.icon}
                   size={24}
                   color={iconColor}
+                  weight="duotone"
                 />
               </View>
 

@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import { EventEmitter, type EventSubscription } from "expo-modules-core";
 import type { MediaEvent, SeekResult } from "../../types/media";
 import ExpoAmbientListenerModule from "./src/ExpoAmbientListenerModule";
@@ -85,4 +86,20 @@ export function isNotificationAccessEnabled(): Promise<boolean> {
 
 export function openNotificationAccessSettings(): Promise<void> {
   return ExpoAmbientListenerModule.openNotificationAccessSettings();
+}
+
+export async function canScheduleExactAlarms(): Promise<boolean> {
+  if (Platform.OS !== "android") return true;
+  if (typeof ExpoAmbientListenerModule.canScheduleExactAlarms !== "function") {
+    return false;
+  }
+  return Boolean(await ExpoAmbientListenerModule.canScheduleExactAlarms());
+}
+
+export async function openExactAlarmSettings(): Promise<void> {
+  if (Platform.OS !== "android") return;
+  if (typeof ExpoAmbientListenerModule.openExactAlarmSettings !== "function") {
+    return;
+  }
+  await ExpoAmbientListenerModule.openExactAlarmSettings();
 }

@@ -10,7 +10,7 @@ import {
   View,
 } from "react-native";
 import { showAppAlert } from "../../utils/appAlert";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon } from "../ui/AppIcon";
 import { captureRef, releaseCapture } from "react-native-view-shot";
 import * as Sharing from "expo-sharing";
 import * as Haptics from "expo-haptics";
@@ -294,7 +294,7 @@ export function LearningRecapModal({
                 className="items-center justify-center w-9 h-9 mr-3 rounded-full"
                 style={{ backgroundColor: `${accentColor}22` }}
               >
-                <MaterialCommunityIcons
+                <AppIcon
                   name="share-variant-outline"
                   size={19}
                   color={accentColor}
@@ -315,7 +315,7 @@ export function LearningRecapModal({
               className="items-center justify-center border rounded-full w-9 h-9 border-mine-border bg-mine-input"
               accessibilityLabel="Close Learning Recap"
             >
-              <MaterialCommunityIcons name="close" size={18} color="#A1A1AA" />
+              <AppIcon name="close" size={18} color="#A1A1AA" />
             </TouchableOpacity>
           </View>
 
@@ -447,7 +447,7 @@ export function LearningRecapModal({
                     style={{ backgroundColor: activePalette.tileBg }}
                   >
                     <View className="flex-row items-center gap-1">
-                      <MaterialCommunityIcons
+                      <AppIcon
                         name="fire"
                         size={20}
                         color="#F97316"
@@ -610,7 +610,7 @@ export function LearningRecapModal({
                       {palette.label}
                     </Text>
                     {palette.isPro && !isPro ? (
-                      <MaterialCommunityIcons
+                      <AppIcon
                         name="crown"
                         size={12}
                         color={palette.accent}
@@ -637,7 +637,7 @@ export function LearningRecapModal({
                 <ActivityIndicator size="small" color={colors.onAccent} />
               ) : (
                 <>
-                  <MaterialCommunityIcons
+                  <AppIcon
                     name="share-variant"
                     size={19}
                     color={colors.onAccent}

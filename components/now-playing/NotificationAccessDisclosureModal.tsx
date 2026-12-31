@@ -1,5 +1,5 @@
 import { Modal, Pressable, Text, TouchableOpacity, View } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon } from "../ui/AppIcon";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../../hooks/useTheme";
 
@@ -47,7 +47,7 @@ export function NotificationAccessDisclosureModal({
                 className="items-center justify-center w-10 h-10 mr-3 rounded-full"
                 style={{ backgroundColor: `${accentColor}22` }}
               >
-                <MaterialCommunityIcons
+                <AppIcon
                   name="headphones"
                   size={20}
                   color={accentColor}
@@ -69,7 +69,7 @@ export function NotificationAccessDisclosureModal({
               className="items-center justify-center border rounded-full w-9 h-9 border-mine-border bg-mine-input"
               accessibilityLabel="Close auto-detect disclosure"
             >
-              <MaterialCommunityIcons name="close" size={18} color="#A1A1AA" />
+              <AppIcon name="close" size={18} color="#A1A1AA" />
             </TouchableOpacity>
           </View>
 
@@ -81,7 +81,7 @@ export function NotificationAccessDisclosureModal({
                   className="items-center justify-center w-8 h-8 mr-3 rounded-lg"
                   style={{ backgroundColor: `${accentColor}1E` }}
                 >
-                  <MaterialCommunityIcons
+                  <AppIcon
                     name="shield-check-outline"
                     size={18}
                     color={accentColor}
@@ -100,7 +100,7 @@ export function NotificationAccessDisclosureModal({
 
               <View className="flex-row items-start pt-3 mt-3 border-t border-mine-border">
                 <View className="items-center justify-center w-8 h-8 mr-3 rounded-lg bg-amber-500/15">
-                  <MaterialCommunityIcons
+                  <AppIcon
                     name="information-outline"
                     size={18}
                     color="#F59E0B"
@@ -130,7 +130,7 @@ export function NotificationAccessDisclosureModal({
               accessibilityRole="button"
               accessibilityLabel="Continue to Notification Access Settings"
             >
-              <MaterialCommunityIcons
+              <AppIcon
                 name="headphones"
                 size={18}
                 color={colors.onAccent}

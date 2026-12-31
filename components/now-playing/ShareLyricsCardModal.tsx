@@ -10,7 +10,7 @@ import {
   View,
 } from "react-native";
 import { showAppAlert } from "../../utils/appAlert";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon } from "../ui/AppIcon";
 import { captureRef, releaseCapture } from "react-native-view-shot";
 import * as Sharing from "expo-sharing";
 import * as Haptics from "expo-haptics";
@@ -459,7 +459,7 @@ export function ShareLyricsCardModal({
                 className="items-center justify-center w-9 h-9 mr-3 rounded-full"
                 style={{ backgroundColor: `${cardAccent}22` }}
               >
-                <MaterialCommunityIcons
+                <AppIcon
                   name="card-text-outline"
                   size={19}
                   color={cardAccent}
@@ -491,7 +491,7 @@ export function ShareLyricsCardModal({
               className="items-center justify-center border rounded-full w-9 h-9 border-mine-border bg-mine-input"
               accessibilityLabel="Close Share Lyrics Card"
             >
-              <MaterialCommunityIcons name="close" size={18} color="#A1A1AA" />
+              <AppIcon name="close" size={18} color="#A1A1AA" />
             </TouchableOpacity>
           </View>
 
@@ -521,7 +521,7 @@ export function ShareLyricsCardModal({
                             : colors.surface,
                         }}
                       >
-                        <MaterialCommunityIcons
+                        <AppIcon
                           name={active ? "check-circle" : "circle-outline"}
                           size={14}
                           color={active ? accentColor : colors.dim}
@@ -566,7 +566,7 @@ export function ShareLyricsCardModal({
                     className="items-center justify-center w-11 h-11 rounded-xl"
                     style={{ backgroundColor: `${cardAccent}26` }}
                   >
-                    <MaterialCommunityIcons
+                    <AppIcon
                       name="music-note"
                       size={22}
                       color={activePalette.accent}
@@ -726,7 +726,7 @@ export function ShareLyricsCardModal({
                   activeOpacity={0.8}
                   className="flex-row items-center px-3 py-2 border rounded-full border-mine-border bg-mine-input"
                 >
-                  <MaterialCommunityIcons
+                  <AppIcon
                     name="shuffle-variant"
                     size={14}
                     color={cardAccent}
@@ -753,7 +753,7 @@ export function ShareLyricsCardModal({
                 <ActivityIndicator size="small" color={colors.onAccent} />
               ) : (
                 <>
-                  <MaterialCommunityIcons
+                  <AppIcon
                     name="share-variant"
                     size={19}
                     color={colors.onAccent}

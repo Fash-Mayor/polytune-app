@@ -2,13 +2,14 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   AppState,
   Linking,
+  Platform,
   ScrollView,
   Switch,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon } from "../../../components/ui/AppIcon";
 import { useIsFocused } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePostHog } from "posthog-react-native";
@@ -27,7 +28,9 @@ import {
   STUDY_REMINDER_PRESETS,
 } from "../../../utils/studyReminder";
 import {
+  canScheduleExactAlarms,
   isNotificationAccessEnabled,
+  openExactAlarmSettings,
   openNotificationAccessSettings,
 } from "../../../modules/expo-ambient-listener";
 
@@ -53,6 +56,10 @@ export default function NotificationsSettingsScreen() {
   const [isDraggingTimePicker, setIsDraggingTimePicker] = useState(false);
   const [hasNotificationAccess, setHasNotificationAccess] = useState(false);
   const [permissionChecked, setPermissionChecked] = useState(false);
+  const [exactAlarmsAllowed, setExactAlarmsAllowed] = useState(
+    Platform.OS !== "android",
+  );
+  const prevExactAlarmsRef = useRef<boolean | null>(null);
   const [showDisclosure, setShowDisclosure] = useState(false);
   const testNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -95,14 +102,30 @@ export default function NotificationsSettingsScreen() {
 
   const checkNotificationAccess = useCallback(async () => {
     try {
-      const granted = await isNotificationAccessEnabled();
+      const [granted, exact] = await Promise.all([
+        isNotificationAccessEnabled(),
+        Platform.OS === "android"
+          ? canScheduleExactAlarms()
+          : Promise.resolve(true),
+      ]);
       setHasNotificationAccess(granted);
+      const justGrantedExact = prevExactAlarmsRef.current === false && exact;
+      prevExactAlarmsRef.current = exact;
+      setExactAlarmsAllowed(exact);
+      if (justGrantedExact && studyReminder.enabled) {
+        void ReminderService.syncStudyReminderNotification({
+          prefs: studyReminder,
+          vocab,
+          stats,
+          accentColor: notifColorRef.current,
+        });
+      }
     } catch {
       // Leave prior state intact on transient native bridge error.
     } finally {
       setPermissionChecked(true);
     }
-  }, []);
+  }, [studyReminder, vocab, stats]);
 
   useEffect(() => {
     if (isFocused) {
@@ -370,7 +393,7 @@ export default function NotificationsSettingsScreen() {
 
           <View className="p-3.5 mt-4 border rounded-2xl border-mine-border bg-mine-bg">
             <View className="flex-row items-center gap-1.5">
-              <MaterialCommunityIcons
+              <AppIcon
                 name={
                   studyReminder.enabled ? "calendar-clock" : "bell-off-outline"
                 }
@@ -407,6 +430,50 @@ export default function NotificationsSettingsScreen() {
             ) : null} */}
           </View>
 
+          {Platform.OS === "android" && studyReminder.enabled ? (
+            exactAlarmsAllowed ? (
+              <View
+                className="flex-row items-center px-3.5 py-2.5 mt-3 border rounded-2xl"
+                style={{
+                  borderColor: `${accentColor}55`,
+                  backgroundColor: `${accentColor}14`,
+                }}
+              >
+                <AppIcon
+                  name="check-circle-outline"
+                  size={16}
+                  color={accentColor}
+                />
+                <Text className="flex-1 ml-2 text-xs font-outfit-semibold text-mine-white">
+                  Exact timing active — reminders fire on the exact minute.
+                </Text>
+              </View>
+            ) : (
+              <View className="p-3.5 mt-3 border rounded-2xl border-mine-border bg-mine-bg">
+                <TouchableOpacity
+                  onPress={() => void openExactAlarmSettings()}
+                  activeOpacity={0.82}
+                  className="flex-row items-center justify-center px-4 py-2.5 border rounded-pill border-mine-border bg-mine-input"
+                  accessibilityRole="button"
+                  accessibilityLabel="Allow exact reminder timing on Android 12 or newer"
+                >
+                  <AppIcon
+                    name="clock-outline"
+                    size={16}
+                    color={accentColor}
+                  />
+                  <Text className="ml-2 text-xs font-outfit-semibold text-mine-white">
+                    Allow Exact Timing (Android 12+)
+                  </Text>
+                </TouchableOpacity>
+                <Text className="mt-2 text-[11px] leading-4 text-center font-sans text-mine-dim">
+                  Optional: prevents Android Doze mode from delaying reminders by a
+                  few minutes.
+                </Text>
+              </View>
+            )
+          ) : null}
+
           <TouchableOpacity
             onPress={() => void handleSendTestNotification()}
             disabled={testingNotif}
@@ -416,7 +483,7 @@ export default function NotificationsSettingsScreen() {
             accessibilityRole="button"
             accessibilityLabel="Send a test notification in 3 seconds"
           >
-            <MaterialCommunityIcons
+            <AppIcon
               name={testSentNotice ? "check-circle-outline" : "bell-check-outline"}
               size={17}
               color={accentColor}
@@ -507,7 +574,7 @@ export default function NotificationsSettingsScreen() {
               accessibilityRole="button"
               accessibilityLabel="Manage or revoke Android Notification Access"
             >
-              <MaterialCommunityIcons
+              <AppIcon
                 name="shield-account-outline"
                 size={18}
                 color={colors.text}
@@ -525,7 +592,7 @@ export default function NotificationsSettingsScreen() {
               accessibilityRole="button"
               accessibilityLabel="Enable Android Notification Access"
             >
-              <MaterialCommunityIcons
+              <AppIcon
                 name="headphones"
                 size={18}
                 color={colors.onAccent}

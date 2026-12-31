@@ -9,7 +9,7 @@ import {
   View,
 } from "react-native";
 import { showAppAlert } from "../../utils/appAlert";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon } from "../ui/AppIcon";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePostHog } from "posthog-react-native";
 import { useTheme } from "../../hooks/useTheme";
@@ -704,7 +704,7 @@ export function SongLessonModal({
                 className="items-center justify-center w-10 h-10 mr-3 rounded-full"
                 style={{ backgroundColor: `${accentColor}22` }}
               >
-                <MaterialCommunityIcons
+                <AppIcon
                   name="school-outline"
                   size={20}
                   color={accentColor}
@@ -750,7 +750,7 @@ export function SongLessonModal({
                   className="items-center justify-center mr-2 border rounded-full w-9 h-9 border-mine-border bg-mine-input"
                   accessibilityLabel={isPlaying ? "Pause song" : "Resume song"}
                 >
-                  <MaterialCommunityIcons
+                  <AppIcon
                     name={isPlaying ? "pause" : "play"}
                     size={18}
                     color={colors.text}
@@ -763,7 +763,7 @@ export function SongLessonModal({
                 className="items-center justify-center border rounded-full w-9 h-9 border-mine-border bg-mine-input"
                 accessibilityLabel="Close Song Lesson"
               >
-                <MaterialCommunityIcons name="close" size={18} color="#A1A1AA" />
+                <AppIcon name="close" size={18} color="#A1A1AA" />
               </TouchableOpacity>
             </View>
 
@@ -826,7 +826,7 @@ export function SongLessonModal({
               </View>
             ) : quotaHit ? (
               <View className="items-center px-4 py-6 border rounded-2xl border-mine-border bg-mine-bg">
-                <MaterialCommunityIcons
+                <AppIcon
                   name="star-outline"
                   size={36}
                   color={accentColor}
@@ -854,7 +854,7 @@ export function SongLessonModal({
               </View>
             ) : errorMessage ? (
               <View className="items-center px-4 py-6 border rounded-2xl border-mine-border bg-mine-bg">
-                <MaterialCommunityIcons
+                <AppIcon
                   name="alert-circle-outline"
                   size={32}
                   color={lyricsMissing ? accentColor : "#F87171"}
@@ -916,7 +916,7 @@ export function SongLessonModal({
                         <ActivityIndicator size="small" color={accentColor} />
                       ) : (
                         <>
-                          <MaterialCommunityIcons
+                          <AppIcon
                             name="bookmark-plus-outline"
                             size={13}
                             color={accentColor}
@@ -1022,7 +1022,7 @@ export function SongLessonModal({
                                     }
                               }
                             >
-                              <MaterialCommunityIcons
+                              <AppIcon
                                 name={known ? "check-decagram" : "check-circle-outline"}
                                 size={14}
                                 color={known ? "#10B981" : "#A1A1AA"}
@@ -1051,7 +1051,7 @@ export function SongLessonModal({
                                 <ActivityIndicator size="small" color={accentColor} />
                               ) : (
                                 <>
-                                  <MaterialCommunityIcons
+                                  <AppIcon
                                     name={saved ? "check" : "plus"}
                                     size={14}
                                     color={saved ? accentColor : "#FFFFFF"}
@@ -1117,7 +1117,7 @@ export function SongLessonModal({
                   className="flex-row items-center justify-center py-4 rounded-2xl"
                   style={{ backgroundColor: accentColor }}
                 >
-                  <MaterialCommunityIcons
+                  <AppIcon
                     name="lightning-bolt"
                     size={18}
                     color="#121212"
@@ -1149,7 +1149,7 @@ export function SongLessonModal({
                       </>
                     ) : (
                       <>
-                        <MaterialCommunityIcons
+                        <AppIcon
                           name="creation"
                           size={16}
                           color={accentColor}
@@ -1162,7 +1162,7 @@ export function SongLessonModal({
                             className="flex-row items-center ml-2 px-1.5 py-0.5 rounded-full"
                             style={{ backgroundColor: `${accentColor}22` }}
                           >
-                            <MaterialCommunityIcons
+                            <AppIcon
                               name="crown"
                               size={11}
                               color={accentColor}
@@ -1202,7 +1202,7 @@ export function SongLessonModal({
                       borderColor: accentColor,
                     }}
                   >
-                    <MaterialCommunityIcons
+                    <AppIcon
                       name="trophy-outline"
                       size={40}
                       color={accentColor}
@@ -1223,7 +1223,7 @@ export function SongLessonModal({
 
                   <View className="flex-row w-full gap-3 mt-6">
                     <View className="items-center flex-1 p-4 border rounded-2xl border-mine-border bg-mine-bg">
-                      <MaterialCommunityIcons
+                      <AppIcon
                         name="check-decagram"
                         size={22}
                         color={accentColor}
@@ -1235,7 +1235,7 @@ export function SongLessonModal({
                     </View>
 
                     <View className="items-center flex-1 p-4 border rounded-2xl border-mine-border bg-mine-bg">
-                      <MaterialCommunityIcons
+                      <AppIcon
                         name="fire"
                         size={22}
                         color="#F97316"
@@ -1267,7 +1267,7 @@ export function SongLessonModal({
                         <ActivityIndicator size="small" color={accentColor} />
                       ) : (
                         <>
-                          <MaterialCommunityIcons
+                          <AppIcon
                             name="bookmark-plus-outline"
                             size={18}
                             color={accentColor}
@@ -1290,7 +1290,7 @@ export function SongLessonModal({
                       activeOpacity={0.8}
                       className="flex-row items-center justify-center flex-1 py-3.5 border rounded-2xl border-mine-border bg-mine-input"
                     >
-                      <MaterialCommunityIcons
+                      <AppIcon
                         name="refresh"
                         size={17}
                         color={colors.text}
@@ -1334,7 +1334,7 @@ export function SongLessonModal({
                         </>
                       ) : (
                         <>
-                          <MaterialCommunityIcons
+                          <AppIcon
                             name="creation"
                             size={16}
                             color={accentColor}
@@ -1347,7 +1347,7 @@ export function SongLessonModal({
                               className="flex-row items-center ml-2 px-1.5 py-0.5 rounded-full"
                               style={{ backgroundColor: `${accentColor}22` }}
                             >
-                              <MaterialCommunityIcons
+                              <AppIcon
                                 name="crown"
                                 size={11}
                                 color={accentColor}
@@ -1404,7 +1404,7 @@ export function SongLessonModal({
                     </Text>
                     {currentQuestion.lyricContext ? (
                       <View className="flex-row items-start gap-1.5 mt-3 pt-2.5 border-t border-mine-border/60">
-                        <MaterialCommunityIcons
+                        <AppIcon
                           name="music-note"
                           size={14}
                           color={accentColor}
@@ -1463,13 +1463,13 @@ export function SongLessonModal({
                             {opt}
                           </Text>
                           {answered && isCorrect ? (
-                            <MaterialCommunityIcons
+                            <AppIcon
                               name="check-circle-outline"
                               size={18}
                               color="#10B981"
                             />
                           ) : answered && isPicked ? (
-                            <MaterialCommunityIcons
+                            <AppIcon
                               name="close"
                               size={18}
                               color="#EF4444"
@@ -1524,7 +1524,7 @@ export function SongLessonModal({
                             ? "Next Question"
                             : "See Results"}
                         </Text>
-                        <MaterialCommunityIcons
+                        <AppIcon
                           name="chevron-right"
                           size={18}
                           color={colors.onAccent}

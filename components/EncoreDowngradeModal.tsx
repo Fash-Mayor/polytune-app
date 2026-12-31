@@ -1,4 +1,4 @@
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon } from "./ui/AppIcon";
 import {
   ActivityIndicator,
   Modal,
@@ -127,7 +127,7 @@ export function EncoreDowngradeModal({
                     : undefined
                 }
               >
-                <MaterialCommunityIcons
+                <AppIcon
                   name={
                     isTrialEnded
                       ? "timer-sand-empty"
@@ -155,7 +155,7 @@ export function EncoreDowngradeModal({
                 className="items-center justify-center w-8 h-8 rounded-full bg-mine-input"
                 accessibilityLabel="Continue with Free plan"
               >
-                <MaterialCommunityIcons name="close" size={18} color="#A1A1AA" />
+                <AppIcon name="close" size={18} color="#A1A1AA" />
               </TouchableOpacity>
             </View>
 
@@ -183,7 +183,7 @@ export function EncoreDowngradeModal({
             {/* Card 1: Reassurance */}
             <View className="p-3.5 border rounded-2xl border-emerald-500/35 bg-emerald-500/10">
               <View className="flex-row items-center mb-2">
-                <MaterialCommunityIcons
+                <AppIcon
                   name="shield-check-outline"
                   size={16}
                   color="#34D399"
@@ -195,7 +195,7 @@ export function EncoreDowngradeModal({
 
               <View className="gap-2">
                 <View className="flex-row items-start">
-                  <MaterialCommunityIcons
+                  <AppIcon
                     name="check-circle"
                     size={14}
                     color="#34D399"
@@ -207,7 +207,7 @@ export function EncoreDowngradeModal({
                 </View>
 
                 <View className="flex-row items-start">
-                  <MaterialCommunityIcons
+                  <AppIcon
                     name="check-circle"
                     size={14}
                     color="#34D399"
@@ -219,7 +219,7 @@ export function EncoreDowngradeModal({
                 </View>
 
                 <View className="flex-row items-start">
-                  <MaterialCommunityIcons
+                  <AppIcon
                     name="check-circle"
                     size={14}
                     color="#34D399"
@@ -270,7 +270,7 @@ export function EncoreDowngradeModal({
                 <ActivityIndicator size="small" color="#121212" />
               ) : (
                 <>
-                  <MaterialCommunityIcons
+                  <AppIcon
                     name="crown"
                     size={17}
                     color="#121212"

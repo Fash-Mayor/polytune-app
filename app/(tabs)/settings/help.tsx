@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ScrollView, Text, TouchableOpacity, View } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon, type AppIconName } from "../../../components/ui/AppIcon";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SettingsSubHeader } from "../../../components/settings/SettingsSubHeader";
 import { QuickTourModal } from "../../../components/QuickTourModal";
@@ -9,7 +9,7 @@ import { usePurchases } from "../../../hooks/usePurchases";
 
 type HelpSection = {
   id: string;
-  icon: keyof typeof MaterialCommunityIcons.glyphMap;
+  icon: AppIconName;
   title: string;
   summary: string;
   bullets: string[];
@@ -144,7 +144,7 @@ export default function HelpSettingsScreen() {
             className="items-center justify-center w-10 h-10 rounded-full"
             style={{ backgroundColor: `${accentColor}28` }}
           >
-            <MaterialCommunityIcons
+            <AppIcon
               name="compass-outline"
               size={22}
               color={accentColor}
@@ -194,7 +194,7 @@ export default function HelpSettingsScreen() {
                   className="items-center justify-center w-10 h-10 rounded-full"
                   style={{ backgroundColor: `${accentColor}20` }}
                 >
-                  <MaterialCommunityIcons
+                  <AppIcon
                     name={section.icon}
                     size={20}
                     color={accentColor}
@@ -213,7 +213,7 @@ export default function HelpSettingsScreen() {
                   </Text>
                 </View>
 
-                <MaterialCommunityIcons
+                <AppIcon
                   name={isOpen ? "chevron-up" : "chevron-down"}
                   size={20}
                   color="#A1A1AA"

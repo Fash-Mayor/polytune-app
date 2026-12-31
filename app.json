@@ -3,7 +3,7 @@
     "name": "PolyTune",
     "slug": "lyricsmine",
     "scheme": "polytune",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/PolyTuneLogo2.png",
     "userInterfaceStyle": "dark",
@@ -89,6 +89,9 @@
       },
       "notificationIcon": "./assets/notification-icon.png",
       "package": "com.fashmayor.lyricsmine",
+      "permissions": [
+        "android.permission.SCHEDULE_EXACT_ALARM"
+      ],
       "predictiveBackGestureEnabled": false
     }
   }

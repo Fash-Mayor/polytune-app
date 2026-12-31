@@ -1,5 +1,5 @@
 import { Text, TouchableOpacity, View } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon, type AppIconName } from "../ui/AppIcon";
 import { useTheme } from "../../hooks/useTheme";
 import type { StudyMode } from "../../types/learning";
 
@@ -25,7 +25,7 @@ type FloatingLyricActionsProps = {
 
 const STUDY_MODE_ICONS: Record<
   StudyMode,
-  keyof typeof MaterialCommunityIcons.glyphMap
+  AppIconName
 > = {
   learn: "eye-outline",
   blur: "eye-off-outline",
@@ -66,7 +66,7 @@ export function FloatingLyricActions({
         onPress={onToggleRomanize}
         className="flex-row items-center rounded-pill border border-mine-border bg-mine-card px-3 py-2"
       >
-        <MaterialCommunityIcons
+        <AppIcon
           name="translate"
           size={17}
           color={accentColor}
@@ -96,7 +96,7 @@ export function FloatingLyricActions({
                   : "Loop chorus lines (PolyTune Encore)"
           }
         >
-          <MaterialCommunityIcons
+          <AppIcon
             name={isLoopActive ? "repeat-once" : "repeat"}
             size={19}
             color={loopHighlighted ? accentColor : colors.text}
@@ -106,7 +106,7 @@ export function FloatingLyricActions({
               className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full items-center justify-center border border-mine-bg"
               style={{ backgroundColor: accentColor }}
             >
-              <MaterialCommunityIcons
+              <AppIcon
                 name="crown"
                 size={9}
                 color={colors.onAccent}
@@ -128,7 +128,7 @@ export function FloatingLyricActions({
           }
           accessibilityLabel={STUDY_MODE_LABELS[studyMode]}
         >
-          <MaterialCommunityIcons
+          <AppIcon
             name={STUDY_MODE_ICONS[studyMode]}
             size={19}
             color={studyModeActive ? accentColor : colors.text}
@@ -143,7 +143,7 @@ export function FloatingLyricActions({
           className="items-center justify-center border rounded-full border-mine-border bg-mine-card w-10 h-10"
           accessibilityLabel="Share lyrics card"
         >
-          <MaterialCommunityIcons
+          <AppIcon
             name="share-variant-outline"
             size={19}
             color={colors.text}
@@ -159,7 +159,7 @@ export function FloatingLyricActions({
           isOfflineSaved ? "Remove offline lyrics" : "Save lyrics offline"
         }
       >
-        <MaterialCommunityIcons
+        <AppIcon
           name={isOfflineSaved ? "check-circle" : "download-outline"}
           size={19}
           color={isOfflineSaved ? accentColor : colors.text}
@@ -172,7 +172,7 @@ export function FloatingLyricActions({
         className="items-center justify-center border rounded-full border-mine-border bg-mine-card w-10 h-10"
         accessibilityLabel="Report a lyrics or sync issue"
       >
-        <MaterialCommunityIcons
+        <AppIcon
           name="alert-circle-outline"
           size={19}
           color={colors.text}

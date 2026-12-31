@@ -1,5 +1,5 @@
 import { Image, Text, TouchableOpacity, View } from "react-native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { AppIcon } from "../ui/AppIcon";
 import { isValidAlbumArtUri, PLACEHOLDER_ART } from "../../utils/albumArt";
 import { formatMs } from "../../utils/formatTime";
 import type { CurrentTrack } from "../../types/media";
@@ -160,7 +160,7 @@ export function NowPlayingCard({
             }}
             accessibilityLabel="Previous track"
           >
-            <MaterialCommunityIcons
+            <AppIcon
               name="skip-previous"
               size={isCompact ? 20 : 22}
               color={colors.text}
@@ -180,7 +180,7 @@ export function NowPlayingCard({
             }}
             accessibilityLabel={isPlaying ? "Pause" : "Play"}
           >
-            <MaterialCommunityIcons
+            <AppIcon
               name={isPlaying ? "pause" : "play"}
               size={isCompact ? 26 : 30}
               color={colors.bg}
@@ -204,7 +204,7 @@ export function NowPlayingCard({
             }}
             accessibilityLabel="Next track"
           >
-            <MaterialCommunityIcons
+            <AppIcon
               name="skip-next"
               size={isCompact ? 20 : 22}
               color={colors.text}
