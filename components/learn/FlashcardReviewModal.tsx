@@ -220,7 +220,7 @@ export function FlashcardReviewModal({
             className="h-10 w-10 items-center justify-center rounded-full border border-mine-border bg-mine-surface"
             accessibilityLabel="Close review session"
           >
-            <MaterialCommunityIcons name="close" size={20} color="#E4E4E7" />
+            <MaterialCommunityIcons name="close" size={20} color={colors.text} />
           </TouchableOpacity>
 
           <View className="items-center">

@@ -968,7 +968,7 @@ export default function LearnScreen() {
             <MaterialCommunityIcons
               name="bookmark-outline"
               size={20}
-              color="#E4E4E7"
+              color={colors.text}
             />
             <Text className="mt-1.5 text-xl font-outfit-bold text-mine-white">
               {isPro ? vocab.length : `${vocab.length}/${freeVocabLimit}`}

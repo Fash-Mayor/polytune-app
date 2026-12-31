@@ -16,11 +16,20 @@ import {
   type TargetLanguageCode,
 } from "../constants/languages";
 import { DEFAULT_STUDY_REMINDER_PREFS } from "../utils/studyReminder";
+import {
+  ALL_LINE_KINDS,
+  DEFAULT_LINE_LAYOUT,
+  insertLineKindAtDefault,
+  mergeDisplayLineOrder,
+} from "../utils/lineLayout";
 
 export type { LineKind, TargetLanguageCode, StudyMode, StudyReminderPrefs };
-
-export const ALL_LINE_KINDS: LineKind[] = ["o", "r", "tr"];
-export const DEFAULT_LINE_LAYOUT: LineKind[] = ["o", "tr"];
+export {
+  ALL_LINE_KINDS,
+  DEFAULT_LINE_LAYOUT,
+  insertLineKindAtDefault,
+  mergeDisplayLineOrder,
+};
 
 type PreferencesContextValue = {
   karaokeMode: boolean;

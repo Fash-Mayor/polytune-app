@@ -10,6 +10,7 @@ import { AppState } from "react-native";
 import { useAuth } from "../hooks/useAuth";
 import { usePurchases } from "../hooks/usePurchases";
 import { usePreferences } from "../hooks/usePreferences";
+import { useTheme } from "../hooks/useTheme";
 import type { TargetLanguageCode } from "../constants/languages";
 import { clearDeepDiveSessionCache } from "../services/deepDiveService";
 import { ReminderService } from "../services/reminderService";
@@ -133,6 +134,10 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const { isPro } = usePurchases();
   const { studyReminder, preferencesLoaded } = usePreferences();
+  const { accentColor, isDiscoMode } = useTheme();
+  const notifColorRef = useRef("#22C55E");
+  notifColorRef.current = isDiscoMode ? "#22C55E" : accentColor;
+  const [foregroundTick, setForegroundTick] = useState(0);
   const userId = user?.id ?? null;
 
   const [vocab, setVocab] = useState<VocabItem[]>([]);
@@ -1142,6 +1147,16 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
     }
   }, [userId, preferencesLoaded, studyReminder.enabled]);
 
+  // Refresh rolling 14-day schedule whenever the app returns to foreground.
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") {
+        setForegroundTick((t) => t + 1);
+      }
+    });
+    return () => sub.remove();
+  }, []);
+
   // Debounce re-scheduling enabled reminders so 2,000-card mutations never block JS.
   useEffect(() => {
     if (!preferencesLoaded || !userId || !studyReminder.enabled) return;
@@ -1150,6 +1165,7 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
         prefs: studyReminder,
         vocab: vocabRef.current,
         stats: statsRef.current,
+        accentColor: notifColorRef.current,
       });
     }, 1_500);
     return () => clearTimeout(timer);
@@ -1158,8 +1174,10 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
     preferencesLoaded,
     studyReminder,
     hasDueCards,
+    vocab.length,
     stats.lastStudyDate,
     stats.currentStreak,
+    foregroundTick,
   ]);
 
   const value = useMemo<LearningContextValue>(

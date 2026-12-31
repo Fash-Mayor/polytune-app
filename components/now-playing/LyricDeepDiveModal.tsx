@@ -422,7 +422,7 @@ export function LyricDeepDiveModal({
                 <MaterialCommunityIcons
                   name={isPlaying ? "pause" : "play"}
                   size={18}
-                  color="#FFFFFF"
+                  color={colors.text}
                 />
               </TouchableOpacity>
             ) : null}

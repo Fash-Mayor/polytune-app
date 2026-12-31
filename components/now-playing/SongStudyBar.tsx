@@ -21,7 +21,7 @@ export function SongStudyBar({
   karaokeMode = false,
   onOpenLesson,
 }: SongStudyBarProps) {
-  const { accentColor } = useTheme();
+  const { accentColor, colors } = useTheme();
 
   const hasExactMastery = mastery !== null && mastery.totalKeyWords > 0;
   const hasLocalMatches =
@@ -35,8 +35,10 @@ export function SongStudyBar({
       style={
         karaokeMode
           ? {
-              backgroundColor: "rgba(14, 14, 18, 0.52)",
-              borderBottomColor: "rgba(255, 255, 255, 0.12)",
+              backgroundColor: colors.isLight
+                ? "rgba(245, 242, 235, 0.88)"
+                : `${colors.surface}CC`,
+              borderBottomColor: colors.border,
             }
           : undefined
       }
@@ -107,7 +109,7 @@ export function SongStudyBar({
             <MaterialCommunityIcons
               name="book-open-page-variant-outline"
               size={14}
-              color="#A1A1AA"
+              color={colors.muted}
             />
             <Text
               className="text-xs font-sans text-mine-muted"

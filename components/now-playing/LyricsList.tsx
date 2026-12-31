@@ -133,9 +133,9 @@ export function LyricsList({
   onToggleShareLine,
   onOpenDeepDive,
 }: LyricsListProps) {
-  const { accentColor, rawAccentColor, colors } = useTheme();
-  const effectiveAccentColor = karaokeMode ? rawAccentColor : accentColor;
-  const effectiveOnAccentColor = karaokeMode ? "#121212" : colors.onAccent;
+  const { accentColor, colors } = useTheme();
+  const effectiveAccentColor = accentColor;
+  const effectiveOnAccentColor = colors.onAccent;
   const { lineLayout } = usePreferences();
   const [revealedMap, setRevealedMap] = useState<Record<number, boolean>>({});
   const [selectedLineIndex, setSelectedLineIndex] = useState<number | null>(
@@ -574,6 +574,7 @@ export function LyricsList({
             karaokeSweep={karaokeSweep}
             accentColor={effectiveAccentColor}
             onAccentColor={effectiveOnAccentColor}
+            isLightMode={colors.isLight}
             studyMode={studyMode}
             isLineRevealed={Boolean(revealedMap[index])}
             isLineSelected={selectedLineIndex === index}
@@ -608,6 +609,7 @@ export function LyricsList({
       karaokeMode,
       effectiveAccentColor,
       effectiveOnAccentColor,
+      colors.isLight,
       studyMode,
       revealedMap,
       selectedLineIndex,

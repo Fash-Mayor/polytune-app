@@ -24,8 +24,6 @@ import Animated, {
 import { useIsFocused, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePostHog } from "posthog-react-native";
-import { vars } from "nativewind";
-import { DARK_STAGE_CSS_VARS } from "../../utils/color";
 import { FloatingLyricActions } from "../../components/now-playing/FloatingLyricActions";
 import { KaraokeBackdrop } from "../../components/now-playing/KaraokeBackdrop";
 import { LyricDeepDiveModal } from "../../components/now-playing/LyricDeepDiveModal";
@@ -90,6 +88,7 @@ import {
 import { ReportingService } from "../../services/reportingService";
 import { ReminderService } from "../../services/reminderService";
 import { formatTrialAlertBannerText } from "../../utils/trialAlerts";
+import { mergeDisplayLineOrder } from "../../utils/lineLayout";
 import { useTheme } from "../../hooks/useTheme";
 import { usePreferences } from "../../hooks/usePreferences";
 import { useDominantColor } from "../../hooks/useDominantColor";
@@ -106,8 +105,7 @@ export default function NowPlayingScreen() {
   const router = useRouter();
   const isScreenFocused = useIsFocused();
   const insets = useSafeAreaInsets();
-  const { accentColor, rawAccentColor, colors } = useTheme();
-  const karaokeStageVarsStyle = useMemo(() => vars(DARK_STAGE_CSS_VARS), []);
+  const { accentColor, colors } = useTheme();
   const {
     karaokeMode,
     autoDetectEnabled,
@@ -354,7 +352,6 @@ export default function NowPlayingScreen() {
   const dominantColor = useDominantColor(
     karaokeMode ? track?.albumArt : undefined,
   );
-  const lyricsBackgroundColor = karaokeMode ? dominantColor : colors.bg;
 
   useEffect(() => {
     if (!track?.title) {
@@ -396,6 +393,10 @@ export default function NowPlayingScreen() {
     { enabled: canStreamLyrics },
   );
 
+  const hasLyrics = Boolean(lyricsData && lyricsData.length > 0);
+  const karaokeBackdropActive = karaokeMode && lyricsVisible && hasLyrics;
+  const lyricsBackgroundColor =
+    karaokeMode && hasLyrics && !colors.isLight ? dominantColor : colors.bg;
   const effectiveIsSynced = isManualMode ? false : isSynced;
 
   // Unsynced tracks (or manual lookup mode) cannot support Chorus A/B Loop.
@@ -858,7 +859,7 @@ export default function NowPlayingScreen() {
       selectedIndices: sortedIndices,
       targetLanguage,
       initialLayers,
-      lineOrder: [...lineLayout],
+      lineOrder: mergeDisplayLineOrder(lineLayout),
     });
   }, [
     lyricsData,
@@ -1926,15 +1927,14 @@ export default function NowPlayingScreen() {
         }
         style={[
           lyricsAnimatedStyle,
-          karaokeMode ? karaokeStageVarsStyle : undefined,
           {
             position: "absolute",
             top: insets.top + squeezedHeaderHeight,
             left: 0,
             right: 0,
             bottom: 0,
-            // Karaoke Mode: themed by the album art's dominant color
-            // instead of flat black. Falls back to theme bg when off.
+            // Karaoke Mode: themed by the album art's dominant color on dark/tinted
+            // surfaces when lyrics are present; always follows active App Look otherwise.
             backgroundColor: lyricsBackgroundColor,
           },
         ]}
@@ -1947,10 +1947,10 @@ export default function NowPlayingScreen() {
           style={StyleSheet.absoluteFill}
         >
           <KaraokeBackdrop
-            active={karaokeMode && lyricsVisible}
+            active={karaokeBackdropActive}
             albumArt={track?.albumArt}
             dominantColor={dominantColor}
-            accentColor={karaokeMode ? rawAccentColor : accentColor}
+            accentColor={accentColor}
           />
         </View>
 

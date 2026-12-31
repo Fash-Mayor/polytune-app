@@ -24,7 +24,7 @@ export function PronunciationPlayButtons({
   pauseMusic = true,
   size = "sm",
 }: PronunciationPlayButtonsProps) {
-  const { accentColor } = useTheme();
+  const { accentColor, colors } = useTheme();
   const activeSpeechId = useActiveSpeechId();
 
   const normalId = `${id}::normal`;
@@ -61,7 +61,7 @@ export function PronunciationPlayButtons({
         style={
           isNormalActive
             ? { borderColor: accentColor, backgroundColor: `${accentColor}26` }
-            : { borderColor: "#3F3F46", backgroundColor: "#1E1E1E" }
+            : { borderColor: colors.border, backgroundColor: colors.surface }
         }
         accessibilityLabel={
           isNormalActive ? "Stop pronunciation" : `Listen to ${text}`
@@ -70,12 +70,12 @@ export function PronunciationPlayButtons({
         <MaterialCommunityIcons
           name={isNormalActive ? "stop" : "volume-high"}
           size={isMd ? 15 : 13}
-          color={isNormalActive ? accentColor : "#FFFFFF"}
+          color={isNormalActive ? accentColor : colors.text}
         />
         {isMd ? (
           <Text
             className="ml-1 text-xs font-outfit-semibold"
-            style={{ color: isNormalActive ? accentColor : "#FFFFFF" }}
+            style={{ color: isNormalActive ? accentColor : colors.text }}
           >
             {isNormalActive ? "Stop" : "Listen"}
           </Text>
@@ -91,7 +91,7 @@ export function PronunciationPlayButtons({
         style={
           isSlowActive
             ? { borderColor: accentColor, backgroundColor: `${accentColor}26` }
-            : { borderColor: "#3F3F46", backgroundColor: "#1E1E1E" }
+            : { borderColor: colors.border, backgroundColor: colors.surface }
         }
         accessibilityLabel={
           isSlowActive
@@ -102,11 +102,11 @@ export function PronunciationPlayButtons({
         <MaterialCommunityIcons
           name={isSlowActive ? "stop" : "speedometer-slow"}
           size={isMd ? 14 : 12}
-          color={isSlowActive ? accentColor : "#A1A1AA"}
+          color={isSlowActive ? accentColor : colors.muted}
         />
         <Text
           className={`ml-1 font-outfit-bold ${isMd ? "text-xs" : "text-[11px]"}`}
-          style={{ color: isSlowActive ? accentColor : "#A1A1AA" }}
+          style={{ color: isSlowActive ? accentColor : colors.muted }}
         >
           0.7x
         </Text>

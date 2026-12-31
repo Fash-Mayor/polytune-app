@@ -183,7 +183,7 @@ export function MusicDetectionHelpModal({
                 <MaterialCommunityIcons
                   name="bell-ring-outline"
                   size={16}
-                  color="#FFFFFF"
+                  color={colors.text}
                 />
                 <Text className="ml-2 text-xs font-outfit-semibold text-mine-white">
                   Open Notification Access

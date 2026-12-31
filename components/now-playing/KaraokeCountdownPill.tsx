@@ -9,6 +9,7 @@ import Animated, {
   withSequence,
   withTiming,
 } from "react-native-reanimated";
+import { useTheme } from "../../hooks/useTheme";
 
 export type KaraokeCueState =
   | "none"
@@ -32,6 +33,7 @@ export const KaraokeCountdownPill = memo(function KaraokeCountdownPill({
   cue,
   accentColor,
 }: KaraokeCountdownPillProps) {
+  const { colors } = useTheme();
   const pulseScale = useSharedValue(1);
 
   useEffect(() => {
@@ -69,7 +71,9 @@ export const KaraokeCountdownPill = memo(function KaraokeCountdownPill({
         style={[
           pulseStyle,
           {
-            backgroundColor: "rgba(14, 14, 18, 0.72)",
+            backgroundColor: colors.isLight
+              ? "rgba(255, 255, 255, 0.92)"
+              : `${colors.card}E6`,
             borderColor: `${accentColor}55`,
           },
         ]}
@@ -98,7 +102,9 @@ export const KaraokeCountdownPill = memo(function KaraokeCountdownPill({
                     style={{
                       backgroundColor: isLit
                         ? accentColor
-                        : "rgba(255, 255, 255, 0.22)",
+                        : colors.isLight
+                          ? "rgba(20, 20, 22, 0.18)"
+                          : "rgba(255, 255, 255, 0.22)",
                     }}
                   />
                 );

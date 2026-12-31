@@ -14,10 +14,13 @@ import { getTargetLanguageMeta } from "../../../constants/languages";
 import { useTheme } from "../../../hooks/useTheme";
 import { usePreferences } from "../../../hooks/usePreferences";
 import {
-  ALL_LINE_KINDS,
   DEFAULT_LINE_LAYOUT,
   type LineKind,
 } from "../../../providers/PreferencesProvider";
+import {
+  insertLineKindAtDefault,
+  mergeDisplayLineOrder,
+} from "../../../utils/lineLayout";
 
 const LINE_KIND_META: Record<
   LineKind,
@@ -53,10 +56,7 @@ export default function KaraokeAndLyricsLayoutScreen() {
   } = usePreferences();
   const targetLangMeta = getTargetLanguageMeta(targetLanguage);
 
-  const orderedDisplayKinds: LineKind[] = [
-    ...lineLayout,
-    ...ALL_LINE_KINDS.filter((k) => !lineLayout.includes(k)),
-  ];
+  const orderedDisplayKinds: LineKind[] = mergeDisplayLineOrder(lineLayout);
 
   const handleMoveLine = (kind: LineKind, direction: -1 | 1) => {
     const index = lineLayout.indexOf(kind);
@@ -72,7 +72,7 @@ export default function KaraokeAndLyricsLayoutScreen() {
   const handleToggleLine = (kind: LineKind, enabled: boolean) => {
     if (enabled) {
       if (!lineLayout.includes(kind)) {
-        setLineLayout([...lineLayout, kind]);
+        setLineLayout(insertLineKindAtDefault(lineLayout, kind));
       }
       return;
     }
@@ -188,7 +188,7 @@ export default function KaraokeAndLyricsLayoutScreen() {
                     <MaterialCommunityIcons
                       name="chevron-up"
                       size={20}
-                      color="#FFFFFF"
+                      color={colors.text}
                     />
                   </TouchableOpacity>
 
@@ -202,7 +202,7 @@ export default function KaraokeAndLyricsLayoutScreen() {
                     <MaterialCommunityIcons
                       name="chevron-down"
                       size={20}
-                      color="#FFFFFF"
+                      color={colors.text}
                     />
                   </TouchableOpacity>
 

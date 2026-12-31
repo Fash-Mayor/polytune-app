@@ -34,7 +34,7 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/PolyTuneLogo2.png",
+          "icon": "./assets/notification-icon.png",
           "color": "#22C55E"
         }
       ],
@@ -87,7 +87,7 @@
           "image": "./assets/PolyTuneLogo2.png"
         }
       },
-      "notificationIcon": "./assets/PolyTuneLogo2.png",
+      "notificationIcon": "./assets/notification-icon.png",
       "package": "com.fashmayor.lyricsmine",
       "predictiveBackGestureEnabled": false
     }

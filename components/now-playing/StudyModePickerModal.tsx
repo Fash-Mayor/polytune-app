@@ -151,7 +151,7 @@ export function StudyModePickerModal({
                     <MaterialCommunityIcons
                       name={opt.icon}
                       size={20}
-                      color={selected ? accentColor : "#E4E4E7"}
+                      color={selected ? accentColor : colors.text}
                     />
                   </View>
 

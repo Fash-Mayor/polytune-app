@@ -254,7 +254,7 @@ export function SyncIssueModal({
                         className="text-sm font-outfit-bold"
                         style={{
                           color:
-                            lyricOffsetMs !== 0 ? accentColor : "#FFFFFF",
+                            lyricOffsetMs !== 0 ? accentColor : colors.text,
                         }}
                       >
                         {formattedOffset}

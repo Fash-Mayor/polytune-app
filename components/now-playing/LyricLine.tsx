@@ -42,6 +42,7 @@ type LyricLineProps = {
   karaokeSweep?: KaraokeSweepConfig | null;
   accentColor: string;
   onAccentColor?: string;
+  isLightMode?: boolean;
   studyMode?: StudyMode;
   isLineRevealed?: boolean;
   isLineSelected?: boolean;
@@ -89,6 +90,7 @@ export const LyricLine = memo(function LyricLine({
   karaokeSweep = null,
   accentColor,
   onAccentColor = "#121212",
+  isLightMode = false,
   studyMode = "learn",
   isLineRevealed = false,
   isLineSelected = false,
@@ -234,7 +236,9 @@ export const LyricLine = memo(function LyricLine({
       backgroundColor: shareSelectionMode
         ? isShareSelected
           ? `${accentColor}22`
-          : "rgba(255,255,255,0.03)"
+          : isLightMode
+            ? "rgba(20, 20, 22, 0.04)"
+            : "rgba(255,255,255,0.03)"
         : karaokeMode && isHighlighted
           ? `${accentColor}26`
           : isInLoop
@@ -246,6 +250,7 @@ export const LyricLine = memo(function LyricLine({
     [
       shareSelectionMode,
       isShareSelected,
+      isLightMode,
       karaokeMode,
       isHighlighted,
       isInLoop,
@@ -296,7 +301,9 @@ export const LyricLine = memo(function LyricLine({
                 borderWidth: isShareSelected ? 1.5 : 1,
                 borderColor: isShareSelected
                   ? `${accentColor}99`
-                  : "rgba(255,255,255,0.06)",
+                  : isLightMode
+                    ? "rgba(20, 20, 22, 0.12)"
+                    : "rgba(255,255,255,0.06)",
                 paddingVertical: 10,
               }
             : {
@@ -583,7 +590,9 @@ export const LyricLine = memo(function LyricLine({
               right: 8,
               zIndex: 10,
               borderColor: `${accentColor}88`,
-              backgroundColor: "rgba(18, 18, 22, 0.88)",
+              backgroundColor: isLightMode
+                ? "rgba(255, 255, 255, 0.94)"
+                : "rgba(18, 18, 22, 0.88)",
             }}
           >
             <MaterialCommunityIcons
@@ -608,7 +617,9 @@ export const LyricLine = memo(function LyricLine({
               height: 3,
               borderRadius: 999,
               overflow: "hidden",
-              backgroundColor: "rgba(255, 255, 255, 0.14)",
+              backgroundColor: isLightMode
+                ? "rgba(20, 20, 22, 0.14)"
+                : "rgba(255, 255, 255, 0.14)",
             }}
           >
             <Animated.View

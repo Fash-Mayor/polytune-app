@@ -7,21 +7,45 @@ import type {
   VocabItem,
 } from "../types/learning";
 import {
-  computeNextStudyReminder,
+  computeStudyReminderSchedule,
   type ScheduledStudyReminderPlan,
 } from "../utils/studyReminder";
 import { computeTrialAlertSchedule } from "../utils/trialAlerts";
 
-export const STUDY_REMINDER_CHANNEL_ID = "study-reminders";
-export const TRIAL_ALERTS_CHANNEL_ID = "trial-alerts";
+export const STUDY_REMINDER_CHANNEL_ID = "study-reminders-v2";
+export const TRIAL_ALERTS_CHANNEL_ID = "trial-alerts-v2";
+const LEGACY_STUDY_CHANNEL_ID = "study-reminders";
+const LEGACY_TRIAL_CHANNEL_ID = "trial-alerts";
 export const TRIAL_ENDING_DATA_KIND = "polytune_trial_ending";
 export const TRIAL_ENDING_ACTION = "open_encore_plans";
 const STUDY_REMINDER_DATA_KIND = "polytune_study_reminder";
+const STUDY_REMINDER_TEST_KIND = "polytune_study_reminder_test";
 const TRIAL_NOTIF_PROMPTED_KEY = "@polytune:trial_notif_prompted";
+const DEFAULT_NOTIF_COLOR = "#22C55E";
 
 let handlerConfigured = false;
+let legacyStudyChannelCleaned = false;
+let legacyTrialChannelCleaned = false;
+let studySyncChain: Promise<void> = Promise.resolve();
+let latestStudySyncSeq = 0;
 let trialSyncChain: Promise<void> = Promise.resolve();
 let latestTrialSyncSeq = 0;
+
+async function cancelStudyRemindersInternal(): Promise<void> {
+  if (Platform.OS === "web") return;
+  try {
+    const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+    await Promise.all(
+      scheduled
+        .filter((req) => req.content?.data?.kind === STUDY_REMINDER_DATA_KIND)
+        .map((req) =>
+          Notifications.cancelScheduledNotificationAsync(req.identifier),
+        ),
+    );
+  } catch (e) {
+    console.warn("[REMINDER] Could not cancel prior study reminders:", e);
+  }
+}
 
 async function cancelTrialEndingNotificationsInternal(): Promise<void> {
   if (Platform.OS === "web") return;
@@ -47,7 +71,7 @@ function ensureNotificationHandler(): void {
         handleNotification: async () => ({
           shouldShowBanner: true,
           shouldShowList: true,
-          shouldPlaySound: false,
+          shouldPlaySound: true,
           shouldSetBadge: false,
         }),
       });
@@ -61,12 +85,21 @@ function ensureNotificationHandler(): void {
 async function ensureAndroidChannel(): Promise<void> {
   if (Platform.OS !== "android") return;
   try {
+    if (!legacyStudyChannelCleaned) {
+      legacyStudyChannelCleaned = true;
+      await Notifications.deleteNotificationChannelAsync(
+        LEGACY_STUDY_CHANNEL_ID,
+      ).catch(() => {});
+    }
     await Notifications.setNotificationChannelAsync(STUDY_REMINDER_CHANNEL_ID, {
       name: "Study Reminders",
-      description: "Gentle daily nudges when lyric flashcards are due.",
-      importance: Notifications.AndroidImportance.DEFAULT,
-      lightColor: "#22C55E",
-      vibrationPattern: [0, 180],
+      description: "Daily nudges to keep learning languages through music.",
+      importance: Notifications.AndroidImportance.HIGH,
+      sound: "default",
+      enableVibrate: true,
+      vibrationPattern: [0, 180, 100, 180],
+      lightColor: DEFAULT_NOTIF_COLOR,
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
     });
   } catch (e) {
     console.warn("[REMINDER] Could not set Android notification channel:", e);
@@ -76,12 +109,21 @@ async function ensureAndroidChannel(): Promise<void> {
 async function ensureTrialAndroidChannel(): Promise<void> {
   if (Platform.OS !== "android") return;
   try {
+    if (!legacyTrialChannelCleaned) {
+      legacyTrialChannelCleaned = true;
+      await Notifications.deleteNotificationChannelAsync(
+        LEGACY_TRIAL_CHANNEL_ID,
+      ).catch(() => {});
+    }
     await Notifications.setNotificationChannelAsync(TRIAL_ALERTS_CHANNEL_ID, {
       name: "Trial & Membership",
       description: "Reminders before your PolyTune Encore free trial ends.",
-      importance: Notifications.AndroidImportance.DEFAULT,
-      lightColor: "#22C55E",
-      vibrationPattern: [0, 180],
+      importance: Notifications.AndroidImportance.HIGH,
+      sound: "default",
+      enableVibrate: true,
+      vibrationPattern: [0, 180, 100, 180],
+      lightColor: DEFAULT_NOTIF_COLOR,
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
     });
   } catch (e) {
     console.warn(
@@ -123,71 +165,133 @@ export const ReminderService = {
     }
   },
 
-  async cancelStudyReminders(): Promise<void> {
-    if (Platform.OS === "web") return;
-    try {
-      const scheduled = await Notifications.getAllScheduledNotificationsAsync();
-      await Promise.all(
-        scheduled
-          .filter(
-            (req) => req.content?.data?.kind === STUDY_REMINDER_DATA_KIND,
-          )
-          .map((req) =>
-            Notifications.cancelScheduledNotificationAsync(req.identifier),
-          ),
-      );
-    } catch (e) {
-      console.warn("[REMINDER] Could not cancel prior study reminders:", e);
-    }
+  cancelStudyReminders(): Promise<void> {
+    if (Platform.OS === "web") return Promise.resolve();
+    const seq = ++latestStudySyncSeq;
+    const run = async () => {
+      if (seq !== latestStudySyncSeq) return;
+      await cancelStudyRemindersInternal();
+    };
+    const next = studySyncChain.then(run, run);
+    studySyncChain = next.catch(() => {});
+    return next;
   },
 
-  async syncStudyReminderNotification(params: {
+  syncStudyReminderNotification(params: {
     prefs: StudyReminderPrefs;
     vocab: readonly VocabItem[];
     stats: LearningStats;
+    accentColor?: string;
   }): Promise<ScheduledStudyReminderPlan | null> {
-    if (Platform.OS === "web") return null;
+    if (Platform.OS === "web") return Promise.resolve(null);
     ensureNotificationHandler();
 
-    await this.cancelStudyReminders();
+    const seq = ++latestStudySyncSeq;
+    const run = async (): Promise<ScheduledStudyReminderPlan | null> => {
+      if (seq !== latestStudySyncSeq) return null;
 
-    if (!params.prefs.enabled) {
-      return null;
-    }
+      await cancelStudyRemindersInternal();
+      if (seq !== latestStudySyncSeq) return null;
 
-    const granted = await this.hasPermission();
-    if (!granted) {
-      return null;
-    }
+      if (!params.prefs.enabled) {
+        return null;
+      }
 
-    const plan = computeNextStudyReminder(params);
-    if (!plan) {
-      return null;
-    }
+      const granted = await this.hasPermission();
+      if (seq !== latestStudySyncSeq || !granted) {
+        return null;
+      }
+
+      const plans = computeStudyReminderSchedule(params);
+      if (plans.length === 0) {
+        return null;
+      }
+
+      try {
+        await ensureAndroidChannel();
+        if (seq !== latestStudySyncSeq) return null;
+
+        const color = params.accentColor || DEFAULT_NOTIF_COLOR;
+        for (const plan of plans) {
+          if (seq !== latestStudySyncSeq) {
+            await cancelStudyRemindersInternal();
+            return null;
+          }
+          await Notifications.scheduleNotificationAsync({
+            content: {
+              title: plan.title,
+              subtitle: plan.subtitle,
+              body: plan.body,
+              sound: "default",
+              color,
+              priority: Notifications.AndroidNotificationPriority.HIGH,
+              autoDismiss: true,
+              data: {
+                kind: STUDY_REMINDER_DATA_KIND,
+                route: "/learn",
+                dayOffset: plan.dayOffset,
+              },
+            },
+            trigger: {
+              type: Notifications.SchedulableTriggerInputTypes.DATE,
+              date: plan.fireDate,
+              ...(Platform.OS === "android"
+                ? { channelId: STUDY_REMINDER_CHANNEL_ID }
+                : {}),
+            },
+          });
+        }
+        return plans[0] ?? null;
+      } catch (e) {
+        console.warn("[REMINDER] Failed to schedule local reminders:", e);
+        return null;
+      }
+    };
+
+    const next = studySyncChain.then(run, run);
+    studySyncChain = next.then(
+      () => undefined,
+      () => undefined,
+    );
+    return next;
+  },
+
+  async sendTestStudyReminder(accentColor?: string): Promise<boolean> {
+    if (Platform.OS === "web") return false;
+    ensureNotificationHandler();
+
+    const granted = await this.requestPermission();
+    if (!granted) return false;
 
     try {
       await ensureAndroidChannel();
       await Notifications.scheduleNotificationAsync({
         content: {
-          title: plan.title,
-          body: plan.body,
+          title: "PolyTune reminders are working!",
+          subtitle: "Test Notification",
+          body: "You'll get your daily study nudge right at your chosen reminder time.",
+          sound: "default",
+          color: accentColor || DEFAULT_NOTIF_COLOR,
+          priority: Notifications.AndroidNotificationPriority.HIGH,
+          autoDismiss: true,
           data: {
-            kind: STUDY_REMINDER_DATA_KIND,
+            kind: STUDY_REMINDER_TEST_KIND,
             route: "/learn",
           },
         },
         trigger: {
-          type: Notifications.SchedulableTriggerInputTypes.DATE,
-          date: plan.fireDate,
+          type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+          seconds: 3,
+          repeats: false,
           ...(Platform.OS === "android"
             ? { channelId: STUDY_REMINDER_CHANNEL_ID }
             : {}),
         },
       });
-      return plan;
+      return true;
     } catch (e) {
-      console.warn("[REMINDER] Failed to schedule local reminder:", e);
-      return null;
+      console.warn("[REMINDER] Failed to schedule test notification:", e);
+      return false;
     }
   },
 
@@ -271,7 +375,12 @@ export const ReminderService = {
           await Notifications.scheduleNotificationAsync({
             content: {
               title: plan.title,
+              subtitle: "PolyTune Encore",
               body: plan.body,
+              sound: "default",
+              color: DEFAULT_NOTIF_COLOR,
+              priority: Notifications.AndroidNotificationPriority.HIGH,
+              autoDismiss: true,
               data: {
                 kind: TRIAL_ENDING_DATA_KIND,
                 checkpointId: plan.checkpointId,

@@ -56,7 +56,7 @@ export function FloatingLyricActions({
   showShareButton = false,
   onPressShare,
 }: FloatingLyricActionsProps) {
-  const { accentColor } = useTheme();
+  const { accentColor, colors } = useTheme();
   const loopHighlighted = isLoopActive || isLoopPicking;
   const studyModeActive = studyMode !== "learn";
 
@@ -99,14 +99,18 @@ export function FloatingLyricActions({
           <MaterialCommunityIcons
             name={isLoopActive ? "repeat-once" : "repeat"}
             size={19}
-            color={loopHighlighted ? accentColor : "#FFFFFF"}
+            color={loopHighlighted ? accentColor : colors.text}
           />
           {!isPro ? (
             <View
               className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full items-center justify-center border border-mine-bg"
               style={{ backgroundColor: accentColor }}
             >
-              <MaterialCommunityIcons name="crown" size={9} color="#121212" />
+              <MaterialCommunityIcons
+                name="crown"
+                size={9}
+                color={colors.onAccent}
+              />
             </View>
           ) : null}
         </TouchableOpacity>
@@ -127,7 +131,7 @@ export function FloatingLyricActions({
           <MaterialCommunityIcons
             name={STUDY_MODE_ICONS[studyMode]}
             size={19}
-            color={studyModeActive ? accentColor : "#FFFFFF"}
+            color={studyModeActive ? accentColor : colors.text}
           />
         </TouchableOpacity>
       ) : null}
@@ -142,7 +146,7 @@ export function FloatingLyricActions({
           <MaterialCommunityIcons
             name="share-variant-outline"
             size={19}
-            color="#FFFFFF"
+            color={colors.text}
           />
         </TouchableOpacity>
       ) : null}
@@ -158,7 +162,7 @@ export function FloatingLyricActions({
         <MaterialCommunityIcons
           name={isOfflineSaved ? "check-circle" : "download-outline"}
           size={19}
-          color={isOfflineSaved ? accentColor : "#FFFFFF"}
+          color={isOfflineSaved ? accentColor : colors.text}
         />
       </TouchableOpacity>
 
@@ -171,7 +175,7 @@ export function FloatingLyricActions({
         <MaterialCommunityIcons
           name="alert-circle-outline"
           size={19}
-          color="#FFFFFF"
+          color={colors.text}
         />
       </TouchableOpacity>
     </View>

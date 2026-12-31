@@ -35,7 +35,10 @@ export default function NotificationsSettingsScreen() {
   const insets = useSafeAreaInsets();
   const isFocused = useIsFocused();
   const posthog = usePostHog();
-  const { accentColor, colors } = useTheme();
+  const { accentColor, colors, isDiscoMode } = useTheme();
+  const notifColor = isDiscoMode ? "#22C55E" : accentColor;
+  const notifColorRef = useRef(notifColor);
+  notifColorRef.current = notifColor;
   const {
     studyReminder,
     setStudyReminder,
@@ -45,10 +48,13 @@ export default function NotificationsSettingsScreen() {
   const { vocab, stats } = useLearning();
 
   const [busy, setBusy] = useState(false);
+  const [testingNotif, setTestingNotif] = useState(false);
+  const [testSentNotice, setTestSentNotice] = useState(false);
   const [isDraggingTimePicker, setIsDraggingTimePicker] = useState(false);
   const [hasNotificationAccess, setHasNotificationAccess] = useState(false);
   const [permissionChecked, setPermissionChecked] = useState(false);
   const [showDisclosure, setShowDisclosure] = useState(false);
+  const testNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingSyncRef = useRef<{
@@ -65,7 +71,10 @@ export default function NotificationsSettingsScreen() {
     const pending = pendingSyncRef.current;
     pendingSyncRef.current = null;
     if (pending && pending.prefs.enabled) {
-      void ReminderService.syncStudyReminderNotification(pending);
+      void ReminderService.syncStudyReminderNotification({
+        ...pending,
+        accentColor: notifColorRef.current,
+      });
     }
   }, []);
 
@@ -78,6 +87,9 @@ export default function NotificationsSettingsScreen() {
   useEffect(() => {
     return () => {
       flushPendingSync();
+      if (testNoticeTimerRef.current) {
+        clearTimeout(testNoticeTimerRef.current);
+      }
     };
   }, [flushPendingSync]);
 
@@ -160,6 +172,7 @@ export default function NotificationsSettingsScreen() {
           prefs: updatedPrefs,
           vocab,
           stats,
+          accentColor: notifColor,
         });
         posthog?.capture("Study_Reminder_Toggled", {
           enabled: true,
@@ -170,7 +183,7 @@ export default function NotificationsSettingsScreen() {
         setBusy(false);
       }
     },
-    [busy, studyReminder, setStudyReminder, vocab, stats, posthog],
+    [busy, studyReminder, setStudyReminder, vocab, stats, notifColor, posthog],
   );
 
   const handleTimeChange = useCallback(
@@ -187,13 +200,48 @@ export default function NotificationsSettingsScreen() {
           const pending = pendingSyncRef.current;
           pendingSyncRef.current = null;
           if (pending && pending.prefs.enabled) {
-            void ReminderService.syncStudyReminderNotification(pending);
+            void ReminderService.syncStudyReminderNotification({
+              ...pending,
+              accentColor: notifColorRef.current,
+            });
           }
         }, 250);
       }
     },
     [studyReminder, setStudyReminder, vocab, stats],
   );
+
+  const handleSendTestNotification = useCallback(async () => {
+    if (testingNotif) return;
+    setTestingNotif(true);
+    try {
+      const sent = await ReminderService.sendTestStudyReminder(notifColor);
+      if (!sent) {
+        showAppAlert(
+          "Notifications Disabled",
+          "Allow notifications for PolyTune in your device Settings to test daily reminders.",
+          [
+            { text: "Not Now", style: "cancel" },
+            {
+              text: "Open Settings",
+              onPress: () => void Linking.openSettings(),
+            },
+          ],
+        );
+        return;
+      }
+      setTestSentNotice(true);
+      if (testNoticeTimerRef.current) {
+        clearTimeout(testNoticeTimerRef.current);
+      }
+      testNoticeTimerRef.current = setTimeout(() => {
+        testNoticeTimerRef.current = null;
+        setTestSentNotice(false);
+      }, 4_500);
+    } finally {
+      setTestingNotif(false);
+    }
+  }, [testingNotif, notifColor]);
 
   const handleToggleAutoDetect = useCallback(
     (nextEnabled: boolean) => {
@@ -341,17 +389,46 @@ export default function NotificationsSettingsScreen() {
                   ? "Reminders are currently off"
                   : nextPlan
                     ? `Next nudge: ${nextPlan.isTomorrow ? "Tomorrow" : "Today"} at ${formatReminderTime(studyReminder.hour, studyReminder.minute)}`
-                    : "All caught up for now"}
+                    : `Scheduled daily at ${formatReminderTime(studyReminder.hour, studyReminder.minute)}`}
               </Text>
             </View>
             <Text className="mt-1 text-xs leading-4 font-sans text-mine-muted">
               {!studyReminder.enabled
-                ? "Turn on reminders to protect your streak when lyric flashcards come due."
+                ? "Turn on reminders to get a daily study nudge right at your chosen time."
                 : nextPlan
                   ? `“${nextPlan.body}”`
-                  : "Save a few lyric flashcards and PolyTune will automatically schedule your next gentle reminder."}
+                  : "PolyTune will notify you every day at your chosen time."}
             </Text>
+            {/* {studyReminder.enabled ? (
+              <Text className="mt-1.5 text-[11px] leading-4 font-sans text-mine-dim">
+                Rolls forward automatically for 14 days whenever you open the app.
+                Android may shift delivery by a few minutes in battery-saving mode.
+              </Text>
+            ) : null} */}
           </View>
+
+          <TouchableOpacity
+            onPress={() => void handleSendTestNotification()}
+            disabled={testingNotif}
+            activeOpacity={0.82}
+            className="flex-row items-center justify-center px-4 py-3 mt-3 border rounded-pill border-mine-border bg-mine-input"
+            style={{ opacity: testingNotif ? 0.65 : 1 }}
+            accessibilityRole="button"
+            accessibilityLabel="Send a test notification in 3 seconds"
+          >
+            <MaterialCommunityIcons
+              name={testSentNotice ? "check-circle-outline" : "bell-check-outline"}
+              size={17}
+              color={accentColor}
+            />
+            <Text className="ml-2 text-xs font-outfit-semibold text-mine-white">
+              {testingNotif
+                ? "Sending test notification..."
+                : testSentNotice
+                  ? "Test notification arrives in ~3 seconds"
+                  : "Send Test Notification (3s)"}
+            </Text>
+          </TouchableOpacity>
         </SettingsSection>
 
         {/* Section 2: Music Auto-Detect (Notification Access) */}

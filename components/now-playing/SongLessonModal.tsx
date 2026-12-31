@@ -753,7 +753,7 @@ export function SongLessonModal({
                   <MaterialCommunityIcons
                     name={isPlaying ? "pause" : "play"}
                     size={18}
-                    color="#FFFFFF"
+                    color={colors.text}
                   />
                 </TouchableOpacity>
               ) : null}
@@ -1293,7 +1293,7 @@ export function SongLessonModal({
                       <MaterialCommunityIcons
                         name="refresh"
                         size={17}
-                        color="#FFFFFF"
+                        color={colors.text}
                       />
                       <Text className="ml-1.5 text-sm font-outfit-semibold text-mine-white">
                         Retake
@@ -1424,22 +1424,26 @@ export function SongLessonModal({
                       const isPicked = idx === selectedOption;
 
                       let borderColor = colors.border;
-                      let backgroundColor = "#2A2A2A";
-                      let textColor = "#FFFFFF";
+                      let backgroundColor = colors.input;
+                      let textColor = colors.text;
 
                       if (answered) {
                         if (isCorrect) {
                           borderColor = "#10B981";
-                          backgroundColor = "#10B98122";
-                          textColor = "#6EE7B7";
+                          backgroundColor = colors.isLight
+                            ? "#10B9811A"
+                            : "#10B98122";
+                          textColor = colors.isLight ? "#047857" : "#6EE7B7";
                         } else if (isPicked) {
                           borderColor = "#EF4444";
-                          backgroundColor = "#EF444422";
-                          textColor = "#FCA5A5";
+                          backgroundColor = colors.isLight
+                            ? "#EF44441A"
+                            : "#EF444422";
+                          textColor = colors.isLight ? "#B91C1C" : "#FCA5A5";
                         } else {
-                          borderColor = "#2E2E33";
+                          borderColor = colors.border;
                           backgroundColor = colors.surface;
-                          textColor = "#71717A";
+                          textColor = colors.dim;
                         }
                       }
 

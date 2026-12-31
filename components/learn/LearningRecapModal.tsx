@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -39,14 +39,16 @@ type RecapThemePalette = {
   border: string;
   accent: string;
   secondaryGlow: string;
+  primaryText: string;
   muted: string;
+  progressTrackBg: string;
 };
 
 export function LearningRecapModal({
   visible,
   onClose,
 }: LearningRecapModalProps) {
-  const { accentColor, colors } = useTheme();
+  const { accentColor, colors, surface } = useTheme();
   const insets = useSafeAreaInsets();
   const posthog = usePostHog();
   const { isPro, presentPaywall } = usePurchases();
@@ -59,18 +61,30 @@ export function LearningRecapModal({
   const [paywallBusy, setPaywallBusy] = useState(false);
   const cardRef = useRef<View>(null);
 
+  useEffect(() => {
+    if (visible) {
+      setThemeId("signature");
+    }
+  }, [visible]);
+
   const palettes = useMemo<RecapThemePalette[]>(
     () => [
       {
         id: "signature",
         label: "Signature",
         isPro: false,
-        cardBg: "#141416",
-        tileBg: "#1F1F23",
-        border: `${accentColor}66`,
+        cardBg:
+          colors.isLight || surface === "tinted" ? colors.bg : "#141416",
+        tileBg:
+          colors.isLight || surface === "tinted" ? colors.card : "#1F1F23",
+        border: colors.isLight ? `${accentColor}55` : `${accentColor}66`,
         accent: accentColor,
-        secondaryGlow: `${accentColor}22`,
-        muted: "#A1A1AA",
+        secondaryGlow: `${accentColor}20`,
+        primaryText: colors.text,
+        muted: colors.muted,
+        progressTrackBg: colors.isLight
+          ? "rgba(20, 20, 22, 0.10)"
+          : "rgba(0, 0, 0, 0.40)",
       },
       {
         id: "midnight_gold",
@@ -81,7 +95,9 @@ export function LearningRecapModal({
         border: "#F59E0B77",
         accent: "#F59E0B",
         secondaryGlow: "#F59E0B22",
+        primaryText: "#FFFFFF",
         muted: "#94A3B8",
+        progressTrackBg: "rgba(0, 0, 0, 0.40)",
       },
       {
         id: "sunset_neon",
@@ -92,7 +108,9 @@ export function LearningRecapModal({
         border: "#F43F5E77",
         accent: "#FB7185",
         secondaryGlow: "#F43F5E24",
+        primaryText: "#FFFFFF",
         muted: "#C4B5FD",
+        progressTrackBg: "rgba(0, 0, 0, 0.40)",
       },
       {
         id: "emerald_studio",
@@ -103,10 +121,12 @@ export function LearningRecapModal({
         border: "#10B98177",
         accent: "#34D399",
         secondaryGlow: "#10B98124",
+        primaryText: "#FFFFFF",
         muted: "#A7F3D0",
+        progressTrackBg: "rgba(0, 0, 0, 0.40)",
       },
     ],
-    [accentColor],
+    [accentColor, colors, surface],
   );
 
   const activePalette = useMemo(
@@ -364,7 +384,10 @@ export function LearningRecapModal({
                     style={{ width: 22, height: 22 }}
                     resizeMode="contain"
                   />
-                  <Text className="text-xs tracking-widest uppercase font-outfit-bold text-white">
+                  <Text
+                    className="text-xs tracking-widest uppercase font-outfit-bold"
+                    style={{ color: activePalette.primaryText }}
+                  >
                     POLYTUNE
                   </Text>
                 </View>
@@ -383,7 +406,10 @@ export function LearningRecapModal({
               </View>
 
               {/* Hero Headline */}
-              <Text className="mt-4 text-2xl leading-8 font-outfit-bold text-white">
+              <Text
+                className="mt-4 text-2xl leading-8 font-outfit-bold"
+                style={{ color: activePalette.primaryText }}
+              >
                 {headline}
               </Text>
               {topLangMeta ? (
@@ -426,7 +452,10 @@ export function LearningRecapModal({
                         size={20}
                         color="#F97316"
                       />
-                      <Text className="text-2xl font-outfit-bold text-white">
+                      <Text
+                        className="text-2xl font-outfit-bold"
+                        style={{ color: activePalette.primaryText }}
+                      >
                         {recap.currentStreak}
                       </Text>
                     </View>
@@ -444,7 +473,10 @@ export function LearningRecapModal({
                     className="flex-1 p-3.5 rounded-2xl"
                     style={{ backgroundColor: activePalette.tileBg }}
                   >
-                    <Text className="text-2xl font-outfit-bold text-white">
+                    <Text
+                      className="text-2xl font-outfit-bold"
+                      style={{ color: activePalette.primaryText }}
+                    >
                       {recap.songsStudied}
                     </Text>
                     <Text
@@ -459,7 +491,10 @@ export function LearningRecapModal({
                     className="flex-1 p-3.5 rounded-2xl"
                     style={{ backgroundColor: activePalette.tileBg }}
                   >
-                    <Text className="text-2xl font-outfit-bold text-white">
+                    <Text
+                      className="text-2xl font-outfit-bold"
+                      style={{ color: activePalette.primaryText }}
+                    >
                       {recap.totalReviews}
                     </Text>
                     <Text
@@ -498,7 +533,8 @@ export function LearningRecapModal({
                     ) : null}
                   </View>
                   <Text
-                    className="mt-1 text-base font-outfit-bold text-white"
+                    className="mt-1 text-base font-outfit-bold"
+                    style={{ color: activePalette.primaryText }}
                     numberOfLines={1}
                   >
                     {recap.topTrack.trackTitle}
@@ -511,7 +547,10 @@ export function LearningRecapModal({
                     {recap.topTrack.artistName}
                   </Text>
                   <View className="flex-row items-center gap-2 mt-2.5">
-                    <View className="flex-1 h-1.5 overflow-hidden rounded-full bg-black/40">
+                    <View
+                      className="flex-1 h-1.5 overflow-hidden rounded-full"
+                      style={{ backgroundColor: activePalette.progressTrackBg }}
+                    >
                       <View
                         className="h-full rounded-full"
                         style={{
@@ -557,10 +596,10 @@ export function LearningRecapModal({
                     activeOpacity={0.8}
                     className="flex-row items-center px-3 py-2 border rounded-full"
                     style={{
-                      borderColor: selected ? palette.accent : "#3F3F46",
+                      borderColor: selected ? palette.accent : colors.border,
                       backgroundColor: selected
                         ? `${palette.accent}22`
-                        : "#1E1E1E",
+                        : colors.surface,
                     }}
                   >
                     <View

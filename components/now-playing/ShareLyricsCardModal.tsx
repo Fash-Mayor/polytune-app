@@ -148,11 +148,14 @@ export function ShareLyricsCardModal({
 }: ShareLyricsCardModalProps) {
   const insets = useSafeAreaInsets();
   const posthog = usePostHog();
-  const { accentColor, colors, themeMode, isDiscoMode } = useTheme();
+  const { accentColor, rawAccentColor, surface, colors, themeMode, isDiscoMode } =
+    useTheme();
 
   const cardRef = useRef<View>(null);
-  const [cardAccent, setCardAccent] = useState(accentColor);
-  const [styleId, setStyleId] = useState<CardStyleId>("signature");
+  const [cardAccent, setCardAccent] = useState(rawAccentColor);
+  const [styleId, setStyleId] = useState<CardStyleId>(
+    surface === "light" ? "paper" : surface === "tinted" ? "tinted" : "signature",
+  );
   const [activeLayers, setActiveLayers] = useState<LineKind[]>(["o", "tr"]);
   const [artLoadFailed, setArtLoadFailed] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -162,11 +165,19 @@ export function ShareLyricsCardModal({
     return getAvailableLayers(snapshot.lines, snapshot.lineOrder);
   }, [snapshot]);
 
-  // Snapshot the active theme accent when opening so Disco Mode's 900ms rotation
-  // never flickers the preview or exported PNG mid-capture.
+  // Snapshot the active theme accent & surface when opening so Disco Mode's 900ms rotation
+  // never flickers the preview or exported PNG mid-capture, and the card defaults to the
+  // user's current App Look.
   useEffect(() => {
     if (!visible) return;
-    setCardAccent(accentColor);
+    setCardAccent(rawAccentColor);
+    setStyleId(
+      surface === "light"
+        ? "paper"
+        : surface === "tinted"
+          ? "tinted"
+          : "signature",
+    );
     setArtLoadFailed(false);
   }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -504,20 +515,20 @@ export function ShareLyricsCardModal({
                         activeOpacity={0.8}
                         className="flex-row items-center px-3 py-1.5 border rounded-full"
                         style={{
-                          borderColor: active ? cardAccent : "#3F3F46",
+                          borderColor: active ? accentColor : colors.border,
                           backgroundColor: active
-                            ? `${cardAccent}22`
-                            : "#1E1E1E",
+                            ? `${accentColor}22`
+                            : colors.surface,
                         }}
                       >
                         <MaterialCommunityIcons
                           name={active ? "check-circle" : "circle-outline"}
                           size={14}
-                          color={active ? cardAccent : "#71717A"}
+                          color={active ? accentColor : colors.dim}
                         />
                         <Text
                           className="ml-1.5 text-xs font-outfit-semibold"
-                          style={{ color: active ? "#FFFFFF" : "#A1A1AA" }}
+                          style={{ color: active ? colors.text : colors.muted }}
                         >
                           {LAYER_META[kind].label}
                         </Text>
@@ -689,10 +700,10 @@ export function ShareLyricsCardModal({
                     activeOpacity={0.8}
                     className="flex-row items-center px-3 py-2 border rounded-full"
                     style={{
-                      borderColor: selected ? cardAccent : "#3F3F46",
+                      borderColor: selected ? accentColor : colors.border,
                       backgroundColor: selected
-                        ? `${cardAccent}22`
-                        : "#1E1E1E",
+                        ? `${accentColor}22`
+                        : colors.surface,
                     }}
                   >
                     <View

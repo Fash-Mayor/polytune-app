@@ -1,6 +1,7 @@
 import { Text, TouchableOpacity, View } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
+import { useTheme } from "../../hooks/useTheme";
 
 type SettingsSubHeaderProps = {
   title: string;
@@ -12,6 +13,7 @@ export function SettingsSubHeader({
   description,
 }: SettingsSubHeaderProps) {
   const router = useRouter();
+  const { colors } = useTheme();
 
   return (
     <View className="mb-6">
@@ -24,7 +26,7 @@ export function SettingsSubHeader({
         <MaterialCommunityIcons
           name="chevron-left"
           size={30}
-          color="#FFFFFF"
+          color={colors.text}
         />
       </TouchableOpacity>
       <Text className="text-[28px] font-outfit-bold text-mine-white">
